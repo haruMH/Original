@@ -1,4 +1,5 @@
-﻿#include "player_visual.h"
+﻿#define _CRT_SECURE_NO_WARNINGS
+#include "player_visual.h"
 #include "player.h"
 #include "player_movement.h"
 #include "math_helper.h"
@@ -10,7 +11,9 @@
 #include "game_constants.h"
 #include "player_combat.h"
 #include "aura_effect.h"
+#include "input.h"
 #include <algorithm>
+#include <cstdio>
 
 using namespace DirectX;
 
@@ -29,8 +32,51 @@ PlayerVisual::~PlayerVisual()
 // =================================================================
 // Initialize
 // =================================================================
+namespace {
+    const float MODEL_HEIGHT = 1.6f;            // モデルの身長[m]（立方体の高さ1mより少し高い）
+    const float MODEL_MOVE_THRESHOLD = 0.02f;   // これ以上動いていたら「走り」(1フレームあたりの移動量)
+}
+
 void PlayerVisual::Init()
 {
+    // スキンモデルがあれば読む（実行場所が違っても探せるよう、数階層上も試す）
+    const char* candidates[] = {
+        "Assets/model/character/player.glb", "../Assets/model/character/player.glb", "../../Assets/model/character/player.glb"
+    };
+    std::string dir;
+    for (const char* path : candidates) {
+        FILE* f = fopen(path, "rb");
+        if (!f) continue;
+        fclose(f);
+        if (m_Model.Load(path)) {
+            m_ModelOk = true;
+            dir = std::string(path).substr(0, std::string(path).size() - strlen("player.glb"));
+            break;
+        }
+    }
+    if (!m_ModelOk) return;
+
+    // アニメーションがモデルと別ファイルの素材（KayKit など）は、anim フォルダの GLB を全部足す
+    const char* animFiles[] = { "anim/Rig_Medium_General.glb", "anim/Rig_Medium_MovementBasic.glb" };
+    for (const char* a : animFiles) m_Model.LoadAnimations(dir + a);
+
+    auto pick = [&](std::initializer_list<const char*> keys) {
+        for (const char* k : keys) { int c = m_Model.FindClip(k); if (c >= 0) return c; }
+        return -1;
+    };
+    m_ClipIdle = pick({ "idle_a", "idle", "stand" });
+    m_ClipRun  = pick({ "running_a", "run", "walk", "jog" });
+    m_ClipDash = pick({ "running_b", "sprint", "dash", "roll", "dodge" });
+    m_ClipGrab = pick({ "interact", "pickup", "grab", "carry", "hold" });
+    m_ClipSpin = pick({ "idle_b", "spin", "swing", "attack", "slash" });   // 回転中は仮に待機B（未決定）
+    m_ClipHit  = pick({ "hit_b", "hit_a", "hit", "damage", "hurt" });
+    m_ClipJumpStart = -1;   // Jump_Start は使わない(試し中)。戻すときは pick({ "jump_start" }) にする
+    m_ClipJumpIdle  = pick({ "jump_idle" });
+    m_ClipJumpLand  = pick({ "jump_land" });
+    m_ClipThrow = pick({ "throw" });
+    if (m_ClipIdle < 0 && m_Model.GetClipCount() > 0) m_ClipIdle = 0;
+    for (int i = 0; i < m_Model.GetClipCount(); ++i) LOG_INFO("[PlayerVisual] clip %d: %s\n", i, m_Model.GetClipName(i).c_str());
+    m_Model.Play(m_ClipIdle, true, 0.0f);
 }
 
 // =================================================================
@@ -97,6 +143,69 @@ void PlayerVisual::Update()
         m_Stretch = (std::max)(-0.40f, (std::min)(0.40f, m_Stretch));
     }
 
+    // --- スキンモデルのアニメーション: 状態に合わせてクリップを切り替える ---
+    if (m_ModelOk) {
+        const PlayerState st = m_Owner->GetState();
+        const int stage = m_Owner->GetCombatModule() ? m_Owner->GetCombatModule()->GetChargeStage() : 0;
+        int clip = -1;
+        bool loop = true;
+        float speed = 1.0f;
+        // 開発用(確認後に削除): [ ] キーで全クリップを順に再生し、ウィンドウのタイトルに名前を出す（\\ で解除）
+        if (Input::GetKeyTrigger(VK_OEM_6)) m_DebugClip = (m_DebugClip + 1) % (std::max)(1, m_Model.GetClipCount());
+        if (Input::GetKeyTrigger(VK_OEM_4)) m_DebugClip = (m_DebugClip <= 0) ? (std::max)(0, m_Model.GetClipCount() - 1) : m_DebugClip - 1;
+        if (Input::GetKeyTrigger(VK_OEM_5)) { m_DebugClip = -1; SetWindowTextA(GetActiveWindow(), "GM31"); }
+        if (m_DebugClip >= 0) {
+            char title[160];
+            snprintf(title, sizeof(title), "clip %d/%d : %s", m_DebugClip, m_Model.GetClipCount() - 1, m_Model.GetClipName(m_DebugClip).c_str());
+            SetWindowTextA(GetActiveWindow(), title);
+        }
+        if (m_DebugClip >= 0) {
+            clip = m_DebugClip; loop = true;
+        } else if (m_ForcedClip >= 0) {
+            clip = m_ForcedClip; loop = m_ForcedLoop;
+        } else {
+            // ジャンプ: 跳び始め → 空中 → 着地
+            PlayerMovement* mv = m_Owner->GetMovementModule();
+            const bool airborne = mv && mv->IsJumping();
+            // 落下中で、あと約12フレームで着地するなら着地のモーションを先に始める（Jump_Land は0.2秒で最も深くかがむ。地面の中心高さは -0.5）
+            const float vy = mv ? mv->GetVelocityY() : 0.0f;
+            const bool landingSoon = airborne && vy < -0.01f && ((m_Owner->GetPosition().y + 0.5f) / -vy) <= 12.0f;
+            if (airborne && !m_WasAirborne) { m_JumpIntro = (m_ClipJumpStart >= 0); m_LandTimer = 0; }
+            if (!airborne && m_WasAirborne && m_ClipJumpLand >= 0) m_LandTimer = 20;
+            m_WasAirborne = airborne;
+
+            // 掴み・回転をやめた瞬間は、投げのモーションを少し見せる
+            if (m_PrevPlayerState == (int)PlayerState::SPINNING || m_PrevPlayerState == (int)PlayerState::GRABBED) {
+                if (st == PlayerState::IDLE) m_ThrowTimer = 28;
+            }
+            m_PrevPlayerState = (int)st;
+            if (m_ThrowTimer > 0) m_ThrowTimer--;
+            if (m_LandTimer > 0) m_LandTimer--;
+
+            if (m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen()) { clip = m_ClipHit; loop = false; }
+            else if (st == PlayerState::SPINNING) { clip = m_ClipSpin; speed = 1.0f + 0.25f * stage; }   // 回転中のモーションは仮(未決定)
+            else if (st == PlayerState::GRABBED)  { clip = m_ClipGrab; loop = false; }   // 掴んだら Interact を1回だけ、その姿勢で止まる
+            else if (m_ThrowTimer > 0 && m_ClipThrow >= 0) { clip = m_ClipThrow; loop = false; }
+            else if (airborne && m_ClipJumpIdle >= 0) {
+                if (m_JumpIntro && m_Model.GetCurrentClip() == m_ClipJumpStart && m_Model.IsFinished()) m_JumpIntro = false;
+                if (landingSoon && m_ClipJumpLand >= 0) { clip = m_ClipJumpLand; loop = false; }   // 着地の直前に着地モーション
+                else if (m_JumpIntro) { clip = m_ClipJumpStart; loop = false; }
+                else { clip = m_ClipJumpIdle; loop = false; }   // 空中の姿勢は繰り返さず、最後の姿勢で止める
+            }
+            else if (m_LandTimer > 0 && m_ClipJumpLand >= 0) { clip = m_ClipJumpLand; loop = false; }
+            else if (m_Owner->IsDashing())        clip = (m_ClipDash >= 0) ? m_ClipDash : m_ClipRun;
+            else if (m_MoveSpeed > MODEL_MOVE_THRESHOLD) clip = m_ClipRun;
+        }
+        if (clip < 0) clip = m_ClipIdle;
+        // ジャンプ: Jump_Start の前半(0〜0.27秒)は「かがむ」動きだが、物理のジャンプは入力の瞬間に跳ぶので、
+        // かがみを飛ばして跳ね上がる瞬間(0.27秒)から入る。終わりの姿勢は Jump_Idle の頭と同じなので、そのままつながる
+        float startTime = 0.0f, fade = 0.15f;
+        if (clip == m_ClipJumpStart) { startTime = 0.27f; speed = 1.4f; fade = 0.05f; }
+        if (clip == m_ClipJumpIdle) fade = 0.1f;
+        m_Model.Play(clip, loop, fade, speed, startTime);
+        m_Model.Update(1.0f / 60.0f);
+    }
+
     // Update lightning effects timers
     auto& effects = m_Owner->GetLightningEffects();
     for (auto it = effects.begin(); it != effects.end(); ) {
@@ -128,7 +237,15 @@ void PlayerVisual::Draw()
         if (!ghosts.empty()) {
             Renderer::SetupCubeDraw();
 
+            bool drewModelGhost = false;
             for (const auto& ghost : ghosts) {
+                if (m_ModelOk && ghost.HasModel) {
+                    // スキンモデルの残像: 回避した瞬間の姿勢を、青い発光の半透明で描く
+                    m_Model.DrawGhost(XMLoadFloat4x4(&ghost.ModelWorld), ghost.Bones,
+                                      XMFLOAT3(0.0f, 0.6f * ghost.Alpha, 1.5f * ghost.Alpha), ghost.Alpha * 0.7f);
+                    drewModelGhost = true;
+                    continue;
+                }
                 XMMATRIX world = XMMatrixScaling(ghost.Scale.x, ghost.Scale.y, ghost.Scale.z) * 
                                  XMMatrixRotationRollPitchYaw(ghost.Rotation.x, ghost.Rotation.y, ghost.Rotation.z) * 
                                  XMMatrixTranslation(ghost.Position.x, ghost.Position.y, ghost.Position.z);
@@ -147,6 +264,7 @@ void PlayerVisual::Draw()
 
                 Renderer::GetDeviceContext()->Draw(36, 0);
             }
+            if (drewModelGhost) Renderer::SetupCubeDraw();   // 以降のキューブ系エフェクトのため、描画設定を戻す
         }
     }
 
@@ -299,12 +417,61 @@ void PlayerVisual::Draw()
     }
 
     // 正面方向を明示するフェイスパーツ（両目）を描画
-    DrawEyes();
+    if (!m_ModelOk) DrawEyes();   // 目はキューブ用の飾り。スキンモデルでは描かない
 }
 
 // =================================================================
 // 正面方向を明示するフェイスパーツ（両目）の描画
 // =================================================================
+void PlayerVisual::SetDisplayClip(const char* keyword, bool loop)
+{
+    if (!m_ModelOk) return;
+    if (!keyword) { m_ForcedClip = -1; return; }
+    const int c = m_Model.FindClip(keyword);
+    if (c < 0) return;
+    m_ForcedClip = c;
+    m_ForcedLoop = loop;
+    m_Model.Play(c, loop, 0.0f);
+}
+
+XMMATRIX PlayerVisual::ComputeModelWorld() const
+{
+    const XMFLOAT3 pos  = m_Owner->GetPosition();
+    const XMFLOAT3 base = m_Owner->GetScale();
+    const XMFLOAT3 ds   = GetDeformScale();               // 伸縮演出（キューブと同じ比率で伸び縮みさせる）
+    const float rx = ds.x / base.x, ry = ds.y / base.y, rz = ds.z / base.z;
+
+    const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
+    const float footY = pos.y - 0.5f * base.y;            // キューブの足元 = 地面
+    const float centerY = footY + MODEL_HEIGHT * ry * 0.5f;
+    const XMFLOAT3 rot = m_Owner->GetRotation();
+
+    return XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)        // 体の中心を原点へ
+         * XMMatrixScaling(sc * rx, sc * ry, sc * rz)
+         * XMMatrixRotationY(XM_PI)                                          // 読み込み後は -Z 向きなので +Z へ向ける
+         * XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z)
+         * XMMatrixTranslation(pos.x, centerY, pos.z);
+}
+
+bool PlayerVisual::CaptureGhost(std::vector<XMFLOAT4X4>& bones, XMFLOAT4X4& world) const
+{
+    if (!m_ModelOk || !m_Owner) return false;
+    m_Model.CaptureBones(bones);
+    XMStoreFloat4x4(&world, ComputeModelWorld());
+    return true;
+}
+
+void PlayerVisual::DrawModel(int pass)
+{
+    if (!m_ModelOk || !m_Owner) return;
+    if (!m_Owner->GetRenderComponent().visible) return;   // 無敵中の点滅
+
+    const XMFLOAT3 base = m_Owner->GetScale();
+    const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
+    (void)base;
+    m_Model.Draw(ComputeModelWorld(), pass, 0.02f / (std::max)(sc, 0.0001f));   // アウトラインの太さ(モデル空間)。ワールドで約2cm
+}
+
 void PlayerVisual::DrawEyes()
 {
     if (!m_Owner || !m_Owner->GetRenderComponent().visible) return;

@@ -18,6 +18,9 @@ public:
         DirectX::XMFLOAT3 Rotation;
         DirectX::XMFLOAT3 Scale;
         float Alpha;
+        bool  HasModel = false;                       // スキンモデルの残像なら、下の2つを使って描く
+        DirectX::XMFLOAT4X4 ModelWorld;
+        std::vector<DirectX::XMFLOAT4X4> Bones;
     };
 
 private:

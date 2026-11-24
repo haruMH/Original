@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include <directxmath.h>
+#include "skinned_model.h"
+#include <vector>
 
 class Player;
 class Enemy;
@@ -24,10 +26,33 @@ private:
     bool    m_HasPrevPos = false;
     float   m_MoveSpeed = 0.0f;     // 水平移動速度(フレーム当たり)
 
+    // --- スキンモデル（Assets/model/character/player.glb があるときだけ使う。無ければ従来のキューブ）---
+    SkinnedModel m_Model;
+    bool    m_ModelOk = false;
+    int     m_ClipIdle = -1, m_ClipRun = -1, m_ClipDash = -1, m_ClipGrab = -1, m_ClipSpin = -1, m_ClipHit = -1, m_ClipThrow = -1;
+    int     m_DebugClip = -1;           // Debugビルドのみ: [ ] キーで全クリップを順に確認する
+    int     m_ForcedClip = -1;          // 表示専用シーン(ゲームオーバー等)が指定したクリップ
+    bool    m_ForcedLoop = true;
+    int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム
+    int     m_LandTimer = 0;            // 着地のモーションを出す残りフレーム
+    bool    m_WasAirborne = false;      // 前フレームに空中だったか
+    bool    m_JumpIntro = false;        // 跳び始め(Jump_Start)のモーション中
+    int     m_ClipJumpStart = -1, m_ClipJumpIdle = -1, m_ClipJumpLand = -1;
+    int     m_PrevPlayerState = -1;
+
 public:
     // 描画専用の変形スケール/オフセット（当たり判定には影響しない）
     DirectX::XMFLOAT3 GetDeformScale() const;
     DirectX::XMFLOAT3 GetDeformOffset() const;
+
+    bool HasModel() const { return m_ModelOk; }
+    // 残像用: いまのボーン行列とモデルのワールド行列を控える。モデルが無ければ false
+    bool CaptureGhost(std::vector<DirectX::XMFLOAT4X4>& bones, DirectX::XMFLOAT4X4& world) const;
+    // 表示専用シーン用: クリップを名前(の一部)で固定する。見つからなければ何もしない。keyword=nullptr で解除
+    void SetDisplayClip(const char* keyword, bool loop);
+    DirectX::XMMATRIX ComputeModelWorld() const;
+    // スキンモデルの描画。pass: 0=通常 1=シャドウ 2=アウトライン（Manager が各パスから呼ぶ）
+    void DrawModel(int pass);
 
     PlayerVisual(Player* owner);
     ~PlayerVisual();

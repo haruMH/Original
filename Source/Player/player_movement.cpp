@@ -243,6 +243,7 @@ void PlayerMovement::Update()
             ghost.Rotation = m_Owner->GetRotation();
             ghost.Scale = m_Owner->GetScale();
             ghost.Alpha = 0.8f;
+            ghost.HasModel = m_Owner->CaptureModelGhost(ghost.Bones, ghost.ModelWorld);
             m_DashGhosts.push_back(ghost);
         }
 

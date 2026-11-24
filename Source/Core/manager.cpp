@@ -382,6 +382,7 @@ void Manager::Draw(float alpha)
     Renderer::SetupCubeDraw();
     DrawShadowAndOutlineObjects();
     m_RenderSystem.RenderCubeInstances(context, m_GameObjects, RenderPass::Shadow);
+    DrawPlayerModels(1);   // スキンモデルの影
     Renderer::EndShadowPass();
 
     // === 2. 通常描画パス ===
@@ -410,6 +411,7 @@ void Manager::Draw(float alpha)
 
     // 1. 本体キューブのインスタンシング描画（敵、プレイヤー、壁など）
     m_RenderSystem.RenderCubeInstances(context, m_GameObjects, RenderPass::Normal);
+    DrawPlayerModels(0);   // スキンモデル本体
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 
     // 2. 各オブジェクトの個別装飾・目・個別エフェクトの描画（常時有効）
@@ -434,6 +436,7 @@ void Manager::Draw(float alpha)
             DrawShadowAndOutlineObjects();
         }
         m_RenderSystem.RenderCubeInstances(context, m_GameObjects, RenderPass::Outline);
+        DrawPlayerModels(2);   // スキンモデルのアウトライン
         Renderer::EndOutlinePass();
     }
 
@@ -476,6 +479,14 @@ void Manager::Draw(float alpha)
 // ─────────────────────────────────────────────
 // シャドウ／アウトラインパス共通のオブジェクト描画
 // ─────────────────────────────────────────────
+void Manager::DrawPlayerModels(int pass)
+{
+    for (GameObject* obj : m_GameObjects) {
+        if (!obj || obj->IsDestroy() || obj->GetObjectType() != ObjectType::Player) continue;
+        static_cast<Player*>(obj)->DrawSkinnedModel(pass);
+    }
+}
+
 void Manager::DrawShadowAndOutlineObjects()
 {
     // インスタンシングまたは別パスで描画されるオブジェクトを除外する判定

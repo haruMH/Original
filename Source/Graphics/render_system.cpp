@@ -243,6 +243,8 @@ const std::vector<GameObject*>& RenderSystem::BuildDrawList(const std::vector<Ga
     {
         if (!obj || obj->IsDestroy()) continue;
 
+        if (obj->IsCubeBodyHidden()) continue;   // スキンモデルで描くオブジェクト
+
         const RenderComponent& rc = obj->GetRenderComponent();
         if (!rc.visible || rc.meshType != MeshType::Cube || rc.textureKey.empty())
         {

@@ -1,0 +1,108 @@
+﻿#pragma once
+#include <d3d11.h>
+#include <DirectXMath.h>
+#include <wrl/client.h>
+#include <string>
+#include <vector>
+
+// =================================================================
+// スキンメッシュ(骨アニメーション)モデル
+// =================================================================
+// glTF/GLB(スキン1つ)を読み、ボーンの行列で頂点を動かして描く。アニメーションは名前の一部で選んで再生し、切り替え時は補間する。
+// 座標は右手系の glTF を、このエンジンの左手系へ読み込み時に変換する(Z反転)。変換後のモデルは -Z 向き(glTFの正面は +Z)。
+class SkinnedModel
+{
+public:
+    SkinnedModel() = default;
+    ~SkinnedModel();
+    SkinnedModel(const SkinnedModel&) = delete;
+    SkinnedModel& operator=(const SkinnedModel&) = delete;
+
+    bool Load(const std::string& path);      // 失敗なら false(何も保持しない)
+    // 別ファイルのアニメーションを足す(同じ骨の名前を持つ glTF/GLB。KayKit のようにモデルとアニメが別ファイルの素材用)
+    bool LoadAnimations(const std::string& path);
+    void Release();
+    bool IsLoaded() const { return m_Loaded; }
+
+    // アニメーション: keyword を名前に含む最初のクリップの番号(大文字小文字は区別しない)。無ければ -1
+    int FindClip(const char* keyword) const;
+    int GetClipCount() const { return (int)m_Clips.size(); }
+    const std::string& GetClipName(int i) const { return m_Clips[i].name; }
+
+    void Play(int clip, bool loop = true, float fadeSec = 0.2f, float speed = 1.0f, float startTime = 0.0f);   // startTime: 再生を始める位置[秒]
+    int  GetCurrentClip() const { return m_Cur; }
+    bool IsFinished() const { return !m_Loop && m_Cur >= 0 && m_Time >= m_Clips[m_Cur].duration; }
+    void Update(float dt);                   // 時間を進めてボーン行列を更新する
+
+    // 立っている姿勢(バインドポーズ)の高さ[m]
+    float GetBindHeight() const { return m_MaxY - m_MinY; }
+    float GetBindCenterY() const { return (m_MaxY + m_MinY) * 0.5f; }
+
+    // 残像用: いまのボーン行列を控え、後から半透明の発光色で描く
+    void CaptureBones(std::vector<DirectX::XMFLOAT4X4>& out) const { out = m_Bones; }
+    void DrawGhost(const DirectX::XMMATRIX& world, const std::vector<DirectX::XMFLOAT4X4>& bones, const DirectX::XMFLOAT3& emission, float alpha);
+
+    // pass: 0=通常 1=シャドウ 2=アウトライン。world はモデルの足元を原点とした行列
+    void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);
+
+private:
+    struct Pose {
+        std::vector<DirectX::XMFLOAT3> t;
+        std::vector<DirectX::XMFLOAT4> r;
+        std::vector<DirectX::XMFLOAT3> s;
+    };
+    struct Node { int parent = -1; };
+    struct Channel {
+        int node = -1;
+        int path = 0;                         // 0=移動 1=回転 2=拡大
+        int comps = 3;
+        bool step = false;
+        std::vector<float> times;
+        std::vector<float> values;            // times.size() * comps
+    };
+    struct Clip {
+        std::string name;
+        float duration = 0.0f;
+        std::vector<Channel> channels;
+    };
+    struct Prim {
+        Microsoft::WRL::ComPtr<ID3D11Buffer> vb;
+        Microsoft::WRL::ComPtr<ID3D11Buffer> ib;
+        UINT indexCount = 0;
+        Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> tex;
+    };
+
+    void AppendClips(const struct cgltf_data* data, bool byName);
+    void SamplePose(int clip, float time, Pose& out) const;
+    void BuildBones(const Pose& pose);
+
+    bool m_Loaded = false;
+    std::vector<Node>   m_Nodes;
+    std::vector<std::string> m_NodeNames;      // 別ファイルのアニメを骨の名前で結び付けるため
+    std::vector<int>    m_Order;              // 親が先になる並び
+    Pose                m_Rest;
+    std::vector<int>    m_JointNode;          // ジョイント番号 → ノード番号
+    std::vector<DirectX::XMFLOAT4X4> m_InvBind;
+    int                 m_MeshNode = -1;
+    std::vector<Clip>   m_Clips;
+    std::vector<Prim>   m_Prims;
+    float m_MinY = 0.0f, m_MaxY = 1.0f;
+
+    // 再生状態
+    int   m_Cur = -1, m_Prev = -1;
+    float m_Time = 0.0f, m_PrevTime = 0.0f;
+    float m_Speed = 1.0f;
+    bool  m_Loop = true;
+    float m_FadeLeft = 0.0f, m_FadeTotal = 0.0f;
+
+    // ボーン行列(転置済み。HLSL にそのまま送る)
+    static const int MAX_BONES = 96;
+    std::vector<DirectX::XMFLOAT4X4> m_Bones;
+
+    // GPU
+    ID3D11VertexShader* m_VS = nullptr;
+    ID3D11PixelShader*  m_PS = nullptr;
+    ID3D11PixelShader*  m_GhostPS = nullptr;
+    ID3D11InputLayout*  m_IL = nullptr;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_BoneCB;
+};

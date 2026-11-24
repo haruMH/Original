@@ -152,6 +152,12 @@ void GameOverScene::Init()
         player->SetDamageTimer(0);
         player->GetLightningEffects().clear();
         player->SetLockOnTarget(nullptr);
+        if (player->IsCubeBodyHidden()) {
+            // スキンモデルは倒れるアニメーションで寝かせる（キューブの横倒し回転・高さ補正は使わない）
+            player->SetPosition(DirectX::XMFLOAT3(0.0f, Beach::GroundY(0.0f, 0.0f) + 0.5f, 0.0f));
+            player->SetRotation(DirectX::XMFLOAT3(0.0f, 0.6f, 0.0f));
+            player->SetDisplayClip("Death_B", false);
+        }
     }
 
     // 4. カメラの初期化（倒れたプレイヤーとそれを見つめる4つの巨石ブロックを収めるシネマティック構図）
@@ -175,6 +181,7 @@ void GameOverScene::Uninit()
 
 void GameOverScene::Update()
 {
+    if (Player* p = Manager::GetGameObject<Player>()) p->UpdateVisualOnly();   // アニメーションだけ進める
     ResultBanner::Update();
     // 重厚で低速な旋回カメラワーク（寂寥感と悲壮感の演出）
     m_Timer += 0.016f;

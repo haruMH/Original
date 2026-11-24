@@ -265,6 +265,7 @@ void TitleScene::Update()
     if (player) {
         player->SetPosition(DirectX::XMFLOAT3(0.0f, Beach::GroundY(0.0f, 0.0f) + 0.5f, 0.0f));
         player->SetDamageTimer(99999);
+        player->UpdateVisualOnly();   // アニメーションだけ進める
     }
 
     // 3. ロゴ演出（決定入力で飛ばせる。飛ばした入力でメニューは操作しない）

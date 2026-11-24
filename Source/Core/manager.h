@@ -89,6 +89,7 @@ private:
 
     // シャドウマップ／アウトラインパス共通のオブジェクト描画ヘルパー
     static void DrawShadowAndOutlineObjects();
+    static void DrawPlayerModels(int pass);   // スキンモデルのプレイヤーを描く(0=通常 1=シャドウ 2=アウトライン)
 
     // ボス登場カットシーンのタイムライン更新ヘルパー
     static void UpdateBossCutscene();

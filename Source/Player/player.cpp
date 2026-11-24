@@ -169,6 +169,31 @@ void Player::AddLightningEffect(const DirectX::XMFLOAT3& start, const DirectX::X
 // =================================================================
 // 他モジュールへの委譲ゲッター/セッター/ラッパー
 // =================================================================
+void Player::SetDisplayClip(const char* keyword, bool loop)
+{
+    if (m_Visual) m_Visual->SetDisplayClip(keyword, loop);
+}
+
+bool Player::CaptureModelGhost(std::vector<DirectX::XMFLOAT4X4>& bones, DirectX::XMFLOAT4X4& world) const
+{
+    return m_Visual && m_Visual->CaptureGhost(bones, world);
+}
+
+void Player::UpdateVisualOnly()
+{
+    if (m_Visual) m_Visual->Update();
+}
+
+void Player::DrawSkinnedModel(int pass)
+{
+    if (m_Visual) m_Visual->DrawModel(pass);
+}
+
+bool Player::IsCubeBodyHidden() const
+{
+    return m_Visual && m_Visual->HasModel();
+}
+
 bool Player::IsDashing() const
 {
     return m_Movement ? m_Movement->IsDashing() : false;

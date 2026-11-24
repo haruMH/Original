@@ -124,6 +124,7 @@ void ClearScene::Init()
         player->SetDamageTimer(0);
         player->GetLightningEffects().clear();
         player->SetLockOnTarget(nullptr);
+        player->SetDisplayClip("Idle_B", true);   // スキンモデルのときは、待機の別モーションで立たせる
     }
 
     // 4. カメラの初期化（プレイヤーの足元付近から見上げるシネマティック構図）
@@ -147,6 +148,7 @@ void ClearScene::Uninit()
 
 void ClearScene::Update()
 {
+    if (Player* p = Manager::GetGameObject<Player>()) p->UpdateVisualOnly();   // アニメーションだけ進める
     ResultBanner::Update();
     // タイマーとカメラ旋回角の更新（ゆっくりと優雅に旋回しながら、少しずつ高度を上げていく）
     m_Timer += 0.016f;

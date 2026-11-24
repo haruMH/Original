@@ -63,6 +63,8 @@ public:
 
     RenderComponent& GetRenderComponent() { return m_RenderComponent; }
     const RenderComponent& GetRenderComponent() const { return m_RenderComponent; }
+    // true の間は、キューブのインスタンシング描画(影・アウトライン含む)から外す。専用モデルで描くオブジェクト用
+    virtual bool IsCubeBodyHidden() const { return false; }
 
     // ゲッターとセッター
     XMFLOAT3 GetPosition() const { return m_Position; }
