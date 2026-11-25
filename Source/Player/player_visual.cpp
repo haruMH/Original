@@ -34,6 +34,7 @@ PlayerVisual::~PlayerVisual()
 // =================================================================
 namespace {
     const float MODEL_HEIGHT = 1.6f;            // モデルの身長[m]（立方体の高さ1mより少し高い）
+    const float GRAB_HOLD_TIME = 0.3f;
     const float MODEL_MOVE_THRESHOLD = 0.02f;   // これ以上動いていたら「走り」(1フレームあたりの移動量)
 }
 
@@ -150,18 +151,8 @@ void PlayerVisual::Update()
         int clip = -1;
         bool loop = true;
         float speed = 1.0f;
-        // 開発用(確認後に削除): [ ] キーで全クリップを順に再生し、ウィンドウのタイトルに名前を出す（\\ で解除）
-        if (Input::GetKeyTrigger(VK_OEM_6)) m_DebugClip = (m_DebugClip + 1) % (std::max)(1, m_Model.GetClipCount());
-        if (Input::GetKeyTrigger(VK_OEM_4)) m_DebugClip = (m_DebugClip <= 0) ? (std::max)(0, m_Model.GetClipCount() - 1) : m_DebugClip - 1;
-        if (Input::GetKeyTrigger(VK_OEM_5)) { m_DebugClip = -1; SetWindowTextA(GetActiveWindow(), "GM31"); }
-        if (m_DebugClip >= 0) {
-            char title[160];
-            snprintf(title, sizeof(title), "clip %d/%d : %s", m_DebugClip, m_Model.GetClipCount() - 1, m_Model.GetClipName(m_DebugClip).c_str());
-            SetWindowTextA(GetActiveWindow(), title);
-        }
-        if (m_DebugClip >= 0) {
-            clip = m_DebugClip; loop = true;
-        } else if (m_ForcedClip >= 0) {
+        float hold = -1.0f;
+        if (m_ForcedClip >= 0) {
             clip = m_ForcedClip; loop = m_ForcedLoop;
         } else {
             // ジャンプ: 跳び始め → 空中 → 着地
@@ -176,16 +167,19 @@ void PlayerVisual::Update()
 
             // 掴み・回転をやめた瞬間は、投げのモーションを少し見せる
             if (m_PrevPlayerState == (int)PlayerState::SPINNING || m_PrevPlayerState == (int)PlayerState::GRABBED) {
-                if (st == PlayerState::IDLE) m_ThrowTimer = 28;
+                if (st == PlayerState::IDLE) m_ThrowTimer = 44;   // Throw は1.37秒のうち頭の0.3秒を飛ばし、1.5倍速で約0.71秒(43フレーム)なので最後まで見せる
             }
             m_PrevPlayerState = (int)st;
             if (m_ThrowTimer > 0) m_ThrowTimer--;
             if (m_LandTimer > 0) m_LandTimer--;
 
             if (m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen()) { clip = m_ClipHit; loop = false; }
-            else if (st == PlayerState::SPINNING) { clip = m_ClipSpin; speed = 1.0f + 0.25f * stage; }   // 回転中のモーションは仮(未決定)
-            else if (st == PlayerState::GRABBED)  { clip = m_ClipGrab; loop = false; }   // 掴んだら Interact を1回だけ、その姿勢で止まる
-            else if (m_ThrowTimer > 0 && m_ClipThrow >= 0) { clip = m_ClipThrow; loop = false; }
+            else if ((st == PlayerState::SPINNING || st == PlayerState::GRABBED) && m_ClipGrab >= 0) {
+                clip = m_ClipGrab; loop = false; hold = GRAB_HOLD_TIME;   // 掴む動きを0.3秒の姿勢で止め、回転中も同じ姿勢
+            }
+            else if (st == PlayerState::SPINNING) { clip = m_ClipSpin; speed = 1.0f + 0.25f * stage; }
+            else if (st == PlayerState::GRABBED)  { clip = m_ClipGrab; loop = false; }
+            else if (m_ThrowTimer > 0 && m_ClipThrow >= 0) { clip = m_ClipThrow; loop = false; speed = 1.5f; }
             else if (airborne && m_ClipJumpIdle >= 0) {
                 if (m_JumpIntro && m_Model.GetCurrentClip() == m_ClipJumpStart && m_Model.IsFinished()) m_JumpIntro = false;
                 if (landingSoon && m_ClipJumpLand >= 0) { clip = m_ClipJumpLand; loop = false; }   // 着地の直前に着地モーション
@@ -202,6 +196,8 @@ void PlayerVisual::Update()
         float startTime = 0.0f, fade = 0.15f;
         if (clip == m_ClipJumpStart) { startTime = 0.27f; speed = 1.4f; fade = 0.05f; }
         if (clip == m_ClipJumpIdle) fade = 0.1f;
+        if (clip == m_ClipThrow) startTime = 0.3f;   // 投げの頭の0.3秒は飛ばす
+        m_Model.SetHoldTime(hold);
         m_Model.Play(clip, loop, fade, speed, startTime);
         m_Model.Update(1.0f / 60.0f);
     }

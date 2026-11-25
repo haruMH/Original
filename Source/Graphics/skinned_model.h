@@ -31,6 +31,7 @@ public:
 
     void Play(int clip, bool loop = true, float fadeSec = 0.2f, float speed = 1.0f, float startTime = 0.0f);   // startTime: 再生を始める位置[秒]
     int  GetCurrentClip() const { return m_Cur; }
+    void SetHoldTime(float t) { m_HoldTime = t; }   // 0以上なら、再生位置がこの秒数を超えないよう止める(-1で解除)
     bool IsFinished() const { return !m_Loop && m_Cur >= 0 && m_Time >= m_Clips[m_Cur].duration; }
     void Update(float dt);                   // 時間を進めてボーン行列を更新する
 
@@ -93,6 +94,7 @@ private:
     float m_Time = 0.0f, m_PrevTime = 0.0f;
     float m_Speed = 1.0f;
     bool  m_Loop = true;
+    float m_HoldTime = -1.0f;
     float m_FadeLeft = 0.0f, m_FadeTotal = 0.0f;
 
     // ボーン行列(転置済み。HLSL にそのまま送る)

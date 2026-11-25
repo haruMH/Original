@@ -30,7 +30,6 @@ private:
     SkinnedModel m_Model;
     bool    m_ModelOk = false;
     int     m_ClipIdle = -1, m_ClipRun = -1, m_ClipDash = -1, m_ClipGrab = -1, m_ClipSpin = -1, m_ClipHit = -1, m_ClipThrow = -1;
-    int     m_DebugClip = -1;           // Debugビルドのみ: [ ] キーで全クリップを順に確認する
     int     m_ForcedClip = -1;          // 表示専用シーン(ゲームオーバー等)が指定したクリップ
     bool    m_ForcedLoop = true;
     int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム

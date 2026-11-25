@@ -468,6 +468,7 @@ void SkinnedModel::Update(float dt)
         m_Time += dt * m_Speed;
         if (m_Loop && dur > 1e-4f) m_Time = fmodf(m_Time, dur);
         else if (m_Time > dur) m_Time = dur;
+        if (m_HoldTime >= 0.0f && m_Time > m_HoldTime) m_Time = m_HoldTime;
         SamplePose(m_Cur, m_Time, cur);
     } else {
         cur = m_Rest;
