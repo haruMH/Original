@@ -264,38 +264,6 @@ void PlayerVisual::Draw()
         }
     }
 
-    // Draw plasma shield effect
-    if (m_Owner->IsGuardActive()) {
-        XMFLOAT3 center = m_Owner->GetPosition();
-        center.y += 0.3f;
-
-        XMFLOAT4 sparkColor = m_Owner->IsParryActive() 
-            ? XMFLOAT4(0.0f, 2.5f, 4.0f, 1.0f) 
-            : XMFLOAT4(0.0f, 1.0f, 2.5f, 1.0f);
-
-        int sparks = m_Owner->IsParryActive() ? 4 : 2;
-        for (int i = 0; i < sparks; i++) {
-            float angle = ((float)rand() / RAND_MAX) * XM_2PI;
-            float pitch = (((float)rand() / RAND_MAX) * 2.0f - 1.0f) * XM_PIDIV4;
-            float radius = 1.0f;
-
-            XMFLOAT3 start = XMFLOAT3(
-                center.x + sinf(angle) * cosf(pitch) * radius,
-                center.y + sinf(pitch) * radius,
-                center.z + cosf(angle) * cosf(pitch) * radius
-            );
-
-            float angle2 = angle + XM_PIDIV4 + (((float)rand() / RAND_MAX) * 0.1f);
-            XMFLOAT3 end = XMFLOAT3(
-                center.x + sinf(angle2) * cosf(pitch) * radius,
-                center.y + sinf(pitch) * radius,
-                center.z + cosf(angle2) * cosf(pitch) * radius
-            );
-
-            DrawLightningBolt(start, end, 0.02f, sparkColor);
-        }
-    }
-
     // Draw stun discharge effects
     if (m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen()) {
         XMFLOAT3 start = m_Owner->GetPosition();

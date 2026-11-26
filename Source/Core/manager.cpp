@@ -24,6 +24,7 @@
 #include "score_hud.h"
 #include "shockwave.h"
 #include "aura_effect.h"
+#include "barrier_effect.h"
 #include "hit_impact_effect.h"
 #include "dust_system.h"
 #include "fire_effect.h"
@@ -137,6 +138,7 @@ void Manager::Init()
     // 衝撃波システムの初期化
     ShockwaveSystem::Init(Renderer::GetDevice());
     AuraEffect::Init(Renderer::GetDevice());
+    BarrierEffect::Init(Renderer::GetDevice());
     HitImpactEffect::Init(Renderer::GetDevice());
 
     // 砂埃パーティクルシステムの初期化
@@ -200,6 +202,7 @@ void Manager::Uninit()
     ShockwaveSystem::Uninit();
     HitImpactEffect::Uninit();
     AuraEffect::Uninit();
+    BarrierEffect::Uninit();
 
     // 砂埃パーティクルシステムの終了処理
     DustSystem::Uninit();
@@ -452,6 +455,7 @@ void Manager::Draw(float alpha)
     GrassSystem::Draw();   // 不透明物の後・半透明エフェクトの前
     Renderer::GpuMark(7);   // 草の終わり
     FireEffect::Draw();
+    BarrierEffect::Draw();   // ガードのバリア（半透明なのでプレイヤーなど不透明物の後）
     AmbientEffect::Draw();
     ScoreHUD::Draw();
 

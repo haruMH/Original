@@ -7,6 +7,7 @@ BYTE Input::m_KeyState[256];
 long Input::m_MouseMoveX = 0;
 long Input::m_MouseMoveY = 0;
 bool Input::m_MouseLocked = true; // デフォルトはロック状態
+bool Input::m_LockAllowed = true;
 
 // カーソルの表示状態を安全に切り替えるヘルパー
 static void SetCursorVisibility(bool visible) {
@@ -38,7 +39,8 @@ void Input::Update() {
 
     // --- マウスロック制御の更新 ---
     // ウィンドウがアクティブな場合のみ、Escキーや左クリックによるロック切り替えを処理する
-    if (isWindowActive) {
+    if (!m_LockAllowed) m_MouseLocked = false;
+    if (isWindowActive && m_LockAllowed) {
         // Escキーが押されたらロック解除
         if (GetKeyTrigger(VK_ESCAPE)) {
             m_MouseLocked = false;

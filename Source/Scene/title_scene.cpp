@@ -194,7 +194,7 @@ void TitleScene::Init()
     m_ShowNewGameConfirm = false;
 
     // タイトル画面ではUI操作のためマウスロックを解除
-    Input::SetMouseLocked(false);
+    Input::SetLockAllowed(false);   // タイトル中はずっとカーソルを表示（クリックでも再ロックしない）
 
     // 前シーンのエフェクト残存を防止
     ShockwaveSystem::Clear();
@@ -230,6 +230,7 @@ void TitleScene::Init()
 // =================================================================
 void TitleScene::Uninit()
 {
+    Input::SetLockAllowed(true);
     TitleLogo::Stop();
     // タイトル終了時にカメラのカットシーン固定を解除
     if (g_Camera) {

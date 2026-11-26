@@ -77,6 +77,23 @@ float Fbm(float2 p)
     return v;
 }
 
+// --- 六角形グリッド（バリアと同じ絵柄）。xy=セル中心からの位置, zw=セルID ---
+float4 HexCoords(float2 uv)
+{
+    const float2 r = float2(1.0f, 1.7320508f);
+    const float2 h = r * 0.5f;
+    float2 a = (uv - r * floor(uv / r)) - h;               // fmodは負数で符号が反転するため floor で剰余
+    float2 b = ((uv - h) - r * floor((uv - h) / r)) - h;
+    float2 gv = (dot(a, a) < dot(b, b)) ? a : b;
+    return float4(gv, uv - gv);
+}
+
+float HexEdge(float2 gv)   // 辺で0、中心で約0.5
+{
+    float2 q = abs(gv);
+    return 0.5f - max(dot(q, normalize(float2(1.0f, 1.7320508f))), q.x);
+}
+
 // --- 立ち上る光の壁 / 光柱（円筒メッシュ用）。mode 1=壁 2=光柱 ---
 float4 WallMain(PS_INPUT input, float mode)
 {
@@ -156,25 +173,29 @@ float4 main(PS_INPUT input) : SV_TARGET
         v += Band(r - R0 * (1.0f + 0.07f * g * (0.3f + spin)) + wob, ringW * 0.9f) * 0.55f * on * flick / g;
     }
 
-    // --- 外側ルーン目盛り（逆回転する短い弧）/ 段階で増える ---
-    float ticks = 12.0f + 4.0f * stage;
-    float tp = frac(ang / TWO_PI * ticks + t * 0.35f);
-    float tick = smoothstep(0.0f, 0.12f, tp) * smoothstep(0.55f, 0.43f, tp);
-    v += Band(r - R0 * 1.16f, 0.024f) * tick * 1.6f;
-    v += Band(r - R0 * 1.30f, 0.012f) * 0.5f;
-    if (stage >= 2.0f) {   // 二重目盛り（順回転）
-        float tp2 = frac(ang / TWO_PI * (ticks * 0.5f) - t * 0.25f);
-        float tick2 = smoothstep(0.0f, 0.1f, tp2) * smoothstep(0.35f, 0.25f, tp2);
-        v += Band(r - R0 * 1.42f, 0.020f) * tick2 * 1.8f;
+    // --- 六角形ハニカムの床（バリアと同じ絵柄）。辺が光り、セルが明滅し、中心から光の波が広がる ---
+    float discR = R0 * ((stage >= 3.0f) ? 1.3f : 1.0f);
+    float mask  = smoothstep(discR, discR - 0.05f, r);
+    {
+        float rot = t * (0.10f + 0.25f * spin);
+        float cs = cos(rot), sn = sin(rot);
+        float2 q = float2(p.x * cs - p.y * sn, p.x * sn + p.y * cs) * 11.0f;
+        float4 hc = HexCoords(q);
+        float edge  = HexEdge(hc.xy);
+        float line1 = smoothstep(0.07f, 0.0f, edge);
+        float glow  = smoothstep(0.22f, 0.0f, edge) * 0.30f;
+        float seed  = Hash(hc.zw);
+        float tw    = frac(seed + t * (0.30f + spin * 1.2f));
+        float cell  = pow(saturate(1.0f - tw * 2.4f), 2.0f);
+        float wave  = Band(frac(t * (0.5f + spin * 0.8f)) * discR * 1.15f - r, 0.07f);   // 中心から外へ走る光の波
+        v    += (line1 * (0.45f + 1.1f * wave) + glow * (0.6f + wave)) * mask;
+        fill += cell * (0.10f + 0.06f * stage) * mask;
+        if (stage >= 2.0f) core += line1 * wave * 0.5f * mask;
     }
-    if (stage >= 3.0f) {   // 外周リング
-        v += Band(r - R0 * 1.62f + wob * 0.6f, 0.016f) * 1.4f;
-        v += Band(r - R0 * 1.62f, 0.08f) * 0.24f;
-    }
-    if (stage >= 4.0f && r > R0) {   // 最大チャージ: 外へ噴き出す炎の舌
-        float n2 = Fbm(dir * 3.0f + float2(t * 0.9f, t * 0.6f));
-        float tongue = pow(saturate(n2 * 1.6f - 0.35f), 2.0f);
-        v += exp(-(r - R0) / (0.10f + 0.10f * tongue)) * tongue * 1.3f;
+    // 外周の縁（段階3以上は外側にもう1本）
+    if (stage >= 3.0f) {
+        v += Band(r - discR + wob * 0.6f, 0.016f) * 1.4f;
+        v += Band(r - discR, 0.08f) * 0.24f;
     }
 
     // --- 周回する彗星 + 残像彗星 + 火花 ---
