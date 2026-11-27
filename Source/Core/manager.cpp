@@ -486,8 +486,8 @@ void Manager::Draw(float alpha)
 void Manager::DrawPlayerModels(int pass)
 {
     for (GameObject* obj : m_GameObjects) {
-        if (!obj || obj->IsDestroy() || obj->GetObjectType() != ObjectType::Player) continue;
-        static_cast<Player*>(obj)->DrawSkinnedModel(pass);
+        if (!obj || obj->IsDestroy()) continue;
+        obj->DrawSkinnedModel(pass);
     }
 }
 

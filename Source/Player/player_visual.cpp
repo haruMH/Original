@@ -42,7 +42,7 @@ void PlayerVisual::Init()
 {
     // スキンモデルがあれば読む（実行場所が違っても探せるよう、数階層上も試す）
     const char* candidates[] = {
-        "Assets/model/character/player.glb", "../Assets/model/character/player.glb", "../../Assets/model/character/player.glb"
+        "Assets/model/character/Mage.glb", "../Assets/model/character/Mage.glb", "../../Assets/model/character/Mage.glb"
     };
     std::string dir;
     for (const char* path : candidates) {
@@ -51,7 +51,7 @@ void PlayerVisual::Init()
         fclose(f);
         if (m_Model.Load(path)) {
             m_ModelOk = true;
-            dir = std::string(path).substr(0, std::string(path).size() - strlen("player.glb"));
+            dir = std::string(path).substr(0, std::string(path).size() - strlen("Mage.glb"));
             break;
         }
     }

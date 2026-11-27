@@ -112,12 +112,11 @@ void Enemy::Update()
             }
         }
 
-        m_Rotation.x += 0.2f;
-        m_Rotation.z += 0.15f;
+        RotateByAxisAngle(XMFLOAT3(0.2f, 0.0f, 0.15f), 0.25f);
     }
     else if (m_EnemyState == EnemyState::DEFEATED) {
         m_Scale *= 0.85f;                                  // 徐々に縮小
-        m_Rotation += DirectX::XMFLOAT3(0.5f, 0.5f, 0.5f); // 徐々に回転
+        RotateByAxisAngle(XMFLOAT3(1.0f, 1.0f, 1.0f), 0.866f); // 徐々に回転
         MathHelper::ScaleXZ(m_Velocity, 0.9f);             // 空気抵抗による減速
 
         // 撃破されて消滅中のスライド移動
@@ -136,11 +135,21 @@ void Enemy::Update()
             m_UprightTimer--;
         }
         else {
-            m_Rotation.x = MathHelper::Lerp(m_Rotation.x, 0.0f, 0.1f);
-            m_Rotation.z = MathHelper::Lerp(m_Rotation.z, 0.0f, 0.1f);
+            if (m_UseQuaternion) {
+                XMFLOAT4 target = MathHelper::QuatFromEuler(XMFLOAT3(0.0f, m_Rotation.y, 0.0f));
+                m_RotationQuat = MathHelper::QuatSlerp(m_RotationQuat, target, 0.12f);
+                if (MathHelper::QuatIsNear(m_RotationQuat, target)) {
+                    ClearQuaternionRotation();
+                    m_Rotation.x = 0.0f;
+                    m_Rotation.z = 0.0f;
+                }
+            } else {
+                m_Rotation.x = MathHelper::Lerp(m_Rotation.x, 0.0f, 0.1f);
+                m_Rotation.z = MathHelper::Lerp(m_Rotation.z, 0.0f, 0.1f);
 
-            MathHelper::ClearIfNearZero(m_Rotation.x);
-            MathHelper::ClearIfNearZero(m_Rotation.z);
+                MathHelper::ClearIfNearZero(m_Rotation.x);
+                MathHelper::ClearIfNearZero(m_Rotation.z);
+            }
         }
     }
     else if (m_EnemyState == EnemyState::VACUUMED) {
@@ -198,9 +207,7 @@ void Enemy::Update()
         }
         
         // 吹き飛び中の回転
-        m_Rotation.x += 0.3f;
-        m_Rotation.y += 0.2f;
-        m_Rotation.z += 0.25f;
+        RotateByAxisAngle(XMFLOAT3(0.3f, 0.2f, 0.25f), 0.439f);
         
         // 地面に接地し、移動速度が十分に遅くなったら撃破状態に変更して消滅へ
         if (m_Position.y <= floorY && abs(m_Velocity.x) < 0.05f && abs(m_Velocity.z) < 0.05f) {
@@ -250,7 +257,7 @@ void Enemy::Draw()
 
     XMMATRIX worldMatrix =
         XMMatrixScaling(m_Scale.x, m_Scale.y, m_Scale.z) *
-        XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z) *
+        GetRotationMatrix() *
         XMMatrixTranslation(m_Position.x, m_Position.y, m_Position.z);
     Renderer::SetWorldMatrix(worldMatrix);
 
@@ -396,7 +403,7 @@ void Enemy::DrawEyes()
 
     // 敵の本体姿勢マトリクス
     XMMATRIX parentMatrix = XMMatrixScaling(m_Scale.x, m_Scale.y, m_Scale.z) *
-                            XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z) *
+                            GetRotationMatrix() *
                             XMMatrixTranslation(m_Position.x, m_Position.y, m_Position.z);
 
     Renderer::SetupCubeDraw();

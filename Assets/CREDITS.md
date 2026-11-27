@@ -18,7 +18,7 @@
 | Stylized Nature MegaKit [Standard]（木・茂み・花・草・岩） | Quaternius | CC0 1.0 | https://quaternius.com/packs/stylizednaturemegakit.html | `Assets/model/nature/` |
 | Survival Kit 系（樽・箱・テント・焚き火・柵・看板・金床の作業台） | Kenney | CC0 1.0 | https://kenney.nl/assets | `Assets/model/` 直下の各フォルダ |
 | Medieval Village MegaKit [Standard]（家の壁・屋根・窓・ドア・荷車・木箱・柵・階段。一部のみ使用） | Quaternius | CC0 1.0 | https://quaternius.com/packs/medievalvillagemegakit.html | `Assets/model/medieval/` |
-| KayKit Adventurers 2.0 [FREE]（プレイヤーのキャラクター Barbarian と、Rig_Medium の基本アニメーション） | Kay Lousberg | CC0 1.0 | https://kaylousberg.itch.io/kaykit-adventurers | `Assets/model/character/`（`LICENSE_KayKit.txt` は配布元のライセンス表記） |
+| KayKit Adventurers 2.0 [FREE]（Barbarian / Knight / Mage / Ranger / Rogue / Rogue_Hooded と Rig_Medium の基本アニメーション） | Kay Lousberg | CC0 1.0 | https://kaylousberg.itch.io/kaykit-adventurers | `Assets/model/character/`（`LICENSE_KayKit.txt` は配布元のライセンス表記） |
 | cgltf（glTFの読み込みライブラリ。単一ヘッダ） | Johannes Kuhlmann | MIT | https://github.com/jkuhlmann/cgltf | `Source/ThirdParty/cgltf/cgltf.h`（ライセンス本文はファイル末尾） |
 
 - CC0 は、商用利用・改変・再配布が自由で、クレジット表記も不要。ただし、感謝の表記は歓迎されている。

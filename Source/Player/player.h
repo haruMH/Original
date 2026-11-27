@@ -103,7 +103,7 @@ public:
     
     bool   IsDashing() const;
     bool   IsCubeBodyHidden() const override;
-    void   DrawSkinnedModel(int pass);
+    void   DrawSkinnedModel(int pass) override;
     bool   CaptureModelGhost(std::vector<DirectX::XMFLOAT4X4>& bones, DirectX::XMFLOAT4X4& world) const;   // 残像用: スキンモデルの姿勢を控える
     void   UpdateVisualOnly();                  // 移動・戦闘は動かさず、見た目(アニメーション)だけ更新する(表示専用シーン用)
     void   SetDisplayClip(const char* keyword, bool loop = true);   // 表示専用シーン用: アニメーションを固定する(nullptrで解除)          // スキンモデルの描画(0=通常 1=シャドウ 2=アウトライン)   // スキンモデルを使っている間はキューブ本体を描かない

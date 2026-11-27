@@ -146,6 +146,9 @@
     <ClCompile Include="Source\Stage\prop_model.cpp">
       <Filter>Source\Stage</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Stage\skinned_prop.cpp">
+      <Filter>Source\Stage</Filter>
+    </ClCompile>
     <!-- Graphics -->
     <ClCompile Include="Source\Graphics\world_look.cpp">
       <Filter>Source\Graphics</Filter>
@@ -384,6 +387,9 @@
       <Filter>Source\Stage</Filter>
     </ClInclude>
     <ClInclude Include="Source\Stage\prop_model.h">
+      <Filter>Source\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Stage\skinned_prop.h">
       <Filter>Source\Stage</Filter>
     </ClInclude>
     <!-- Graphics -->

@@ -152,3 +152,14 @@
   2. 現時点の情報で実装・修正を行う
   3. ユーザーに状況を報告して追加情報を求める
 - 「同じファイルの同じ行を何度も見ている」「同じキーワードで何度も grep している」状態は、調査の行き詰まりのサインとして認識する。
+
+---
+
+## 9. ビルドコマンド（PowerShell）
+
+PowerShell 環境では `bash` / `msb.sh` を経由せず、以下の `MSBuild.exe` 直パスで Debug|x64 ビルドを実行する（`vswhere` 探索不要）：
+
+```powershell
+& "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" GM31_0421.sln -nologo -v:q -clp:NoSummary -p:Configuration=Debug -p:Platform=x64
+```
+

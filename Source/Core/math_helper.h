@@ -117,4 +117,43 @@ namespace MathHelper {
         return DirectX::XMVectorGetX(dist);
     }
 
+    // クォータニオン単位元
+    inline DirectX::XMFLOAT4 QuatIdentity() {
+        return DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 1.0f);
+    }
+
+    // オイラー角 (Pitch, Yaw, Roll) からクォータニオンを生成
+    inline DirectX::XMFLOAT4 QuatFromEuler(const DirectX::XMFLOAT3& euler) {
+        DirectX::XMFLOAT4 out;
+        DirectX::XMStoreFloat4(&out, DirectX::XMQuaternionRotationRollPitchYaw(euler.x, euler.y, euler.z));
+        return out;
+    }
+
+    // クォータニオンを任意軸周りに angleRad だけ回転
+    inline DirectX::XMFLOAT4 QuatRotateAxis(const DirectX::XMFLOAT4& q, const DirectX::XMFLOAT3& axis, float angleRad) {
+        DirectX::XMVECTOR dq = DirectX::XMQuaternionRotationAxis(DirectX::XMVector3Normalize(DirectX::XMLoadFloat3(&axis)), angleRad);
+        DirectX::XMVECTOR next = DirectX::XMQuaternionNormalize(DirectX::XMQuaternionMultiply(DirectX::XMLoadFloat4(&q), dq));
+        DirectX::XMFLOAT4 out;
+        DirectX::XMStoreFloat4(&out, next);
+        return out;
+    }
+
+    // クォータニオンの球面線形補間
+    inline DirectX::XMFLOAT4 QuatSlerp(const DirectX::XMFLOAT4& a, const DirectX::XMFLOAT4& b, float t) {
+        DirectX::XMFLOAT4 out;
+        DirectX::XMStoreFloat4(&out, DirectX::XMQuaternionSlerp(DirectX::XMLoadFloat4(&a), DirectX::XMLoadFloat4(&b), t));
+        return out;
+    }
+
+    // 2つのクォータニオンが十分近いか判定
+    inline bool QuatIsNear(const DirectX::XMFLOAT4& a, const DirectX::XMFLOAT4& b, float dotThreshold = 0.9995f) {
+        float dot = DirectX::XMVectorGetX(DirectX::XMQuaternionDot(DirectX::XMLoadFloat4(&a), DirectX::XMLoadFloat4(&b)));
+        return std::abs(dot) > dotThreshold;
+    }
+
+    // クォータニオンを回転行列へ変換
+    inline DirectX::XMMATRIX QuatToMatrix(const DirectX::XMFLOAT4& q) {
+        return DirectX::XMMatrixRotationQuaternion(DirectX::XMLoadFloat4(&q));
+    }
+
 } // namespace MathHelper

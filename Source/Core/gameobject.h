@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "main.h"
+#include "math_helper.h"
 #include "render_component.h"
 
 // =================================================================
@@ -38,6 +39,8 @@ class GameObject
 protected:
     XMFLOAT3 m_Position; // 位置
     XMFLOAT3 m_Rotation; // 回転
+    XMFLOAT4 m_RotationQuat; // クォータニオン回転
+    bool     m_UseQuaternion; // クォータニオン回転を使用中か
     XMFLOAT3 m_Scale;    // 大きさ
     XMFLOAT3 m_Size;     // 当たり判定のサイズ
 
@@ -49,6 +52,8 @@ public:
     {
         m_Position = XMFLOAT3(0.0f, 0.0f, 0.0f);
         m_Rotation = XMFLOAT3(0.0f, 0.0f, 0.0f);
+        m_RotationQuat = MathHelper::QuatIdentity();
+        m_UseQuaternion = false;
         m_Scale    = XMFLOAT3(1.0f, 1.0f, 1.0f);
         m_Size     = XMFLOAT3(1.0f, 1.0f, 1.0f); // デフォルトサイズ
         m_Destroy  = false;
@@ -65,6 +70,8 @@ public:
     const RenderComponent& GetRenderComponent() const { return m_RenderComponent; }
     // true の間は、キューブのインスタンシング描画(影・アウトライン含む)から外す。専用モデルで描くオブジェクト用
     virtual bool IsCubeBodyHidden() const { return false; }
+    // スキンモデルの描画(0=通常 1=シャドウ 2=アウトライン)
+    virtual void DrawSkinnedModel(int pass) {}
 
     // ゲッターとセッター
     XMFLOAT3 GetPosition() const { return m_Position; }
@@ -72,6 +79,26 @@ public:
 
 	XMFLOAT3 GetRotation() const { return m_Rotation; }
     void SetRotation(XMFLOAT3 rot) { m_Rotation = rot; }
+
+    XMMATRIX GetRotationMatrix() const
+    {
+        if (m_UseQuaternion) {
+            return MathHelper::QuatToMatrix(m_RotationQuat);
+        }
+        return XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z);
+    }
+
+    void RotateByAxisAngle(const XMFLOAT3& axis, float angleRad)
+    {
+        if (!m_UseQuaternion) {
+            m_RotationQuat = MathHelper::QuatFromEuler(m_Rotation);
+            m_UseQuaternion = true;
+        }
+        m_RotationQuat = MathHelper::QuatRotateAxis(m_RotationQuat, axis, angleRad);
+    }
+
+    bool IsUsingQuaternion() const { return m_UseQuaternion; }
+    void ClearQuaternionRotation() { m_UseQuaternion = false; m_RotationQuat = MathHelper::QuatIdentity(); }
 
     XMFLOAT3 GetScale() const { return m_Scale; }
     void SetScale(XMFLOAT3 scale) { m_Scale = scale; }

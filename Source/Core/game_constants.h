@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // =================================================================
 // ゲーム定数定義ヘッダー (game_constants.h)
@@ -51,7 +51,7 @@ namespace Constants
         const float SHAKE_DAMPING           = 0.7f;               // 毎フレームの振動減衰率 (0.0〜1.0)
 
         // 垂直方向追従のスムージング（歩行揺れ・接地バウンスによるカメラのガタつき吸収: 0.0=追従なし, 1.0=即時）
-        const float VERTICAL_SMOOTH         = 0.25f;
+        const float VERTICAL_SMOOTH         = 0.15f;
 
         // フリーカメラ（プレイヤー不在時 / デバッグ用）
         const float FREE_CAM_MOVE_SPEED     = 0.15f;              // フリーカメラ移動速度

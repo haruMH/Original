@@ -5,6 +5,7 @@
 #include "manager.h"
 #include "field.h"
 #include "prop_model.h"
+#include "skinned_prop.h"
 #include "obj_model.h"
 #include "fire_effect.h"
 #include "ambient_effect.h"
@@ -142,6 +143,23 @@ void TownBackdrop::Build(bool campfire)
             house( 11.0f, -12.0f, false, -XM_PIDIV2, 3, 5, 4 | 2 | 8);  // 右: 6x10m 漆喰(細長)
             house( 10.0f,  -3.0f, true,  -XM_PIDIV2, 4, 4, 2 | 16);     // 右: 8x8m レンガ(大)
             house(  9.0f,   6.0f, true,  -XM_PIDIV2, 2, 3, 4 | 1);      // 右: 4x6m レンガ(小)
+
+            // 各家の扉前（道路側）に全6キャラクターを順番に配置し、道路側を向ける
+            struct CharPlacement { const char* file; float x; float z; float rotY; };
+            const CharPlacement chars[] = {
+                { "Barbarian.glb",    -4.8f, -15.0f,  XM_PIDIV2 },
+                { "Knight.glb",       -4.8f,  -6.0f,  XM_PIDIV2 },
+                { "Mage.glb",         -4.8f,   2.0f,  XM_PIDIV2 },
+                { "Ranger.glb",        4.8f, -12.0f, -XM_PIDIV2 },
+                { "Rogue.glb",         4.8f,  -2.0f, -XM_PIDIV2 },
+                { "Rogue_Hooded.glb",  4.8f,   7.0f, -XM_PIDIV2 },
+            };
+            for (int i = 0; i < 6; ++i) {
+                SkinnedProp* sp = Manager::AddGameObject<SkinnedProp>();
+                sp->LoadModel(chars[i].file, 0.35f * (float)i);
+                sp->SetPosition(XMFLOAT3(chars[i].x, GY, chars[i].z));
+                sp->SetRotation(XMFLOAT3(0.0f, chars[i].rotY, 0.0f));
+            }
             // 道の奥の脇に荷車と木箱
             mp("Prop_Wagon", 0.0f, 0.0f, 0.0f, -5.4f, 15.5f, 1.3f, 0.0f);
             mp("Prop_Crate", 0.0f, 0.0f, 0.0f, 5.0f, 16.2f, 0.4f, 0.0f, XMFLOAT3(1.0f, 1.0f, 1.0f));

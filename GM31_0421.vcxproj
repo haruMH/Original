@@ -198,6 +198,7 @@
     <ClCompile Include="Source\Stage\collision_system.cpp" />
     <ClCompile Include="Source\Stage\spatial_grid.cpp" />
     <ClCompile Include="Source\Stage\prop_model.cpp" />
+    <ClCompile Include="Source\Stage\skinned_prop.cpp" />
     <!-- Graphics -->
     <ClCompile Include="Source\Graphics\renderer.cpp" />
     <ClCompile Include="Source\Graphics\render_system.cpp" />
@@ -286,6 +287,7 @@
     <ClInclude Include="Source\Stage\collision_system.h" />
     <ClInclude Include="Source\Stage\spatial_grid.h" />
     <ClInclude Include="Source\Stage\prop_model.h" />
+    <ClInclude Include="Source\Stage\skinned_prop.h" />
     <!-- Graphics -->
     <ClInclude Include="Source\Graphics\renderer.h" />
     <ClInclude Include="Source\Graphics\render_system.h" />
