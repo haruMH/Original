@@ -349,7 +349,7 @@ void SoundManager::SetBGMVolume(float volume) {
 // ─────────────────────────────────────────────
 // SE 再生（ボイスプールによるワンショット多重再生）
 // ─────────────────────────────────────────────
-void SoundManager::PlaySE(SoundID id, float volumeMultiplier) {
+void SoundManager::PlaySE(SoundID id, float volumeMultiplier, float pitchRatio) {
   if (!m_XAudio2)
     return;
 
@@ -388,9 +388,11 @@ void SoundManager::PlaySE(SoundID id, float volumeMultiplier) {
     m_SeVoicePool.push_back(newPv);
   }
 
-  // 音量設定
+  // 音量・ピッチ設定
   float vol = (std::max)(0.0f, (std::min)(1.0f, m_SeVolume * volumeMultiplier));
   targetVoice->SetVolume(vol);
+  float pitch = (std::max)(0.5f, (std::min)(2.0f, pitchRatio));
+  targetVoice->SetFrequencyRatio(pitch);
 
   // バッファを流し込んで再生
   XAUDIO2_BUFFER xBuffer = {0};

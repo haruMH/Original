@@ -474,7 +474,7 @@ void GameplayScene::UpdateGameplay()
 
     // つかみ位置の同期（LateUpdate）：スローモーション中でも毎フレーム実行してガクつきを防ぐ
     if (player) {
-        if (player->GetState() == PlayerState::GRABBED || player->GetState() == PlayerState::SPINNING) {
+        if (player->GetState() == PlayerState::GRABBED || player->GetState() == PlayerState::SPINNING || player->GetState() == PlayerState::CASTING) {
             Enemy* grabbedEnemy = player->GetGrabbedEnemy();
             if (grabbedEnemy) {
                 Collision::ResolveGrabPhysics(player, grabbedEnemy, 0.8f);

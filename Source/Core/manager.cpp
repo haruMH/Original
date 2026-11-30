@@ -39,6 +39,7 @@
 #include "option_ui.h"
 #include "progression_manager.h"
 #include "item_notification_hud.h"
+#include "casting_system.h"
 #include "graphics_config.h"
 
 // DirectX 名前空間の使用
@@ -470,6 +471,9 @@ void Manager::Draw(float alpha)
 
     // アイテム入手通知HUDの描画（ImGuiオーバーレイ）
     ItemNotificationHUD::Draw();
+
+    // 詠唱ノーツUI・筆跡エフェクトの描画（ImGuiオーバーレイ）
+    CastingSystem::Draw();
 
     {
         LARGE_INTEGER t1, fq;

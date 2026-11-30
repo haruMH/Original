@@ -1,4 +1,5 @@
 ﻿#include "player_combat.h"
+#include "casting_system.h"
 #include "event_system.h"
 #include "event_types.h"
 #include "player.h"
@@ -112,6 +113,9 @@ void PlayerCombat::Update()
             break;
         case PlayerState::SPINNING:
             UpdateSpinning();
+            break;
+        case PlayerState::CASTING:
+            UpdateCasting();
             break;
         }
     }
@@ -490,6 +494,14 @@ void PlayerCombat::UpdateSpinning()
         }
     }
 
+    // --- 詠唱モードへ移行: 回転中かつチャージLv1以上で E キー ---
+    if (PlayerController::IsCastStartAction() && chargeStage >= 1 && m_Owner->GetGrabbedEnemy()) {
+        DisarmRelease();
+        CastingSystem::Start(chargeStage);
+        m_Owner->SetState(PlayerState::CASTING);
+        return;
+    }
+
     // --- リリース予約: ボタンを押すと、敵が狙いの方向を通過する瞬間に放つ ---
     // 回転が遅くて回転と呼べない間(非回転投げ扱い)は従来どおり即座に投げる
     if (PlayerController::IsGrabOrThrowAction()) {
@@ -538,6 +550,81 @@ void PlayerCombat::UpdateSpinning()
         m_Owner->SetState(PlayerState::IDLE);
         m_Owner->SetCurrentSpinSpeed(Constants::Player::MIN_SPIN_SPEED);
     }
+}
+
+// =================================================================
+// CASTING State Update
+// =================================================================
+void PlayerCombat::UpdateCasting()
+{
+    if (!m_Owner->GetGrabbedEnemy()) {
+        CastingSystem::Cancel();
+        m_Owner->SetState(PlayerState::IDLE);
+        m_Owner->SetCurrentSpinSpeed(Constants::Player::MIN_SPIN_SPEED);
+        return;
+    }
+
+    CastingSystem::Update();
+
+    if (!CastingSystem::IsActive() && CastingSystem::HasPendingResult()) {
+        CastResult res = CastingSystem::ConsumeResult();
+        ExecuteCastThrow(res);
+    }
+}
+
+void PlayerCombat::ExecuteCastThrow(const CastResult& result)
+{
+    Enemy* grabbed = m_Owner->GetGrabbedEnemy();
+    if (!grabbed) {
+        m_Owner->SetState(PlayerState::IDLE);
+        return;
+    }
+
+    // 投擲前に一時的に SPINNING 状態として通常の Throw() を流用し、狙い方向へ発射
+    m_Owner->SetState(PlayerState::SPINNING);
+    m_ThrowYaw    = ComputeAimYaw();
+    m_UseThrowYaw = true;
+    Throw();
+    m_UseThrowYaw = false;
+
+    if (!result.completed) {
+        return;
+    }
+
+    // 詠唱結果に応じた速度ブーストと魔法効果の付与
+    XMFLOAT3 vel = grabbed->GetVelocity();
+    vel.x *= result.powerMultiplier;
+    vel.z *= result.powerMultiplier;
+    grabbed->SetVelocity(vel);
+
+    float ratio = (std::min)(1.0f, grabbed->GetThrowSpinRatio() * result.powerMultiplier);
+    grabbed->SetThrowSpinRatio(ratio);
+
+    switch (result.spellType) {
+    case CastSpellType::POWER_THROW:
+        ShockwaveSystem::AddShockwave(m_Owner->GetPosition(), 4.5f, 0.2f, 2.0f, 2.5f, 18, 1.2f, 0);
+        break;
+    case CastSpellType::CHAIN_LIGHTNING:
+        grabbed->SetLightning(true);
+        Manager::TriggerFlash(XMFLOAT4(0.3f, 0.85f, 1.0f, 0.30f), 0.05f);
+        break;
+    case CastSpellType::MEGA_EXPLOSION:
+        grabbed->SetExplosive(true);
+        Manager::TriggerFlash(XMFLOAT4(1.0f, 0.6f, 0.15f, 0.35f), 0.05f);
+        break;
+    case CastSpellType::ULTIMATE_COMBO:
+        grabbed->SetExplosive(true);
+        grabbed->SetLightning(true);
+        ShockwaveSystem::AddShockwave(m_Owner->GetPosition(), 6.0f, 2.5f, 1.8f, 0.3f, 24, 1.5f, 0);
+        Manager::TriggerFlash(XMFLOAT4(1.0f, 0.92f, 0.45f, 0.45f), 0.04f);
+        Manager::AddHitStop(8);
+        break;
+    default:
+        break;
+    }
+
+    Manager::TriggerRadialBlur(0.45f);
+    if (g_Camera) g_Camera->Shake(0.25f, 10);
 }
 
 // =================================================================

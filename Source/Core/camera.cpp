@@ -178,6 +178,63 @@ void Camera::Update()
         }
     }
 
+    // --- 詠唱カメラ補間の更新（寄り＆斜めアングル） ---
+    if (m_IsCastCamActive) {
+        m_CastCamFactor += (1.0f - m_CastCamFactor) * 0.14f;
+    } else {
+        m_CastCamFactor += (0.0f - m_CastCamFactor) * 0.12f;
+    }
+
+    if (m_CastCamFactor > 0.001f) {
+        Player* p = Manager::GetGameObject<Player>();
+        if (p) {
+            XMFLOAT3 pPos = p->GetPosition();
+            float castYaw = m_AngleY + 0.65f;
+            float dist    = (std::max)(2.0f, 3.4f - m_CastCamZoomBonus * 0.2f);
+
+            float rightX = cosf(m_AngleY);
+            float rightZ = -sinf(m_AngleY);
+            float fwdX   = sinf(m_AngleY);
+            float fwdZ   = cosf(m_AngleY);
+
+            XMFLOAT3 castEye(
+                pPos.x - sinf(castYaw) * dist,
+                pPos.y + 0.55f,
+                pPos.z - cosf(castYaw) * dist
+            );
+            // 注視点をプレイヤーより右前方・上寄りに置き、キャラを画面左に配置して中央に魔法図形スペースを作る
+            XMFLOAT3 castTarget(
+                pPos.x + rightX * 0.75f + fwdX * 1.1f,
+                pPos.y + 1.15f,
+                pPos.z + rightZ * 0.75f + fwdZ * 1.1f
+            );
+
+            XMVECTOR vCurPos    = XMLoadFloat3(&m_Position);
+            XMVECTOR vCurTarget = XMLoadFloat3(&m_Target);
+            XMVECTOR vCastPos   = XMLoadFloat3(&castEye);
+            XMVECTOR vCastTgt   = XMLoadFloat3(&castTarget);
+
+            XMStoreFloat3(&m_Position, XMVectorLerp(vCurPos, vCastPos, m_CastCamFactor));
+            XMStoreFloat3(&m_Target,   XMVectorLerp(vCurTarget, vCastTgt, m_CastCamFactor));
+        }
+
+        // 詠唱中は広角（68度）へスムーズに補間して迫力を出す
+        float fov = Constants::Camera::FOV + (XMConvertToRadians(68.0f) - Constants::Camera::FOV) * m_CastCamFactor;
+        XMMATRIX proj = XMMatrixPerspectiveFovLH(
+            fov,
+            (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT,
+            Constants::Camera::NEAR_CLIP,
+            Constants::Camera::FAR_CLIP);
+        Renderer::SetProjectionMatrix(proj);
+    } else {
+        XMMATRIX proj = XMMatrixPerspectiveFovLH(
+            Constants::Camera::FOV,
+            (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT,
+            Constants::Camera::NEAR_CLIP,
+            Constants::Camera::FAR_CLIP);
+        Renderer::SetProjectionMatrix(proj);
+    }
+
     // --- カットシーン補間の更新 ---
     if (m_IsCutsceneMode) {
         m_InterpolationFactor += (1.0f - m_InterpolationFactor) * Constants::Camera::CUTSCENE_LERP_SPEED; // 滑らかに 1.0 へ

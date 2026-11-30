@@ -30,6 +30,11 @@ private:
     XMFLOAT3 m_PrevPosition;
     XMFLOAT3 m_PrevTarget;
 
+    // 詠唱カメラ演出用
+    bool     m_IsCastCamActive  = false;
+    float    m_CastCamFactor    = 0.0f;
+    float    m_CastCamZoomBonus = 0.0f;
+
 public:
     void Init();
     void Uninit();
@@ -59,6 +64,13 @@ public:
     // ゲッター（必要に応じて）
     XMFLOAT3 GetPosition() { return m_Position; }
     XMFLOAT3 GetForward() const;
+
+    // 詠唱カメラ設定用
+    void SetCastCamera(bool enable, float zoomBonus = 0.0f)
+    {
+        m_IsCastCamActive  = enable;
+        m_CastCamZoomBonus = zoomBonus;
+    }
 
     // カットシーン設定用
     void SetCutsceneMode(bool enable, XMFLOAT3 eye = XMFLOAT3(0.0f, 0.0f, 0.0f), XMFLOAT3 target = XMFLOAT3(0.0f, 0.0f, 0.0f))

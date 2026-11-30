@@ -5,6 +5,7 @@ class Player;
 class Enemy;
 
 struct HitInfo;
+struct CastResult;
 
 // =================================================================
 // プレイヤー戦闘アクション管理クラス (PlayerCombat)
@@ -55,6 +56,10 @@ private:
     void UpdateIdle();
     void UpdateGrabbed();
     void UpdateSpinning();
+    void UpdateCasting();
+
+    // 詠唱完了時の強化投擲を実行する
+    void ExecuteCastThrow(const CastResult& result);
 
     // 狙いの向き(カメラ正面 + 近くの対象への吸い付き補正)を返す
     float ComputeAimYaw() const;

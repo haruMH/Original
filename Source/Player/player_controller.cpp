@@ -54,3 +54,21 @@ bool PlayerController::IsGuardAction()
     // 右クリックが押されているか判定（ホールド）
     return Input::GetKeyPress(KEY_GUARD);
 }
+
+bool PlayerController::IsCastStartAction()
+{
+    if (Manager::IsCutsceneActive()) return false;
+    return Input::GetKeyTrigger(KEY_CAST_START);
+}
+
+bool PlayerController::IsCastNoteAction()
+{
+    if (Manager::IsCutsceneActive()) return false;
+    return Input::GetKeyTrigger(KEY_GRAB_THROW);
+}
+
+bool PlayerController::IsCastCancelAction()
+{
+    if (Manager::IsCutsceneActive()) return false;
+    return Input::GetKeyTrigger(KEY_GUARD);
+}

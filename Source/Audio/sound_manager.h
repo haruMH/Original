@@ -93,7 +93,7 @@ public:
     static float GetBGMVolume() { return m_BgmVolume; }
 
     // SE 制御 (ワンショット多重再生)
-    static void  PlaySE(SoundID id, float volumeMultiplier = 1.0f);
+    static void  PlaySE(SoundID id, float volumeMultiplier = 1.0f, float pitchRatio = 1.0f);
     static void  SetSEVolume(float volume);
     static float GetSEVolume() { return m_SeVolume; }
 

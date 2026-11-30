@@ -96,6 +96,9 @@
     <ClCompile Include="Source\Player\player_combat.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Player\casting_system.cpp">
+      <Filter>Source\Player</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Player\player_visual.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
@@ -340,6 +343,9 @@
       <Filter>Source\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\player_combat.h">
+      <Filter>Source\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Player\casting_system.h">
       <Filter>Source\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\player_visual.h">

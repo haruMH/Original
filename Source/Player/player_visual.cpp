@@ -42,7 +42,7 @@ void PlayerVisual::Init()
 {
     // スキンモデルがあれば読む（実行場所が違っても探せるよう、数階層上も試す）
     const char* candidates[] = {
-        "Assets/model/character/Mage.glb", "../Assets/model/character/Mage.glb", "../../Assets/model/character/Mage.glb"
+        "Assets/model/character/witch_girl.glb", "../Assets/model/character/witch_girl.glb", "../../Assets/model/character/witch_girl.glb"
     };
     std::string dir;
     for (const char* path : candidates) {
@@ -51,7 +51,7 @@ void PlayerVisual::Init()
         fclose(f);
         if (m_Model.Load(path)) {
             m_ModelOk = true;
-            dir = std::string(path).substr(0, std::string(path).size() - strlen("Mage.glb"));
+            dir = std::string(path).substr(0, std::string(path).size() - strlen("witch_girl.glb"));
             break;
         }
     }
@@ -412,7 +412,7 @@ XMMATRIX PlayerVisual::ComputeModelWorld() const
 
     return XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)        // 体の中心を原点へ
          * XMMatrixScaling(sc * rx, sc * ry, sc * rz)
-         * XMMatrixRotationY(XM_PI)                                          // 読み込み後は -Z 向きなので +Z へ向ける
+         * XMMatrixRotationY(XM_PI + XM_PIDIV2)                              // 進行方向に対して90度左を向くモデルを正面(+Z)へ補正
          * XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z)
          * XMMatrixTranslation(pos.x, centerY, pos.z);
 }
@@ -433,7 +433,7 @@ void PlayerVisual::DrawModel(int pass)
     const XMFLOAT3 base = m_Owner->GetScale();
     const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
     (void)base;
-    m_Model.Draw(ComputeModelWorld(), pass, 0.02f / (std::max)(sc, 0.0001f));   // アウトラインの太さ(モデル空間)。ワールドで約2cm
+    m_Model.Draw(ComputeModelWorld(), pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm
 }
 
 void PlayerVisual::DrawEyes()

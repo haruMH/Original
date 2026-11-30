@@ -15,6 +15,7 @@ private:
     static const int KEY_SPIN_TOGGLE   = 0x02; // VK_RBUTTON
     static const int KEY_DASH          = 0x10; // VK_SHIFT
     static const int KEY_GUARD         = 0x02; // VK_RBUTTON
+    static const int KEY_CAST_START    = 'E';  // 詠唱開始
 
 public:
     // WASD + カメラのヨー角を考慮した移動ベクトルを返す（正規化済み）
@@ -31,4 +32,13 @@ public:
 
     // 「ガード」アクション（右クリック）が押されているか（ホールド）
     static bool IsGuardAction();
+
+    // 「詠唱開始」アクション（Eキー）が押されたか（トリガー）
+    static bool IsCastStartAction();
+
+    // 「詠唱ノーツ入力」アクション（左クリック）が押されたか（トリガー）
+    static bool IsCastNoteAction();
+
+    // 「詠唱キャンセル」アクション（右クリック）が押されたか（トリガー）
+    static bool IsCastCancelAction();
 };
