@@ -123,6 +123,9 @@ void SkinnedModel::Release()
     m_Loaded = false;
     m_NodeNames.clear();
     m_Nodes.clear(); m_Order.clear(); m_JointNode.clear(); m_InvBind.clear(); m_Clips.clear(); m_Prims.clear(); m_Bones.clear();
+    m_ProcRot.clear(); m_ProcTrans.clear(); m_ClipWeight.clear(); m_ProcModelYaw = 0.0f; m_HasProcOffsets = false;
+    for (auto& ik : m_ArmIK) ik = ArmIK();
+    m_IKHips = m_IKLArm = m_IKRArm = -1;
     m_Rest = Pose();
     m_Cur = m_Prev = -1;
     m_BoneCB.Reset();
@@ -139,12 +142,12 @@ bool SkinnedModel::Load(const std::string& path)
     cgltf_options opt = {};
     cgltf_data* data = nullptr;
     if (cgltf_parse_file(&opt, path.c_str(), &data) != cgltf_result_success || !data) return false;
-    if (cgltf_load_buffers(&opt, data, path.c_str()) != cgltf_result_success || data->skins_count == 0) {
+    if (cgltf_load_buffers(&opt, data, path.c_str()) != cgltf_result_success) {
         cgltf_free(data);
         return false;
     }
     const std::string baseDir = DirOf(path);
-    const cgltf_skin* skin = &data->skins[0];
+    const cgltf_skin* skin = (data->skins_count > 0) ? &data->skins[0] : nullptr;
 
     // --- ノード（親子と静止姿勢。左手系へ変換）---
     const int nodeCount = (int)data->nodes_count;
@@ -183,7 +186,7 @@ bool SkinnedModel::Load(const std::string& path)
     }
 
     // --- スキン（ジョイントと逆バインド行列）---
-    const int jointCount = (int)(std::min)((cgltf_size)MAX_BONES, skin->joints_count);
+    const int jointCount = skin ? (int)(std::min)((cgltf_size)MAX_BONES, skin->joints_count) : 0;
     m_JointNode.resize(jointCount);
     m_InvBind.resize(jointCount);
     for (int j = 0; j < jointCount; ++j) {
@@ -196,16 +199,18 @@ bool SkinnedModel::Load(const std::string& path)
         }
         XMStoreFloat4x4(&m_InvBind[j], ib);
     }
-    for (int i = 0; i < nodeCount; ++i) {
-        if (data->nodes[i].mesh && data->nodes[i].skin == skin) { m_MeshNode = i; break; }
+    if (skin) {
+        for (int i = 0; i < nodeCount; ++i) {
+            if (data->nodes[i].mesh && data->nodes[i].skin == skin) { m_MeshNode = i; break; }
+        }
     }
 
-    // --- メッシュ（スキン付きのプリミティブだけ）---
+    // --- メッシュ（スキン付き、またはスキン無しのプリミティブ）---
     m_MinY = 1e9f; m_MaxY = -1e9f;
     ID3D11Device* dev = Renderer::GetDevice();
     for (int ni = 0; ni < nodeCount; ++ni) {
         const cgltf_node* n = &data->nodes[ni];
-        if (!n->mesh || n->skin != skin) continue;
+        if (!n->mesh || (skin && n->skin != skin)) continue;
         for (cgltf_size pi = 0; pi < n->mesh->primitives_count; ++pi) {
             const cgltf_primitive* prim = &n->mesh->primitives[pi];
             if (prim->type != cgltf_primitive_type_triangles) continue;
@@ -218,7 +223,7 @@ bool SkinnedModel::Load(const std::string& path)
                 else if (at->type == cgltf_attribute_type_joints && at->index == 0) aJoint = at->data;
                 else if (at->type == cgltf_attribute_type_weights && at->index == 0) aWeight = at->data;
             }
-            if (!aPos || !aJoint || !aWeight) continue;
+            if (!aPos || (skin && (!aJoint || !aWeight))) continue;
 
             XMFLOAT4 color(1, 1, 1, 1);
             ComPtr<ID3D11ShaderResourceView> tex;
@@ -239,8 +244,8 @@ bool SkinnedModel::Load(const std::string& path)
                 cgltf_accessor_read_float(aPos, v, p, 3);
                 if (aNor) cgltf_accessor_read_float(aNor, v, nr, 3);
                 if (aUv) cgltf_accessor_read_float(aUv, v, uv, 2);
-                cgltf_accessor_read_uint(aJoint, v, jn, 4);
-                cgltf_accessor_read_float(aWeight, v, w, 4);
+                if (aJoint) cgltf_accessor_read_uint(aJoint, v, jn, 4);
+                if (aWeight) cgltf_accessor_read_float(aWeight, v, w, 4);
                 sv.v.Position = XMFLOAT3(p[0], p[1], -p[2]);
                 sv.v.Normal   = XMFLOAT3(nr[0], nr[1], -nr[2]);
                 sv.v.Diffuse  = color;
@@ -248,7 +253,7 @@ bool SkinnedModel::Load(const std::string& path)
                 sv.v.Tangent  = XMFLOAT3(1, 0, 0);
                 float wsum = w[0] + w[1] + w[2] + w[3];
                 for (int k = 0; k < 4; ++k) {
-                    sv.joints[k] = (unsigned char)((jn[k] < (cgltf_uint)jointCount) ? jn[k] : 0);
+                    sv.joints[k] = (unsigned char)((jointCount > 0 && jn[k] < (cgltf_uint)jointCount) ? jn[k] : 0);
                     sv.weights[k] = (wsum > 0.0001f) ? w[k] / wsum : (k == 0 ? 1.0f : 0.0f);
                 }
                 m_MinY = (std::min)(m_MinY, p[1]);
@@ -318,6 +323,10 @@ bool SkinnedModel::Load(const std::string& path)
 
     m_Bones.resize(MAX_BONES);
     for (auto& b : m_Bones) XMStoreFloat4x4(&b, XMMatrixIdentity());
+    m_ProcRot.assign(m_Nodes.size(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    m_ProcTrans.assign(m_Nodes.size(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    m_ClipWeight.assign(m_Nodes.size(), 1.0f);
+    m_HasProcOffsets = false;
     m_Loaded = true;
     BuildBones(m_Rest);
     return true;
@@ -363,7 +372,7 @@ void SkinnedModel::AppendClips(const cgltf_data* data, bool byName)
             }
             clip.channels.push_back(std::move(c));
         }
-        m_Clips.push_back(std::move(clip));
+        if (!clip.channels.empty()) m_Clips.push_back(std::move(clip));
     }
 
 }
@@ -434,7 +443,15 @@ void SkinnedModel::SamplePose(int clip, float time, Pose& out) const
             XMStoreFloat4(&out.r[c.node], XMQuaternionNormalize(q));
         } else {
             XMFLOAT3 v(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
-            if (c.path == 0) out.t[c.node] = v; else out.s[c.node] = v;
+            if (c.path == 0) {
+                if (!m_JointNode.empty() && c.node == m_JointNode[0]) {
+                    v.x = m_Rest.t[c.node].x;
+                    v.z = m_Rest.t[c.node].z;
+                }
+                out.t[c.node] = v;
+            } else {
+                out.s[c.node] = v;
+            }
         }
     }
 }
@@ -443,19 +460,217 @@ void SkinnedModel::BuildBones(const Pose& pose)
 {
     const int n = (int)m_Nodes.size();
     std::vector<XMMATRIX> global(n, XMMatrixIdentity());
+    XMMATRIX toChar = XMMatrixRotationY(m_ProcModelYaw);
+    XMMATRIX fromChar = XMMatrixRotationY(-m_ProcModelYaw);
+    if (m_HasProcOffsets && m_MeshNode >= 0) {
+        XMMATRIX meshG = XMMatrixIdentity();
+        for (int cur = m_MeshNode; cur >= 0; cur = m_Nodes[cur].parent) {
+            XMMATRIX loc = XMMatrixScalingFromVector(XMLoadFloat3(&pose.s[cur]))
+                         * XMMatrixRotationQuaternion(XMLoadFloat4(&pose.r[cur]))
+                         * XMMatrixTranslationFromVector(XMLoadFloat3(&pose.t[cur]));
+            meshG = meshG * loc;
+        }
+        toChar = XMMatrixInverse(nullptr, meshG) * XMMatrixRotationY(m_ProcModelYaw);
+        toChar.r[3] = XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
+        fromChar = XMMatrixInverse(nullptr, toChar);
+    }
     for (int i : m_Order) {
         XMMATRIX local = XMMatrixScalingFromVector(XMLoadFloat3(&pose.s[i]))
                        * XMMatrixRotationQuaternion(XMLoadFloat4(&pose.r[i]))
                        * XMMatrixTranslationFromVector(XMLoadFloat3(&pose.t[i]));
         const int p = m_Nodes[i].parent;
         global[i] = (p >= 0) ? local * global[p] : local;
+
+        if (m_HasProcOffsets) {
+            if (i < (int)m_ProcRot.size()) {
+                const XMFLOAT3& r = m_ProcRot[i];
+                if (r.x != 0.0f || r.y != 0.0f || r.z != 0.0f) {
+                    XMMATRIX rChar  = XMMatrixRotationRollPitchYaw(r.x, r.y, r.z);
+                    XMMATRIX rModel = toChar * rChar * fromChar;
+                    XMVECTOR pivot  = global[i].r[3];
+                    global[i] = global[i]
+                              * XMMatrixTranslationFromVector(XMVectorNegate(pivot))
+                              * rModel
+                              * XMMatrixTranslationFromVector(pivot);
+                }
+            }
+            if (i < (int)m_ProcTrans.size()) {
+                const XMFLOAT3& t = m_ProcTrans[i];
+                if (t.x != 0.0f || t.y != 0.0f || t.z != 0.0f) {
+                    XMVECTOR dt = XMVector3TransformNormal(XMLoadFloat3(&t), fromChar);
+                    global[i].r[3] = XMVectorSetW(XMVectorAdd(global[i].r[3], dt), 1.0f);
+                }
+            }
+        }
     }
+    ApplyArmIK(global);
     XMMATRIX invMesh = XMMatrixIdentity();
     if (m_MeshNode >= 0) invMesh = XMMatrixInverse(nullptr, global[m_MeshNode]);
+    m_NodeGlobals.resize(n);
+    for (int i = 0; i < n; ++i) {
+        XMStoreFloat4x4(&m_NodeGlobals[i], global[i] * invMesh);
+    }
     for (size_t j = 0; j < m_JointNode.size(); ++j) {
         XMMATRIX ib = XMLoadFloat4x4(&m_InvBind[j]);
         XMMATRIX bone = ib * global[m_JointNode[j]] * invMesh;
         XMStoreFloat4x4(&m_Bones[j], XMMatrixTranspose(bone));   // HLSL は列優先で読むため転置して渡す
+    }
+}
+
+int SkinnedModel::FindNode(const char* keyword) const
+{
+    // 完全一致を優先し、無ければ部分一致（"Spine" が "Spine2"、"Head" が "HeadTop_End" に誤マッチしないように）
+    if (!keyword || !*keyword) return -1;
+    std::string kw = keyword;
+    for (char& c : kw) c = (char)tolower((unsigned char)c);
+    int containHit = -1;
+    for (size_t i = 0; i < m_NodeNames.size(); ++i) {
+        std::string name = m_NodeNames[i];
+        for (char& c : name) c = (char)tolower((unsigned char)c);
+        if (name == kw) return (int)i;
+        if (containHit < 0 && name.find(kw) != std::string::npos) containHit = (int)i;
+    }
+    return containHit;
+}
+
+XMMATRIX SkinnedModel::GetNodeMatrix(int nodeIdx) const
+{
+    if (nodeIdx < 0 || nodeIdx >= (int)m_NodeGlobals.size()) return XMMatrixIdentity();
+    return XMLoadFloat4x4(&m_NodeGlobals[nodeIdx]);
+}
+
+void SkinnedModel::ClearProceduralOffsets()
+{
+    std::fill(m_ProcRot.begin(), m_ProcRot.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    std::fill(m_ProcTrans.begin(), m_ProcTrans.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    std::fill(m_ClipWeight.begin(), m_ClipWeight.end(), 1.0f);
+    for (auto& ik : m_ArmIK) ik.weight = 0.0f;
+    m_HasProcOffsets = false;
+}
+
+void SkinnedModel::SetNodeRotationOffset(int nodeIdx, const DirectX::XMFLOAT3& eulerRad)
+{
+    if (nodeIdx < 0 || nodeIdx >= (int)m_ProcRot.size()) return;
+    m_ProcRot[nodeIdx] = eulerRad;
+    m_HasProcOffsets = true;
+}
+
+void SkinnedModel::SetNodeTranslationOffset(int nodeIdx, const DirectX::XMFLOAT3& offset)
+{
+    if (nodeIdx < 0 || nodeIdx >= (int)m_ProcTrans.size()) return;
+    m_ProcTrans[nodeIdx] = offset;
+    m_HasProcOffsets = true;
+}
+
+void SkinnedModel::SetNodeOverrideClip(int nodeIdx, bool enable)
+{
+    SetNodeClipWeight(nodeIdx, enable ? 0.0f : 1.0f);
+}
+
+void SkinnedModel::SetNodeClipWeight(int nodeIdx, float weight)
+{
+    if (nodeIdx < 0 || nodeIdx >= (int)m_ClipWeight.size()) return;
+    m_ClipWeight[nodeIdx] = (std::max)(0.0f, (std::min)(1.0f, weight));
+}
+
+void SkinnedModel::SetIKFrame(int hipsNode, int leftArmNode, int rightArmNode)
+{
+    m_IKHips = hipsNode; m_IKLArm = leftArmNode; m_IKRArm = rightArmNode;
+}
+
+void SkinnedModel::SetArmIK(int slot, int upperNode, int lowerNode, int endNode,
+                            const XMFLOAT3& target, const XMFLOAT3& poleDir, float weight)
+{
+    if (slot < 0 || slot >= 2) return;
+    ArmIK& ik = m_ArmIK[slot];
+    ik.upper = upperNode; ik.lower = lowerNode; ik.end = endNode;
+    ik.target = target; ik.pole = poleDir;
+    ik.weight = (std::max)(0.0f, (std::min)(1.0f, weight));
+}
+
+// root 以下のノードを、pivot を中心に from 方向が to 方向へ向くよう回転させる（global は IK 用の作業行列）
+void SkinnedModel::RotateSubtree(std::vector<XMMATRIX>& global, int root, FXMVECTOR pivot, FXMVECTOR from, FXMVECTOR to, float weight) const
+{
+    if (weight <= 1e-5f) return;
+    const float lf = XMVectorGetX(XMVector3Length(from));
+    const float lt = XMVectorGetX(XMVector3Length(to));
+    if (lf < 1e-6f || lt < 1e-6f) return;
+    XMVECTOR f = XMVectorScale(from, 1.0f / lf);
+    XMVECTOR t = XMVectorScale(to, 1.0f / lt);
+    const float c = (std::max)(-1.0f, (std::min)(1.0f, XMVectorGetX(XMVector3Dot(f, t))));
+    if (c > 0.99999f) return;
+    XMVECTOR axis = XMVector3Cross(f, t);
+    if (XMVectorGetX(XMVector3LengthSq(axis)) < 1e-10f) {
+        axis = XMVector3Cross(f, (fabsf(XMVectorGetX(f)) < 0.9f) ? XMVectorSet(1, 0, 0, 0) : XMVectorSet(0, 1, 0, 0));
+    }
+    axis = XMVector3Normalize(axis);
+    const XMMATRIX m = XMMatrixTranslationFromVector(XMVectorNegate(pivot))
+                     * XMMatrixRotationAxis(axis, acosf(c) * weight)
+                     * XMMatrixTranslationFromVector(pivot);
+
+    // 親が先に並ぶ m_Order を使って root の子孫に印を付ける
+    std::vector<char> inTree(global.size(), 0);
+    inTree[root] = 1;
+    for (int i : m_Order) {
+        const int p = m_Nodes[i].parent;
+        if (p >= 0 && inTree[p]) inTree[i] = 1;
+    }
+    for (size_t i = 0; i < global.size(); ++i) {
+        if (inTree[i]) global[i] = global[i] * m;
+    }
+}
+
+void SkinnedModel::ApplyArmIK(std::vector<XMMATRIX>& g) const
+{
+    const int n = (int)g.size();
+    if (m_IKHips < 0 || m_IKLArm < 0 || m_IKRArm < 0 || m_IKHips >= n || m_IKLArm >= n || m_IKRArm >= n) return;
+    if (m_ArmIK[0].weight <= 0.001f && m_ArmIK[1].weight <= 0.001f) return;
+
+    // 胸フレーム: 原点=両肩の中点, X=右, Y=上(腰→肩), Z=前。単位は肩幅
+    const XMVECTOR pl = g[m_IKLArm].r[3], pr = g[m_IKRArm].r[3], ph = g[m_IKHips].r[3];
+    XMVECTOR xr = XMVectorSubtract(pr, pl);
+    const float unit = XMVectorGetX(XMVector3Length(xr));
+    if (unit < 1e-6f) return;
+    xr = XMVectorScale(xr, 1.0f / unit);
+    const XMVECTOR mid = XMVectorScale(XMVectorAdd(pl, pr), 0.5f);
+    XMVECTOR up = XMVectorSubtract(mid, ph);
+    up = XMVector3Normalize(XMVectorSubtract(up, XMVectorScale(xr, XMVectorGetX(XMVector3Dot(up, xr)))));
+    const XMVECTOR fw = XMVector3Normalize(XMVector3Cross(xr, up));
+    auto toGlobalDir = [&](const XMFLOAT3& v) {
+        return XMVectorAdd(XMVectorAdd(XMVectorScale(xr, v.x), XMVectorScale(up, v.y)), XMVectorScale(fw, v.z));
+    };
+
+    for (const ArmIK& ik : m_ArmIK) {
+        if (ik.weight <= 0.001f || ik.upper < 0 || ik.lower < 0 || ik.end < 0) continue;
+        if (ik.upper >= n || ik.lower >= n || ik.end >= n) continue;
+        const XMVECTOR A = g[ik.upper].r[3], B = g[ik.lower].r[3], C = g[ik.end].r[3];
+        const float a = XMVectorGetX(XMVector3Length(XMVectorSubtract(B, A)));
+        const float b = XMVectorGetX(XMVector3Length(XMVectorSubtract(C, B)));
+        if (a < 1e-6f || b < 1e-6f) continue;
+
+        const XMVECTOR T = XMVectorAdd(mid, XMVectorScale(toGlobalDir(ik.target), unit));
+        const XMVECTOR at = XMVectorSubtract(T, A);
+        const float dRaw = XMVectorGetX(XMVector3Length(at));
+        if (dRaw < 1e-6f) continue;
+        const XMVECTOR dir = XMVectorScale(at, 1.0f / dRaw);
+        const float d = (std::max)(fabsf(a - b) + 1e-4f, (std::min)(a + b - 1e-4f, dRaw));
+
+        // 肘の向き: pole 方向を dir に直交化した面に肘を置く
+        XMVECTOR pole = toGlobalDir(ik.pole);
+        pole = XMVectorSubtract(pole, XMVectorScale(dir, XMVectorGetX(XMVector3Dot(pole, dir))));
+        if (XMVectorGetX(XMVector3LengthSq(pole)) < 1e-10f) pole = XMVectorNegate(up);
+        pole = XMVector3Normalize(pole);
+
+        const float cosA = (std::max)(-1.0f, (std::min)(1.0f, (a * a + d * d - b * b) / (2.0f * a * d)));
+        const float sinA = sqrtf((std::max)(0.0f, 1.0f - cosA * cosA));
+        const XMVECTOR elbow = XMVectorAdd(A, XMVectorAdd(XMVectorScale(dir, a * cosA), XMVectorScale(pole, a * sinA)));
+
+        // weight が 0 に近づくほど回転角そのものを 0 に落とし、肘の pole 引っ張りが残らないようにする
+        RotateSubtree(g, ik.upper, A, XMVectorSubtract(B, A), XMVectorSubtract(elbow, A), ik.weight);
+        const XMVECTOR b1 = g[ik.lower].r[3];
+        const XMVECTOR c1 = g[ik.end].r[3];
+        const XMVECTOR goal = XMVectorAdd(A, XMVectorScale(dir, d));
+        RotateSubtree(g, ik.lower, b1, XMVectorSubtract(c1, b1), XMVectorSubtract(goal, elbow), ik.weight);
     }
 }
 
@@ -486,6 +701,14 @@ void SkinnedModel::Update(float dt)
             XMStoreFloat3(&cur.t[i], XMVectorLerp(XMLoadFloat3(&prev.t[i]), XMLoadFloat3(&cur.t[i]), f));
             XMStoreFloat3(&cur.s[i], XMVectorLerp(XMLoadFloat3(&prev.s[i]), XMLoadFloat3(&cur.s[i]), f));
             XMStoreFloat4(&cur.r[i], XMQuaternionSlerp(XMLoadFloat4(&prev.r[i]), XMLoadFloat4(&cur.r[i]), f));
+        }
+    }
+    // ノードごとのクリップの効き具合（1未満ならバインド姿勢へ寄せる）
+    const size_t cnt = (std::min)(cur.r.size(), m_ClipWeight.size());
+    for (size_t i = 0; i < cnt; ++i) {
+        const float w = m_ClipWeight[i];
+        if (w < 0.999f) {
+            XMStoreFloat4(&cur.r[i], XMQuaternionSlerp(XMLoadFloat4(&m_Rest.r[i]), XMLoadFloat4(&cur.r[i]), w));
         }
     }
     BuildBones(cur);

@@ -36,6 +36,22 @@ namespace {
     const float MODEL_HEIGHT = 1.6f;            // モデルの身長[m]（立方体の高さ1mより少し高い）
     const float GRAB_HOLD_TIME = 0.3f;
     const float MODEL_MOVE_THRESHOLD = 0.02f;   // これ以上動いていたら「走り」(1フレームあたりの移動量)
+
+    // --- 走り(杖を両手で斜めに抱えて走る)の見た目調整値。見た目専用でゲームバランスには影響しない ---
+    const float RUN_ANIM_SPEED      = 1.18f;    // 通常移動時の run クリップ再生速度（軽快なテンポ）
+    const float RUN_ANIM_SPEED_DASH = 1.45f;    // ダッシュ時
+    const float RUN_W_HIPS   = 0.15f;           // クリップの効き(0=直立のまま 1=クリップ通り)。腰の前傾・揺れを抑える
+    const float RUN_W_SPINE  = 0.15f;           // 背骨のひねり・前傾
+    const float RUN_W_HEAD   = 0.20f;
+    const float RUN_W_UPLEG  = 0.78f;           // 太もも(歩幅)。ガツガツ感を抑えた軽快なストライド
+    const float RUN_W_LEG    = 0.90f;           // 膝(蹴り上げ)
+    const float RUN_LEAN     = 0.03f;           // 背骨の軽い前傾[rad]
+    // 腕IKの目標（胸フレーム: 原点=両肩の中点, X=右 Y=上 Z=前, 単位=肩幅≒20cm）
+    const DirectX::XMFLOAT3 RUN_R_HAND(1.30f, -0.20f, 1.15f);   // 右手首: 胸の斜め右上（肘から下→上へ杖を掴む）
+    const DirectX::XMFLOAT3 RUN_L_HAND(-0.55f, -1.45f, 1.15f);  // 左手首: 左腰の前（杖を約45°斜めに構える）
+    const DirectX::XMFLOAT3 RUN_R_POLE(0.25f, -1.00f, -0.35f);  // 右肘の向き(真下・やや後ろ → 肩から肘へ下がる)
+    const DirectX::XMFLOAT3 RUN_L_POLE(-0.75f, -0.60f, -0.30f); // 左肘の向き
+    const float RUN_STAFF_TOP_ABOVE_GRIP = 0.78f;   // 右手から杖の先端(宝石)までの長さ[m]
 }
 
 void PlayerVisual::Init()
@@ -66,18 +82,52 @@ void PlayerVisual::Init()
         return -1;
     };
     m_ClipIdle = pick({ "idle_a", "idle", "stand" });
-    m_ClipRun  = pick({ "running_a", "run", "walk", "jog" });
-    m_ClipDash = pick({ "running_b", "sprint", "dash", "roll", "dodge" });
+    m_ClipRun  = pick({ "run", "running_a", "jog", "walk" });
+    m_ClipDash = pick({ "run", "running_b", "sprint", "dash", "roll", "dodge" });
     m_ClipGrab = pick({ "interact", "pickup", "grab", "carry", "hold" });
     m_ClipSpin = pick({ "idle_b", "spin", "swing", "attack", "slash" });   // 回転中は仮に待機B（未決定）
     m_ClipHit  = pick({ "hit_b", "hit_a", "hit", "damage", "hurt" });
     m_ClipJumpStart = -1;   // Jump_Start は使わない(試し中)。戻すときは pick({ "jump_start" }) にする
-    m_ClipJumpIdle  = pick({ "jump_idle" });
+    m_ClipJumpIdle  = pick({ "jump_idle", "jump" });
     m_ClipJumpLand  = pick({ "jump_land" });
     m_ClipThrow = pick({ "throw" });
+    m_ClipCast  = pick({ "cast_a_spell", "cast", "spell" });
     if (m_ClipIdle < 0 && m_Model.GetClipCount() > 0) m_ClipIdle = 0;
     for (int i = 0; i < m_Model.GetClipCount(); ++i) LOG_INFO("[PlayerVisual] clip %d: %s\n", i, m_Model.GetClipName(i).c_str());
     m_Model.Play(m_ClipIdle, true, 0.0f);
+
+    // 杖モデルの読み込みと右手ボーン検索
+    std::string staffPath = dir + "witch_staff.glb";
+    if (m_StaffModel.Load(staffPath.c_str())) {
+        m_StaffOk = true;
+        const char* handKeys[] = { "righthandmiddle1", "hand_r", "hand.r", "righthand", "r_hand", "rhand", "right_hand", "wrist_r", "hand" };
+        for (const char* k : handKeys) {
+            m_RightHandNode = m_Model.FindNode(k);
+            if (m_RightHandNode >= 0) break;
+        }
+        const char* leftHandKeys[] = { "lefthandmiddle1", "hand_l", "hand.l", "lefthand", "l_hand", "lhand", "left_hand" };
+        for (const char* k : leftHandKeys) {
+            m_LeftHandNode = m_Model.FindNode(k);
+            if (m_LeftHandNode >= 0) break;
+        }
+        LOG_INFO("[PlayerVisual] Staff loaded! RightHandNode=%d LeftHandNode=%d\n", m_RightHandNode, m_LeftHandNode);
+    } else {
+        LOG_INFO("[PlayerVisual] Failed to load staff: %s\n", staffPath.c_str());
+    }
+
+    // プロシージャルポーズ用ボーンの検索・キャッシュ
+    const char* procNames[PB_COUNT] = {
+        "mixamorig:Hips", "mixamorig:Spine", "mixamorig:Spine1", "mixamorig:Spine2", "mixamorig:Head",
+        "mixamorig:LeftShoulder", "mixamorig:RightShoulder",
+        "mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand",
+        "mixamorig:LeftUpLeg", "mixamorig:LeftLeg", "mixamorig:RightUpLeg", "mixamorig:RightLeg"
+    };
+    for (int i = 0; i < PB_COUNT; ++i) {
+        m_ProcNodes[i] = m_Model.FindNode(procNames[i]);
+    }
+    m_LeftWristNode = m_Model.FindNode("mixamorig:LeftHand");
+    m_Model.SetIKFrame(m_ProcNodes[PB_HIPS], m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_R_ARM]);
+    m_Model.SetProceduralModelYaw(XM_PI);
 }
 
 // =================================================================
@@ -174,6 +224,7 @@ void PlayerVisual::Update()
             if (m_LandTimer > 0) m_LandTimer--;
 
             if (m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen()) { clip = m_ClipHit; loop = false; }
+            else if (st == PlayerState::CASTING && m_ClipCast >= 0) { clip = m_ClipCast; loop = true; }
             else if ((st == PlayerState::SPINNING || st == PlayerState::GRABBED) && m_ClipGrab >= 0) {
                 clip = m_ClipGrab; loop = false; hold = GRAB_HOLD_TIME;   // 掴む動きを0.3秒の姿勢で止め、回転中も同じ姿勢
             }
@@ -187,18 +238,182 @@ void PlayerVisual::Update()
                 else { clip = m_ClipJumpIdle; loop = false; }   // 空中の姿勢は繰り返さず、最後の姿勢で止める
             }
             else if (m_LandTimer > 0 && m_ClipJumpLand >= 0) { clip = m_ClipJumpLand; loop = false; }
-            else if (m_Owner->IsDashing())        clip = (m_ClipDash >= 0) ? m_ClipDash : m_ClipRun;
-            else if (m_MoveSpeed > MODEL_MOVE_THRESHOLD) clip = m_ClipRun;
+            else if (m_Owner->IsDashing())        { clip = (m_ClipDash >= 0) ? m_ClipDash : m_ClipRun; speed = RUN_ANIM_SPEED_DASH; }
+            else if (m_MoveSpeed > MODEL_MOVE_THRESHOLD) {
+                clip = m_ClipRun;
+                // 動き始め・止まりかけは速度に合わせてゆったり再生し、加速とともに通常テンポへ
+                const float moveRatio = (std::max)(0.0f, (std::min)(1.0f, m_MoveSpeed / 0.14f));
+                speed = 0.65f + (RUN_ANIM_SPEED - 0.65f) * moveRatio;
+            }
         }
         if (clip < 0) clip = m_ClipIdle;
         // ジャンプ: Jump_Start の前半(0〜0.27秒)は「かがむ」動きだが、物理のジャンプは入力の瞬間に跳ぶので、
         // かがみを飛ばして跳ね上がる瞬間(0.27秒)から入る。終わりの姿勢は Jump_Idle の頭と同じなので、そのままつながる
-        float startTime = 0.0f, fade = 0.15f;
+        float startTime = 0.0f, fade = 0.22f;
         if (clip == m_ClipJumpStart) { startTime = 0.27f; speed = 1.4f; fade = 0.05f; }
         if (clip == m_ClipJumpIdle) fade = 0.1f;
         if (clip == m_ClipThrow) startTime = 0.3f;   // 投げの頭の0.3秒は飛ばす
         m_Model.SetHoldTime(hold);
         m_Model.Play(clip, loop, fade, speed, startTime);
+
+        // クリップが無いモデル（witch_girl.glb 等）はプロシージャルにポーズ・アニメを付ける
+        if (m_Model.GetClipCount() == 0) {
+            m_ProcAnimTime += 1.0f / 60.0f;
+            XMFLOAT3 targetRot[PB_COUNT] = {};
+            XMFLOAT3 targetHips(0.0f, 0.0f, 0.0f);
+
+            PlayerMovement* mv = m_Owner->GetMovementModule();
+            const bool airborne = mv && mv->IsJumping();
+            const bool moving = (m_MoveSpeed > MODEL_MOVE_THRESHOLD) || m_Owner->IsDashing();
+
+            if (st == PlayerState::CASTING) {
+                // 詠唱ポーズ: 胸を張り左へひねり、右腕で杖を高く斜め前上方へ掲げる
+                float pulse = sinf(m_ProcAnimTime * 6.0f);
+                targetRot[PB_SPINE]     = XMFLOAT3(-0.06f, -0.20f, 0.0f);
+                targetRot[PB_SPINE1]    = XMFLOAT3(-0.05f, -0.12f, 0.0f);
+                targetRot[PB_SPINE2]    = XMFLOAT3(-0.04f, -0.08f, 0.0f);
+                targetRot[PB_HEAD]      = XMFLOAT3(-0.05f,  0.20f, 0.0f);
+                targetRot[PB_R_ARM]     = XMFLOAT3(-1.35f + pulse * 0.04f, -0.15f,  0.35f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.35f,  0.0f,   0.0f);
+                targetRot[PB_R_HAND]    = XMFLOAT3(-0.15f,  0.0f,   0.0f);
+                targetRot[PB_L_ARM]     = XMFLOAT3( 0.15f,  0.15f,  0.25f);
+                targetRot[PB_L_FOREARM] = XMFLOAT3(-0.40f,  0.0f,   0.0f);
+                targetRot[PB_L_UPLEG]   = XMFLOAT3(-0.10f,  0.0f,   0.04f);
+                targetRot[PB_L_LEG]     = XMFLOAT3( 0.15f,  0.0f,   0.0f);
+                targetRot[PB_R_UPLEG]   = XMFLOAT3( 0.12f,  0.0f,  -0.04f);
+                targetRot[PB_R_LEG]     = XMFLOAT3( 0.10f,  0.0f,   0.0f);
+                targetHips.y = pulse * 0.012f;
+            }
+            else if (st == PlayerState::SPINNING || st == PlayerState::GRABBED) {
+                // 回転・掴みポーズ: 前傾＋杖を前に構える
+                targetRot[PB_SPINE]     = XMFLOAT3( 0.22f, -0.20f, 0.0f);
+                targetRot[PB_SPINE1]    = XMFLOAT3( 0.12f, -0.15f, 0.0f);
+                targetRot[PB_HEAD]      = XMFLOAT3(-0.20f,  0.20f, 0.0f);
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.55f,  0.25f, -0.40f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.75f, -0.15f,  0.0f);
+                targetRot[PB_L_ARM]     = XMFLOAT3( 0.20f,  0.0f,   0.35f);
+                targetRot[PB_L_FOREARM] = XMFLOAT3(-0.55f,  0.0f,   0.0f);
+                targetRot[PB_L_UPLEG]   = XMFLOAT3(-0.25f,  0.0f,   0.06f);
+                targetRot[PB_L_LEG]     = XMFLOAT3( 0.35f,  0.0f,   0.0f);
+                targetRot[PB_R_UPLEG]   = XMFLOAT3( 0.20f,  0.0f,  -0.06f);
+                targetRot[PB_R_LEG]     = XMFLOAT3( 0.25f,  0.0f,   0.0f);
+                targetHips.y = -0.04f;
+            }
+            else if (airborne) {
+                // ジャンプポーズ: 両膝を軽く曲げ、両腕を広げて杖を掲げる
+                targetRot[PB_SPINE]     = XMFLOAT3( 0.10f, 0.0f, 0.0f);
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.55f, 0.0f, -0.25f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f,  0.0f);
+                targetRot[PB_L_ARM]     = XMFLOAT3(-0.25f, 0.0f,  0.25f);
+                targetRot[PB_L_FOREARM] = XMFLOAT3(-0.40f, 0.0f,  0.0f);
+                targetRot[PB_L_UPLEG]   = XMFLOAT3(-0.35f, 0.0f,  0.04f);
+                targetRot[PB_L_LEG]     = XMFLOAT3( 0.65f, 0.0f,  0.0f);
+                targetRot[PB_R_UPLEG]   = XMFLOAT3(-0.15f, 0.0f, -0.04f);
+                targetRot[PB_R_LEG]     = XMFLOAT3( 0.45f, 0.0f,  0.0f);
+            }
+            else if (moving) {
+                // 走り・ダッシュ: 進行方向(+Z)へ前傾し、脚と腕を前後に振る
+                float freq = m_Owner->IsDashing() ? 14.0f : 10.5f;
+                float ph = m_ProcAnimTime * freq;
+                float s = sinf(ph);
+                float c = cosf(ph);
+                float legAmp = m_Owner->IsDashing() ? 0.40f : 0.32f;
+                targetRot[PB_SPINE]     = XMFLOAT3(m_Owner->IsDashing() ? 0.24f : 0.15f, s * 0.06f, 0.0f);
+                targetRot[PB_SPINE2]    = XMFLOAT3(0.05f, -s * 0.06f, 0.0f);
+                targetRot[PB_HEAD]      = XMFLOAT3(-0.10f, 0.0f, 0.0f);
+                targetRot[PB_L_ARM]     = XMFLOAT3( s * 0.55f, 0.0f,  0.55f);
+                targetRot[PB_L_FOREARM] = XMFLOAT3(-0.55f,     0.0f,  0.0f);
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.25f - s * 0.15f, 0.0f, -0.45f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.70f,    -0.15f, 0.0f);
+                targetRot[PB_L_UPLEG]   = XMFLOAT3(-s * legAmp, 0.0f,  0.02f);
+                targetRot[PB_L_LEG]     = XMFLOAT3((std::max)(0.05f,  c * 0.50f + 0.25f), 0.0f, 0.0f);
+                targetRot[PB_R_UPLEG]   = XMFLOAT3( s * legAmp, 0.0f, -0.02f);
+                targetRot[PB_R_LEG]     = XMFLOAT3((std::max)(0.05f, -c * 0.50f + 0.25f), 0.0f, 0.0f);
+                targetHips.y = fabsf(c) * 0.025f - 0.015f;
+            }
+            else {
+                // 待機ポーズ: Aポーズを解消し腕を下ろして杖を前に構え、呼吸で揺れる
+                float breath = sinf(m_ProcAnimTime * 2.2f);
+                targetRot[PB_SPINE1]    = XMFLOAT3(breath * 0.02f, 0.0f, 0.0f);
+                targetRot[PB_SPINE2]    = XMFLOAT3(breath * 0.02f, 0.0f, 0.0f);
+                targetRot[PB_L_ARM]     = XMFLOAT3( 0.05f,  0.0f,  0.55f);
+                targetRot[PB_L_FOREARM] = XMFLOAT3(-0.25f,  0.0f,  0.10f);
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.20f + breath * 0.02f, 0.0f, -0.50f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.60f, -0.20f, 0.0f);
+                targetRot[PB_L_UPLEG]   = XMFLOAT3(0.0f,   0.0f,  0.02f);
+                targetRot[PB_R_UPLEG]   = XMFLOAT3(0.0f,   0.0f, -0.02f);
+                targetHips.y = breath * 0.008f;
+            }
+
+            const float blend = 0.18f;
+            for (int i = 0; i < PB_COUNT; ++i) {
+                m_ProcCurRot[i].x += (targetRot[i].x - m_ProcCurRot[i].x) * blend;
+                m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;
+                m_ProcCurRot[i].z += (targetRot[i].z - m_ProcCurRot[i].z) * blend;
+                m_Model.SetNodeRotationOffset(m_ProcNodes[i], m_ProcCurRot[i]);
+            }
+            m_ProcCurHipsOffset.x += (targetHips.x - m_ProcCurHipsOffset.x) * blend;
+            m_ProcCurHipsOffset.y += (targetHips.y - m_ProcCurHipsOffset.y) * blend;
+            m_ProcCurHipsOffset.z += (targetHips.z - m_ProcCurHipsOffset.z) * blend;
+            m_Model.SetNodeTranslationOffset(m_ProcNodes[PB_HIPS], m_ProcCurHipsOffset);
+        } else {
+            // クリップあり時: 待機中のみ右腕をめぐみん風に外へ伸ばし、左腕を少し開いてスカート埋もれを防ぐ
+            XMFLOAT3 targetRot[PB_COUNT] = {};
+            PlayerMovement* mv = m_Owner->GetMovementModule();
+            const bool airborne = mv && mv->IsJumping();
+            const bool isRunning = !airborne && st == PlayerState::IDLE && (m_MoveSpeed > MODEL_MOVE_THRESHOLD || m_Owner->IsDashing());
+            const float step = (1.0f / 60.0f) / (isRunning ? 0.24f : 0.28f);
+            m_StaffRunT = isRunning ? (std::min)(1.0f, m_StaffRunT + step) : (std::max)(0.0f, m_StaffRunT - step);
+            m_StaffRunBlend = m_StaffRunT * m_StaffRunT * (3.0f - 2.0f * m_StaffRunT); // SmoothStepで持ち替えを優雅に
+            const float rb = m_StaffRunBlend;
+
+            if (clip == m_ClipIdle && st == PlayerState::IDLE && !airborne) {
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.05f, 0.0f,  0.60f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3( 0.0f,  0.0f,  0.45f);
+                targetRot[PB_L_ARM]     = XMFLOAT3( 0.0f,  0.0f, -0.22f);
+            } else if (isRunning) {
+                // 参考動画準拠: 軽い前傾＋頭は正面、両腕は2ボーンIKで胸前に杖を斜め抱え
+                targetRot[PB_SPINE] = XMFLOAT3( RUN_LEAN,        0.0f, 0.0f);
+                targetRot[PB_HEAD]  = XMFLOAT3(-RUN_LEAN * 0.7f, 0.0f, 0.0f);
+            } else if (airborne) {
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.45f, -0.25f,  0.55f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.35f,  0.0f,   0.0f);
+            }
+
+            // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑える）
+            auto lerpW = [&](float runW) { return 1.0f + (runW - 1.0f) * rb; };
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_HIPS],       lerpW(RUN_W_HIPS));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE],      lerpW(RUN_W_SPINE));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE1],     lerpW(RUN_W_SPINE));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE2],     lerpW(RUN_W_SPINE));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_HEAD],       lerpW(RUN_W_HEAD));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_SHOULDER], lerpW(0.25f));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_SHOULDER], lerpW(0.25f));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_ARM],      lerpW(0.0f));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_FOREARM],  lerpW(0.0f));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_ARM],      lerpW(0.0f));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_FOREARM],  lerpW(0.0f));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_UPLEG],    lerpW(RUN_W_UPLEG));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_UPLEG],    lerpW(RUN_W_UPLEG));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_LEG],      lerpW(RUN_W_LEG));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_LEG],      lerpW(RUN_W_LEG));
+
+            // 走行時の両腕2ボーンIK（右手=胸の右前で杖上側、左手=おへそ前で杖下側）
+            m_Model.SetArmIK(0, m_ProcNodes[PB_R_ARM], m_ProcNodes[PB_R_FOREARM], m_ProcNodes[PB_R_HAND],
+                             RUN_R_HAND, RUN_R_POLE, rb);
+            m_Model.SetArmIK(1, m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_L_FOREARM], m_LeftWristNode,
+                             RUN_L_HAND, RUN_L_POLE, rb);
+
+            const float blend = 0.10f;
+            for (int i = 0; i < PB_COUNT; ++i) {
+                m_ProcCurRot[i].x += (targetRot[i].x - m_ProcCurRot[i].x) * blend;
+                m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;
+                m_ProcCurRot[i].z += (targetRot[i].z - m_ProcCurRot[i].z) * blend;
+                m_Model.SetNodeRotationOffset(m_ProcNodes[i], m_ProcCurRot[i]);
+            }
+            m_Model.SetNodeTranslationOffset(m_ProcNodes[PB_HIPS], XMFLOAT3(0.0f, 0.0f, 0.0f));
+        }
+
         m_Model.Update(1.0f / 60.0f);
     }
 
@@ -402,17 +617,15 @@ XMMATRIX PlayerVisual::ComputeModelWorld() const
 {
     const XMFLOAT3 pos  = m_Owner->GetPosition();
     const XMFLOAT3 base = m_Owner->GetScale();
-    const XMFLOAT3 ds   = GetDeformScale();               // 伸縮演出（キューブと同じ比率で伸び縮みさせる）
-    const float rx = ds.x / base.x, ry = ds.y / base.y, rz = ds.z / base.z;
 
     const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
     const float footY = pos.y - 0.5f * base.y;            // キューブの足元 = 地面
-    const float centerY = footY + MODEL_HEIGHT * ry * 0.5f;
+    const float centerY = footY + MODEL_HEIGHT * 0.5f;
     const XMFLOAT3 rot = m_Owner->GetRotation();
 
     return XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)        // 体の中心を原点へ
-         * XMMatrixScaling(sc * rx, sc * ry, sc * rz)
-         * XMMatrixRotationY(XM_PI + XM_PIDIV2)                              // 進行方向に対して90度左を向くモデルを正面(+Z)へ補正
+         * XMMatrixScaling(sc, sc, sc)
+         * XMMatrixRotationY(XM_PI)
          * XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z)
          * XMMatrixTranslation(pos.x, centerY, pos.z);
 }
@@ -433,7 +646,53 @@ void PlayerVisual::DrawModel(int pass)
     const XMFLOAT3 base = m_Owner->GetScale();
     const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
     (void)base;
-    m_Model.Draw(ComputeModelWorld(), pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm
+    XMMATRIX modelWorld = ComputeModelWorld();
+    m_Model.Draw(modelWorld, pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm
+
+    // 右手ボーンへ杖をアタッチして描画（ボーン未検出時は右手概算位置へフォールバック）
+    if (m_StaffOk) {
+        const float staffHeight = 1.65f;
+        const float staffWorldSc = staffHeight / (std::max)(m_StaffModel.GetBindHeight(), 0.01f);
+        XMMATRIX handMat = (m_RightHandNode >= 0)
+            ? m_Model.GetNodeMatrix(m_RightHandNode)
+            : XMMatrixTranslation(0.45f / (std::max)(sc, 0.0001f), -0.05f / (std::max)(sc, 0.0001f), 0.08f / (std::max)(sc, 0.0001f));
+        XMVECTOR rPos = (handMat * modelWorld).r[3];
+        const XMFLOAT3 rot = m_Owner->GetRotation();
+
+        // 待機時（縦持ち）の目標姿勢
+        XMVECTOR idleQuat = XMQuaternionRotationRollPitchYaw(0.0f, rot.y, 0.0f);
+        XMVECTOR idlePos  = XMVectorAdd(rPos, XMVectorSet(0.0f, -staffHeight * 0.12f, 0.0f, 0.0f));
+
+        // 走り時（両手斜め持ち: 左手→右手方向を杖の+Y=宝石側にして右肩上へ抜く）
+        XMVECTOR runQuat = idleQuat;
+        XMVECTOR runPos  = idlePos;
+        if (m_LeftHandNode >= 0 && m_StaffRunBlend > 0.001f) {
+            XMVECTOR lPos = (m_Model.GetNodeMatrix(m_LeftHandNode) * modelWorld).r[3];
+            XMVECTOR diff = XMVectorSubtract(rPos, lPos);
+            if (XMVectorGetX(XMVector3LengthSq(diff)) > 1e-5f) {
+                XMVECTOR upDir    = XMVector3Normalize(diff);
+                XMVECTOR fwdRef   = XMVectorSet(sinf(rot.y), 0.0f, cosf(rot.y), 0.0f);
+                XMVECTOR rightDir = XMVector3Normalize(XMVector3Cross(upDir, fwdRef));
+                XMVECTOR fwdDir   = XMVector3Normalize(XMVector3Cross(rightDir, upDir));
+                XMMATRIX basis(
+                    XMVectorSetW(rightDir, 0.0f),
+                    XMVectorSetW(upDir,    0.0f),
+                    XMVectorSetW(fwdDir,   0.0f),
+                    XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f));
+                runQuat = XMQuaternionRotationMatrix(basis);
+                // 右手から先端(宝石)までが RUN_STAFF_TOP_ABOVE_GRIP になる位置に杖の中心を置く
+                runPos  = XMVectorAdd(rPos, XMVectorScale(upDir, RUN_STAFF_TOP_ABOVE_GRIP - staffHeight * 0.5f));
+            }
+        }
+
+        XMVECTOR pos = XMVectorLerp(idlePos, runPos, m_StaffRunBlend);
+        XMVECTOR q   = XMQuaternionSlerp(idleQuat, runQuat, m_StaffRunBlend);
+        XMMATRIX staffWorld = XMMatrixTranslation(0.0f, -m_StaffModel.GetBindCenterY(), 0.0f)
+                            * XMMatrixScaling(staffWorldSc * 0.52f, staffWorldSc, staffWorldSc * 0.52f)
+                            * XMMatrixRotationQuaternion(q)
+                            * XMMatrixTranslationFromVector(pos);
+        m_StaffModel.Draw(staffWorld, pass, 0.004f / (std::max)(staffWorldSc, 0.0001f));
+    }
 }
 
 void PlayerVisual::DrawEyes()

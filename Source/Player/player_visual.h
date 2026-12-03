@@ -29,7 +29,14 @@ private:
     // --- スキンモデル（Assets/model/character/player.glb があるときだけ使う。無ければ従来のキューブ）---
     SkinnedModel m_Model;
     bool    m_ModelOk = false;
-    int     m_ClipIdle = -1, m_ClipRun = -1, m_ClipDash = -1, m_ClipGrab = -1, m_ClipSpin = -1, m_ClipHit = -1, m_ClipThrow = -1;
+    SkinnedModel m_StaffModel;
+    bool    m_StaffOk = false;
+    int     m_RightHandNode = -1;
+    int     m_LeftHandNode = -1;
+    int     m_LeftWristNode = -1;       // 腕IKの終端（左手首）
+    float   m_StaffRunBlend = 0.0f;
+    float   m_StaffRunT = 0.0f;         // 待機⇔走りの持ち替え進行度(0〜1, SmoothStep用)
+    int     m_ClipIdle = -1, m_ClipRun = -1, m_ClipDash = -1, m_ClipGrab = -1, m_ClipSpin = -1, m_ClipHit = -1, m_ClipThrow = -1, m_ClipCast = -1;
     int     m_ForcedClip = -1;          // 表示専用シーン(ゲームオーバー等)が指定したクリップ
     bool    m_ForcedLoop = true;
     int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム
@@ -38,6 +45,19 @@ private:
     bool    m_JumpIntro = false;        // 跳び始め(Jump_Start)のモーション中
     int     m_ClipJumpStart = -1, m_ClipJumpIdle = -1, m_ClipJumpLand = -1;
     int     m_PrevPlayerState = -1;
+
+    // --- プロシージャルポーズ制御（クリップ0件のモデル用） ---
+    enum ProcBone {
+        PB_HIPS = 0, PB_SPINE, PB_SPINE1, PB_SPINE2, PB_HEAD,
+        PB_L_SHOULDER, PB_R_SHOULDER,
+        PB_L_ARM, PB_L_FOREARM, PB_R_ARM, PB_R_FOREARM, PB_R_HAND,
+        PB_L_UPLEG, PB_L_LEG, PB_R_UPLEG, PB_R_LEG,
+        PB_COUNT
+    };
+    int     m_ProcNodes[PB_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    DirectX::XMFLOAT3 m_ProcCurRot[PB_COUNT] = {};
+    DirectX::XMFLOAT3 m_ProcCurHipsOffset = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+    float   m_ProcAnimTime = 0.0f;
 
 public:
     // 描画専用の変形スケール/オフセット（当たり判定には影響しない）

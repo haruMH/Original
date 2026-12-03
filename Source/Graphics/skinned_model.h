@@ -43,6 +43,24 @@ public:
     void CaptureBones(std::vector<DirectX::XMFLOAT4X4>& out) const { out = m_Bones; }
     void DrawGhost(const DirectX::XMMATRIX& world, const std::vector<DirectX::XMFLOAT4X4>& bones, const DirectX::XMFLOAT3& emission, float alpha);
 
+    // アタッチ用: ノード名検索とモデル空間でのグローバル行列取得
+    int FindNode(const char* keyword) const;
+    DirectX::XMMATRIX GetNodeMatrix(int nodeIdx) const;
+
+    // プロシージャルポーズ用: ボーンへのローカル回転(ラジアン)・移動オフセット
+    void SetProceduralModelYaw(float yawRad) { m_ProcModelYaw = yawRad; }
+    void ClearProceduralOffsets();
+    void SetNodeRotationOffset(int nodeIdx, const DirectX::XMFLOAT3& eulerRad);
+    void SetNodeTranslationOffset(int nodeIdx, const DirectX::XMFLOAT3& offset);
+    void SetNodeOverrideClip(int nodeIdx, bool enable);
+    // クリップの効き具合(0=バインド姿勢 1=クリップ通り)。走りの歩幅や上半身の揺れを抑えるのに使う
+    void SetNodeClipWeight(int nodeIdx, float weight);
+
+    // 2ボーンIK（腕）: 目標は「胸フレーム」(原点=両肩の中点, X=右 Y=上 Z=前, 単位=肩幅)で指定する
+    void SetIKFrame(int hipsNode, int leftArmNode, int rightArmNode);
+    void SetArmIK(int slot, int upperNode, int lowerNode, int endNode,
+                  const DirectX::XMFLOAT3& target, const DirectX::XMFLOAT3& poleDir, float weight);
+
     // pass: 0=通常 1=シャドウ 2=アウトライン。world はモデルの足元を原点とした行列
     void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);
 
@@ -76,6 +94,18 @@ private:
     void AppendClips(const struct cgltf_data* data, bool byName);
     void SamplePose(int clip, float time, Pose& out) const;
     void BuildBones(const Pose& pose);
+    void ApplyArmIK(std::vector<DirectX::XMMATRIX>& global) const;
+    void RotateSubtree(std::vector<DirectX::XMMATRIX>& global, int root, DirectX::FXMVECTOR pivot,
+                       DirectX::FXMVECTOR from, DirectX::FXMVECTOR to, float weight = 1.0f) const;
+
+    struct ArmIK {
+        int upper = -1, lower = -1, end = -1;
+        DirectX::XMFLOAT3 target = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+        DirectX::XMFLOAT3 pole   = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
+        float weight = 0.0f;
+    };
+    ArmIK m_ArmIK[2];
+    int   m_IKHips = -1, m_IKLArm = -1, m_IKRArm = -1;
 
     bool m_Loaded = false;
     std::vector<Node>   m_Nodes;
@@ -100,6 +130,14 @@ private:
     // ボーン行列(転置済み。HLSL にそのまま送る)
     static const int MAX_BONES = 96;
     std::vector<DirectX::XMFLOAT4X4> m_Bones;
+    std::vector<DirectX::XMFLOAT4X4> m_NodeGlobals;
+
+    // プロシージャルオフセット
+    std::vector<DirectX::XMFLOAT3> m_ProcRot;
+    std::vector<DirectX::XMFLOAT3> m_ProcTrans;
+    std::vector<float> m_ClipWeight;
+    float m_ProcModelYaw = 0.0f;
+    bool m_HasProcOffsets = false;
 
     // GPU
     ID3D11VertexShader* m_VS = nullptr;
