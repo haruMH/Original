@@ -15,6 +15,21 @@ void PropModel::ClearModelCache()
     ObjModel::ReleaseSharedResources();
 }
 
+bool PropModel::HasCachedModel(const std::string& objPath, const std::string& mtlPath)
+{
+    const std::string key = objPath + "|" + mtlPath;
+    return g_ModelCache.find(key) != g_ModelCache.end();
+}
+
+void PropModel::RegisterCachedModel(const std::string& objPath, const std::string& mtlPath, std::shared_ptr<ObjModel> model)
+{
+    if (!model) return;
+    const std::string key = objPath + "|" + mtlPath;
+    if (g_ModelCache.find(key) == g_ModelCache.end()) {
+        g_ModelCache[key] = std::move(model);
+    }
+}
+
 // =================================================================
 // コンストラクタ / デストラクタ
 // =================================================================

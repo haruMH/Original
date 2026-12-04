@@ -65,6 +65,9 @@
       <Filter>Source\Core</Filter>
     </ClCompile>
     <!-- Scene -->
+    <ClCompile Include="Source\Scene\loading_scene.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\title_scene.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
@@ -312,6 +315,9 @@
     </ClInclude>
     <!-- Scene -->
     <ClInclude Include="Source\Scene\scene_interface.h">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\loading_scene.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\title_scene.h">

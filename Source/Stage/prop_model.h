@@ -25,6 +25,8 @@ public:
 
     // 共有キャッシュの全解放（アプリ終了時に呼ぶ）
     static void ClearModelCache();
+    static bool HasCachedModel(const std::string& objPath, const std::string& mtlPath = "");
+    static void RegisterCachedModel(const std::string& objPath, const std::string& mtlPath, std::shared_ptr<ObjModel> model);
 
 private:
     std::shared_ptr<ObjModel> m_Model;

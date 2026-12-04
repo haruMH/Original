@@ -166,6 +166,7 @@
     <ClCompile Include="Source\Core\save_system.cpp" />
     <ClCompile Include="Source\Core\progression_manager.cpp" />
     <!-- Scene -->
+    <ClCompile Include="Source\Scene\loading_scene.cpp" />
     <ClCompile Include="Source\Scene\title_scene.cpp" />
     <ClCompile Include="Source\Scene\tutorial_scene.cpp" />
     <ClCompile Include="Source\Scene\hub_scene.cpp">
@@ -260,6 +261,7 @@
     <ClInclude Include="Source\Core\progression_manager.h" />
     <!-- Scene -->
     <ClInclude Include="Source\Scene\scene_interface.h" />
+    <ClInclude Include="Source\Scene\loading_scene.h" />
     <ClInclude Include="Source\Scene\title_scene.h" />
     <ClInclude Include="Source\Scene\tutorial_scene.h" />
     <ClInclude Include="Source\Scene\hub_scene.h" />

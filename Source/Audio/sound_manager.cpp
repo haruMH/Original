@@ -14,6 +14,7 @@ IXAudio2 *SoundManager::m_XAudio2 = nullptr;
 IXAudio2MasteringVoice *SoundManager::m_MasteringVoice = nullptr;
 std::unordered_map<SoundID, std::unique_ptr<AudioData>>
     SoundManager::m_AudioCache;
+std::mutex SoundManager::m_CacheMutex;
 IXAudio2SourceVoice *SoundManager::m_BgmVoice = nullptr;
 SoundID SoundManager::m_CurrentBgmId = static_cast<SoundID>(-1);
 float SoundManager::m_BgmVolume = 0.2f;
@@ -55,28 +56,6 @@ bool SoundManager::Init() {
   // イベント購読の紐付け
   BindEvents();
 
-  // ─────────────────────────────────────────────
-  // デフォルトサウンドの事前登録
-  // ─────────────────────────────────────────────
-  RegisterSound(SoundID::BGM_TITLE, "BGM_Title.mp3");
-  RegisterSound(SoundID::BGM_NORMAL_STAGE, "BGM_Normal.mp3");
-  RegisterSound(SoundID::BGM_BOSS_STAGE, "BGM_Boss.mp3");
-  RegisterSound(SoundID::BGM_LOSE, "BGM_Lose.mp3");
-  RegisterSound(SoundID::BGM_CLEAR, "BGM_Title.mp3");
-  RegisterSound(SoundID::SE_DECIDE, "決定ボタンを押す44.wav");
-
-  // 新規追加されたSE（戦闘アクション）
-  RegisterSound(SoundID::SE_HIT_ENEMY, "SE_HIT_ENEMY.wav");
-  RegisterSound(SoundID::SE_PARRY, "SE_PARRY.wav");
-  RegisterSound(SoundID::SE_THROW, "SE_THROW.wav");
-  RegisterSound(SoundID::SE_DODGE, "SE_PerfectDodge.wav");
-  RegisterSound(SoundID::SE_SLASH, "SE_SLASH.wav");
-
-  // 関連アクションへのフォールバック登録（打撃・風切り音）
-  RegisterSound(SoundID::SE_HIT_WALL, "SE_HIT_ENEMY.wav");
-  RegisterSound(SoundID::SE_PLAYER_HIT, "SE_HIT_ENEMY.wav");
-  RegisterSound(SoundID::SE_GRAB, "SE_THROW.wav");
-
   return true;
 }
 
@@ -97,7 +76,10 @@ void SoundManager::Uninit() {
   m_SeVoicePool.clear();
 
   // キャッシュデータのクリア
-  m_AudioCache.clear();
+  {
+    std::lock_guard<std::mutex> lock(m_CacheMutex);
+    m_AudioCache.clear();
+  }
 
   // マスターボイスの破棄
   if (m_MasteringVoice) {
@@ -232,41 +214,71 @@ SoundManager::LoadAudioFile(const std::string &filePath) {
   return audio;
 }
 
-// ─────────────────────────────────────────────
-// サウンドの事前登録
-// ─────────────────────────────────────────────
-bool SoundManager::RegisterSound(SoundID id, const std::string &relativePath) {
-  // 複数の候補パスを順に探索する（ソース直下、Assets/sound/、Assets/）
-  // これにより開発中（ソース直下配置）でもリリース後でも確実に読み込めます
+const std::vector<SoundManager::SoundEntry>& SoundManager::GetDefaultSoundList() {
+  static const std::vector<SoundEntry> list = {
+    {SoundID::BGM_TITLE, "BGM_Title.mp3"},
+    {SoundID::BGM_NORMAL_STAGE, "BGM_Normal.mp3"},
+    {SoundID::BGM_BOSS_STAGE, "BGM_Boss.mp3"},
+    {SoundID::BGM_LOSE, "BGM_Lose.mp3"},
+    {SoundID::BGM_CLEAR, "BGM_Title.mp3"},
+    {SoundID::SE_DECIDE, "決定ボタンを押す44.wav"},
+    {SoundID::SE_HIT_ENEMY, "SE_HIT_ENEMY.wav"},
+    {SoundID::SE_PARRY, "SE_PARRY.wav"},
+    {SoundID::SE_THROW, "SE_THROW.wav"},
+    {SoundID::SE_DODGE, "SE_PerfectDodge.wav"},
+    {SoundID::SE_SLASH, "SE_SLASH.wav"},
+    {SoundID::SE_HIT_WALL, "SE_HIT_ENEMY.wav"},
+    {SoundID::SE_PLAYER_HIT, "SE_HIT_ENEMY.wav"},
+    {SoundID::SE_GRAB, "SE_THROW.wav"},
+  };
+  return list;
+}
+
+bool SoundManager::HasSound(SoundID id) {
+  std::lock_guard<std::mutex> lock(m_CacheMutex);
+  return m_AudioCache.find(id) != m_AudioCache.end();
+}
+
+std::unique_ptr<AudioData> SoundManager::DecodeSoundCPU(const std::string &relativePath) {
   std::vector<std::string> searchPaths;
-  searchPaths.push_back(
-      relativePath); // 指定されたパスそのまま（またはソース直下）
+  searchPaths.push_back(relativePath);
 
   std::string baseName = relativePath;
   size_t lastSlash = baseName.find_last_of("/\\");
   if (lastSlash != std::string::npos) {
     baseName = baseName.substr(lastSlash + 1);
   }
-  searchPaths.push_back(
-      baseName); // フォルダを除いたファイル名単体（ソース直下）
+  searchPaths.push_back(baseName);
   searchPaths.push_back("Assets/sound/" + baseName);
   searchPaths.push_back("Assets/" + baseName);
 
-  std::unique_ptr<AudioData> audio = nullptr;
   for (const auto &path : searchPaths) {
-    audio = LoadAudioFile(path);
+    auto audio = LoadAudioFile(path);
     if (audio) {
-      break;
+      return audio;
     }
   }
+  return nullptr;
+}
 
+void SoundManager::RegisterDecodedSound(SoundID id, std::unique_ptr<AudioData> data) {
+  if (!data) return;
+  std::lock_guard<std::mutex> lock(m_CacheMutex);
+  m_AudioCache[id] = std::move(data);
+}
+
+// ─────────────────────────────────────────────
+// サウンドの事前登録
+// ─────────────────────────────────────────────
+bool SoundManager::RegisterSound(SoundID id, const std::string &relativePath) {
+  auto audio = DecodeSoundCPU(relativePath);
   if (!audio) {
     LOG_INFO("[SoundManager] サウンドファイルの読み込みに失敗しました: %s\n",
              relativePath.c_str());
     return false;
   }
 
-  m_AudioCache[id] = std::move(audio);
+  RegisterDecodedSound(id, std::move(audio));
   return true;
 }
 

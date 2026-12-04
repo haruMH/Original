@@ -157,9 +157,9 @@
 
 ## 9. ビルドコマンド（PowerShell）
 
-PowerShell 環境では `bash` / `msb.sh` を経由せず、以下の `MSBuild.exe` 直パスで Debug|x64 ビルドを実行する（`vswhere` 探索不要）：
+PowerShell 環境では `bash` / `msb.sh` を経由せず、以下の `MSBuild.exe` 直パスで `-m`（マルチコア並列ビルド）を付けて Debug|x64 ビルドを実行する（`vswhere` 探索不要、高速かつ正確に検証する）：
 
 ```powershell
-& "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" GM31_0421.sln -nologo -v:q -clp:NoSummary -p:Configuration=Debug -p:Platform=x64
+& "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" GM31_0421.sln -m -nologo -v:q -clp:NoSummary -p:Configuration=Debug -p:Platform=x64
 ```
 

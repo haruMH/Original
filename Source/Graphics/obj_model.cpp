@@ -142,15 +142,14 @@ void ObjModel::LoadMtl(const std::string& mtlPath, std::unordered_map<std::strin
 // =================================================================
 // OBJファイル読み込み
 // =================================================================
-bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
+bool ObjModel::ParseCPU(const std::string& objPathIn, const std::string& mtlPathIn, ParsedData& outData)
 {
-    Uninit();
-
+    outData = ParsedData{};
     const std::string objPath = ResolveAssetPath(objPathIn);
     const std::string mtlPath = ResolveAssetPath(mtlPathIn);
-    m_UseFoliageShader = (objPath.find("/nature/") != std::string::npos);
-    m_UseNormalMap = (objPath.find("/medieval/") != std::string::npos);
-    m_MatNormal.clear();
+    outData.objPath = objPath;
+    outData.useFoliageShader = (objPath.find("/nature/") != std::string::npos);
+    outData.useNormalMap = (objPath.find("/medieval/") != std::string::npos);
 
     std::ifstream file(objPath);
     if (!file.is_open()) {
@@ -163,13 +162,18 @@ bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
     if (lastSlash != std::string::npos) {
         dir = objPath.substr(0, lastSlash + 1);
     }
+    outData.dir = dir;
 
     std::string textureFileName = "";
     std::unordered_map<std::string, XMFLOAT4> materials;
     std::unordered_map<std::string, std::string> matTex;
     if (!mtlPath.empty()) {
-        LoadMtl(mtlPath, materials, textureFileName, matTex);
+        ObjModel tmp;
+        tmp.LoadMtl(mtlPath, materials, textureFileName, matTex);
+        outData.matNormal = std::move(tmp.m_MatNormal);
     }
+    outData.textureFileName = textureFileName;
+    outData.matTex = std::move(matTex);
 
     std::vector<XMFLOAT3> positions;
     std::vector<XMFLOAT2> texCoords;
@@ -179,8 +183,7 @@ bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
     XMFLOAT4 currentDiffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
 
     // usemtl の切り替わりごとに頂点範囲を記録する（マテリアルごとにテクスチャを切り替えるため）
-    struct MatRange { std::string name; size_t start; size_t count; };
-    std::vector<MatRange> ranges;
+    std::vector<ParsedData::MatRange> ranges;
     std::string curMatName;
     size_t subStart = 0;
 
@@ -195,7 +198,13 @@ bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
         if (tag == "mtllib" && mtlPath.empty()) {
             std::string mtlFileName;
             iss >> mtlFileName;
-            LoadMtl(dir + mtlFileName, materials, textureFileName, matTex);
+            ObjModel tmp;
+            tmp.LoadMtl(dir + mtlFileName, materials, textureFileName, matTex);
+            for (const auto& kv : tmp.m_MatNormal) {
+                outData.matNormal[kv.first] = kv.second;
+            }
+            outData.textureFileName = textureFileName;
+            outData.matTex = matTex;
         } else if (tag == "usemtl") {
             std::string matName;
             iss >> matName;
@@ -291,7 +300,39 @@ bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
         ranges.push_back({ curMatName, subStart, vertices.size() - subStart });
     }
 
+    outData.ranges = std::move(ranges);
+    outData.vertices = std::move(vertices);
+    return !outData.vertices.empty();
+}
+
+bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
+{
+    ParsedData data;
+    if (!ParseCPU(objPathIn, mtlPathIn, data)) {
+        Uninit();
+        return false;
+    }
+    return BuildFromParsed(data);
+}
+
+bool ObjModel::BuildFromParsed(const ParsedData& data)
+{
+    Uninit();
+
+    m_UseFoliageShader = data.useFoliageShader;
+    m_UseNormalMap = data.useNormalMap;
+    m_MatNormal = data.matNormal;
+
+    const std::string& dir = data.dir;
+    const std::string& textureFileName = data.textureFileName;
+    const auto& matTex = data.matTex;
+    const auto& ranges = data.ranges;
+    const auto& vertices = data.vertices;
+
     m_VertexCount = static_cast<int>(vertices.size());
+    if (m_VertexCount == 0) {
+        return false;
+    }
 
     // 頂点バッファ作成
     D3D11_BUFFER_DESC bd = {};
@@ -329,7 +370,7 @@ bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
     // 個別の map_Kd が無い／読めないマテリアルは、従来どおりモデル共通のテクスチャを使う（既存モデルの見た目は変えない）
     {
         std::unordered_map<std::string, ID3D11ShaderResourceView*> loaded;
-        for (const MatRange& r : ranges) {
+        for (const ParsedData::MatRange& r : ranges) {
             SubMesh sm;
             sm.start = static_cast<int>(r.start);
             sm.count = static_cast<int>(r.count);
@@ -388,7 +429,7 @@ bool ObjModel::Load(const std::string& objPathIn, const std::string& mtlPathIn)
     }
 
     LOG_INFO("[ObjModel] Successfully loaded: %s (Vertices: %d, Tex: %s)\n",
-        objPath.c_str(), m_VertexCount, m_TextureSRV ? "Yes" : "No");
+        data.objPath.c_str(), m_VertexCount, m_TextureSRV ? "Yes" : "No");
 
     return true;
 }

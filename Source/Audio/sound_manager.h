@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <vector>
 #include <memory>
+#include <mutex>
 #include <xaudio2.h>
 
 #pragma comment(lib, "xaudio2.lib")
@@ -59,6 +60,7 @@ private:
 
     // キャッシュされたオーディオデータ
     static std::unordered_map<SoundID, std::unique_ptr<AudioData>> m_AudioCache;
+    static std::mutex m_CacheMutex;
 
     // 現在再生中の BGM ソースボイス
     static IXAudio2SourceVoice* m_BgmVoice;
@@ -82,6 +84,15 @@ public:
     static bool Init();
     static void Uninit();
     static void Update(); // 不要になった SE ボイスの自動回収
+
+    struct SoundEntry {
+        SoundID id;
+        std::string relativePath;
+    };
+    static const std::vector<SoundEntry>& GetDefaultSoundList();
+    static bool HasSound(SoundID id);
+    static std::unique_ptr<AudioData> DecodeSoundCPU(const std::string& relativePath);
+    static void RegisterDecodedSound(SoundID id, std::unique_ptr<AudioData> data);
 
     // オーディオファイルの事前登録
     static bool RegisterSound(SoundID id, const std::string& relativePath);

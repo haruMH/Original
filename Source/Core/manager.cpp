@@ -52,6 +52,7 @@ using namespace DirectX;
 #include "gameplay_scene.h"
 #include "clear_scene.h"
 #include "gameover_scene.h"
+#include "loading_scene.h"
 
 // 静的メンバ変数の実体定義
 std::vector<std::unique_ptr<GameObject>> Manager::m_ManagedObjects;
@@ -176,9 +177,9 @@ void Manager::Init()
     light.FogEnd = RenderConstants::DefaultLight::FOG_END;
     Renderer::SetLight(light);
 
-    // 最初はタイトルシーンへ (即時実行)
+    // 最初はロード画面を経由してタイトルシーンへ
     m_SceneTransitionRequested = false;
-    ExecuteChangeScene(Scene::TITLE);
+    StartLoadingScene(Scene::TITLE);
 }
 
 // ─────────────────────────────────────────────
@@ -329,15 +330,15 @@ void Manager::Update()
         if (!FadeSystem::IsFading() || FadeSystem::IsFadeOutComplete()) {
             m_SceneTransitionRequested = false;
 
-            // 1. 新しいシーンへ切り替えと初期化を実行
-            ExecuteChangeScene(m_NextScene);
-
-            // 2. 描画キャッシュの完全クリア
-            m_RenderSystem.ClearCache();
-
-            // 3. このフレームは FadeHold（完全暗転 100%遮断）のまま新シーンの初期化・初描画・テクスチャバインドを完了させ、
-            //    次フレームで明転（FadeIn）を開始する
-            m_PendingFadeIn = true;
+            if (m_NextScene == Scene::LOADING) {
+                ExecuteChangeScene(m_NextScene);
+                m_RenderSystem.ClearCache();
+                m_PendingFadeIn = true;
+            } else {
+                // ロード画面へ切り替え（暗転解除してロード画面を表示）
+                StartLoadingScene(m_NextScene);
+                FadeSystem::StartFadeIn(0.15f, m_FadeColor);
+            }
         }
     } else if (m_PendingFadeIn) {
         // 暗転の裏で新シーンの1フレーム目の描画・テクスチャバインドが正常に完了したため、明転を開始
@@ -466,14 +467,17 @@ void Manager::Draw(float alpha)
         m_ActiveScene->Draw();
     }
 
-    // オプション画面UIの描画（ImGuiコマンドを発行）
-    OptionUI::Draw();
+    // ロード画面中はゲームUI（OptionUI / ItemNotificationHUD / CastingSystem）を描画しない
+    if (m_CurrentScene != Scene::LOADING) {
+        // オプション画面UIの描画（ImGuiコマンドを発行）
+        OptionUI::Draw();
 
-    // アイテム入手通知HUDの描画（ImGuiオーバーレイ）
-    ItemNotificationHUD::Draw();
+        // アイテム入手通知HUDの描画（ImGuiオーバーレイ）
+        ItemNotificationHUD::Draw();
 
-    // 詠唱ノーツUI・筆跡エフェクトの描画（ImGuiオーバーレイ）
-    CastingSystem::Draw();
+        // 詠唱ノーツUI・筆跡エフェクトの描画（ImGuiオーバーレイ）
+        CastingSystem::Draw();
+    }
 
     {
         LARGE_INTEGER t1, fq;
@@ -672,6 +676,41 @@ void Manager::ChangeScene(Scene nextScene, float fadeOutDuration, float fadeInDu
 
     // フェードアウトを開始
     FadeSystem::StartFadeOut(fadeOutDuration, color);
+}
+
+void Manager::StartLoadingScene(Scene targetScene)
+{
+    if (m_ActiveScene) {
+        m_ActiveScene->Uninit();
+        delete m_ActiveScene;
+        m_ActiveScene = nullptr;
+    }
+    DestroyObjectsIf([](GameObject*) { return true; });
+    if (g_Camera) {
+        g_Camera->Uninit();
+        delete g_Camera;
+        g_Camera = nullptr;
+    }
+
+    m_CurrentScene = Scene::LOADING;
+    m_IsLowHPWarning = false;
+    m_LowHPPulseTime = 0.0f;
+    m_LowHPAlpha = 0.0f;
+    m_FlashColor = DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f);
+    m_HitStopFrames = 0;
+    m_SlowMotionTimer = 0;
+    m_SlowMotionDuration = 0;
+    m_RenderSystem.ClearCache();
+
+    m_ActiveScene = new LoadingScene(targetScene);
+    m_ActiveScene->Init();
+}
+
+void Manager::FinishLoadingTo(Scene targetScene)
+{
+    ExecuteChangeScene(targetScene);
+    m_RenderSystem.ClearCache();
+    m_PendingFadeIn = true;
 }
 
 // ─────────────────────────────────────────────

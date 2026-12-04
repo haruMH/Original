@@ -1220,6 +1220,84 @@ void Renderer::CreateTexture(const char* name, ID3D11ShaderResourceView** tex, b
 
     delete[] px;
 }
+
+bool Renderer::DecodeTextureCPU(const char* name, DecodedTextureData& outData, bool allowCompressed) {
+    outData = DecodedTextureData{};
+    if (!name || strlen(name) == 0) return false;
+
+    if (allowCompressed && LoadDdsTexture(m_Device.Get(), name, &outData.prebuiltSRV)) {
+        return true;
+    }
+    outData.prebuiltSRV = nullptr;
+
+    Microsoft::WRL::ComPtr<IWICImagingFactory> fc;
+    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fc));
+    if (FAILED(hr) || !fc) return false;
+
+    WCHAR wn[MAX_PATH];
+    MultiByteToWideChar(CP_ACP, 0, name, -1, wn, MAX_PATH);
+
+    Microsoft::WRL::ComPtr<IWICBitmapDecoder> dec;
+    hr = fc->CreateDecoderFromFilename(wn, NULL, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec);
+    if (FAILED(hr) || !dec) return false;
+
+    Microsoft::WRL::ComPtr<IWICBitmapFrameDecode> fr;
+    hr = dec->GetFrame(0, &fr);
+    if (FAILED(hr) || !fr) return false;
+
+    Microsoft::WRL::ComPtr<IWICFormatConverter> cnv;
+    hr = fc->CreateFormatConverter(&cnv);
+    if (FAILED(hr) || !cnv) return false;
+
+    hr = cnv->Initialize(fr.Get(), GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, NULL, 0, WICBitmapPaletteTypeCustom);
+    if (FAILED(hr)) return false;
+
+    UINT w = 0, h = 0;
+    cnv->GetSize(&w, &h);
+    if (w == 0 || h == 0) return false;
+
+    outData.width = w;
+    outData.height = h;
+    outData.pixels.resize((size_t)w * h * 4);
+    hr = cnv->CopyPixels(NULL, w * 4, w * h * 4, outData.pixels.data());
+    if (FAILED(hr)) {
+        outData.pixels.clear();
+        return false;
+    }
+    return true;
+}
+
+ID3D11ShaderResourceView* Renderer::UploadDecodedTexture(const DecodedTextureData& data) {
+    if (data.prebuiltSRV) {
+        return data.prebuiltSRV;
+    }
+    if (data.width == 0 || data.height == 0 || data.pixels.empty()) {
+        return nullptr;
+    }
+
+    D3D11_TEXTURE2D_DESC td = {};
+    td.Width = data.width;
+    td.Height = data.height;
+    td.MipLevels = 0;
+    td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
+    td.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+
+    ID3D11ShaderResourceView* tex = nullptr;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> t2;
+    HRESULT hr = m_Device->CreateTexture2D(&td, NULL, t2.GetAddressOf());
+    if (SUCCEEDED(hr) && t2) {
+        m_DeviceContext->UpdateSubresource(t2.Get(), 0, NULL, data.pixels.data(), data.width * 4, 0);
+        hr = m_Device->CreateShaderResourceView(t2.Get(), NULL, &tex);
+        if (SUCCEEDED(hr) && tex) {
+            m_DeviceContext->GenerateMips(tex);
+        }
+    }
+    return tex;
+}
 void Renderer::SetTexture(ID3D11ShaderResourceView* t) { m_DeviceContext->PSSetShaderResources(0, 1, &t); }
 void Renderer::SetNormalMap(ID3D11ShaderResourceView* t) { m_DeviceContext->PSSetShaderResources(1, 1, &t); }
 void Renderer::BindCubePipeline(ID3D11VertexShader* customVS, ID3D11PixelShader* customPS) {

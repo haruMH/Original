@@ -17,6 +17,28 @@ public:
     // OBJファイルおよび対応するMTLファイルを読み込む
     bool Load(const std::string& objPath, const std::string& mtlPath = "");
 
+    // 非同期プリロード用: CPU側パースデータ
+    struct ParsedData {
+        struct MatRange {
+            std::string name;
+            size_t start = 0;
+            size_t count = 0;
+        };
+        std::string objPath;
+        std::string dir;
+        std::string textureFileName;
+        std::unordered_map<std::string, std::string> matTex;
+        std::unordered_map<std::string, std::string> matNormal;
+        std::vector<MatRange> ranges;
+        std::vector<VERTEX_3D> vertices;
+        bool useFoliageShader = false;
+        bool useNormalMap = false;
+    };
+    // ワーカースレッドから安全に呼べるCPU側OBJ/MTLパース
+    static bool ParseCPU(const std::string& objPath, const std::string& mtlPath, ParsedData& outData);
+    // メインスレッド専用: パース済みデータからGPUバッファ・テクスチャを構築
+    bool BuildFromParsed(const ParsedData& data);
+
     // 指定のワールド行列で描画（シェーダー・ライティング・影・アウトライン共通対応）
     void Draw(const DirectX::XMMATRIX& worldMatrix);
 

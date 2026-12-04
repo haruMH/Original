@@ -29,7 +29,8 @@ enum class Scene {
     HUB,
     GAMEPLAY,
     CLEAR,
-    GAMEOVER
+    GAMEOVER,
+    LOADING
 };
 
 // =================================================================
@@ -233,6 +234,8 @@ public:
     static void  SetStartFromBoss(bool enable) { m_StartFromBoss = enable; }
     static void  TransitionToBossStage();
     static void  ChangeScene(Scene nextScene, float fadeOutDuration = 0.5f, float fadeInDuration = 0.5f, XMFLOAT4 color = XMFLOAT4(0.0f, 0.0f, 0.0f, 1.0f));
+    static void  StartLoadingScene(Scene targetScene);
+    static void  FinishLoadingTo(Scene targetScene);
     static Scene GetCurrentScene() { return m_CurrentScene; }
 
     // ボス登場カットシーン制御

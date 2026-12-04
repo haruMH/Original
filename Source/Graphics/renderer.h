@@ -260,6 +260,18 @@ public:
     static std::string ResolveShaderPath(const std::string& fileName);
     // allowCompressed=false のときは .dds を使わず元画像(RGBA8)を読む（テクスチャ配列など形式を揃える必要がある用途向け）
     static void CreateTexture(const char* name, ID3D11ShaderResourceView** tex, bool allowCompressed = true);
+
+    // 非同期プリロード用: CPU側デコード結果
+    struct DecodedTextureData {
+        UINT width = 0;
+        UINT height = 0;
+        std::vector<BYTE> pixels;
+        ID3D11ShaderResourceView* prebuiltSRV = nullptr;
+    };
+    // ワーカースレッドから安全に呼べるCPU側テクスチャデコード（GPUコンテキスト非依存）
+    static bool DecodeTextureCPU(const char* name, DecodedTextureData& outData, bool allowCompressed = true);
+    // メインスレッド専用: デコード済みデータからGPUテクスチャ・SRVを生成
+    static ID3D11ShaderResourceView* UploadDecodedTexture(const DecodedTextureData& data);
     static void SetTexture(ID3D11ShaderResourceView* tex);
     static void SetNormalMap(ID3D11ShaderResourceView* tex);
     // キューブ描画の共通 GPU リソースをパイプラインにセットする
