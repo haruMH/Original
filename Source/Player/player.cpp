@@ -242,6 +242,7 @@ void Player::OnHit(const HitInfo& info)
 void Player::ExecuteParryCounter(DirectX::XMFLOAT3 bulletPos)
 {
     if (m_Combat) m_Combat->ExecuteParryCounter(bulletPos);
+    if (m_Visual) m_Visual->TriggerParryMotion();
 }
 
 // =================================================================

@@ -41,7 +41,9 @@ private:
     bool    m_ForcedLoop = true;
     int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム
     int     m_LandTimer = 0;            // 着地のモーションを出す残りフレーム
+    int     m_ParryTimer = 0;           // パリィ成功時の弾き返しモーション残りフレーム
     bool    m_WasAirborne = false;      // 前フレームに空中だったか
+    bool    m_WasGuarding = false;      // 前フレームにガード中だったか
     bool    m_JumpIntro = false;        // 跳び始め(Jump_Start)のモーション中
     int     m_ClipJumpStart = -1, m_ClipJumpIdle = -1, m_ClipJumpLand = -1;
     int     m_PrevPlayerState = -1;
@@ -81,6 +83,9 @@ public:
     
     // エフェクトの更新（寿命タイマー管理など）
     void Update();
+
+    // パリィ成功時の弾き返しモーションを発動する
+    void TriggerParryMotion();
 
     // エフェクトの描画（通常パス時のみ実行）
     void Draw();

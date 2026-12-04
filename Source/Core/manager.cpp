@@ -20,6 +20,7 @@
 #include <algorithm>
 #include "game_rule.h"
 #include "collision_system.h"
+#include "spatial_grid.h"
 #include "score_popup.h"
 #include "score_hud.h"
 #include "shockwave.h"
@@ -899,6 +900,9 @@ void Manager::DestroyObjectsIf(std::function<bool(GameObject*)> pred)
 
     // 高速検索用に対象セットを構築
     std::unordered_set<GameObject*> targetSet(targets.begin(), targets.end());
+
+    // 破棄される敵のダングリングポインタ参照を防ぐため空間分割グリッドをクリア
+    SpatialGrid::GetInstance().Clear();
 
     // 2. 外部参照通知と終了処理（Uninit）
     for (GameObject* obj : targets) {

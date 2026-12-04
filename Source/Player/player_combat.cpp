@@ -779,6 +779,9 @@ void PlayerCombat::OnHit(const HitInfo& info)
         m_Owner->GetGrabbedEnemy()->SetVelocity(XMFLOAT3(0.0f, 0.0f, 0.0f));
         m_Owner->SetGrabbedEnemy(nullptr);
     }
+    if (CastingSystem::IsActive()) {
+        CastingSystem::Cancel();
+    }
     m_Owner->SetState(PlayerState::IDLE);
 
     DirectX::XMFLOAT3 diff = m_Owner->GetPosition() - info.hitSourcePos;
