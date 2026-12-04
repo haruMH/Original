@@ -205,14 +205,19 @@ void PlayerVisual::Update()
         if (m_ForcedClip >= 0) {
             clip = m_ForcedClip; loop = m_ForcedLoop;
         } else {
-            // ジャンプ: 跳び始め → 空中 → 着地
+            // ジャンプ: 走りアニメーションをベースにプロシージャル制御で跳躍・着地を表現
             PlayerMovement* mv = m_Owner->GetMovementModule();
             const bool airborne = mv && mv->IsJumping();
-            // 落下中で、あと約12フレームで着地するなら着地のモーションを先に始める（Jump_Land は0.2秒で最も深くかがむ。地面の中心高さは -0.5）
-            const float vy = mv ? mv->GetVelocityY() : 0.0f;
-            const bool landingSoon = airborne && vy < -0.01f && ((m_Owner->GetPosition().y + 0.5f) / -vy) <= 12.0f;
-            if (airborne && !m_WasAirborne) { m_JumpIntro = (m_ClipJumpStart >= 0); m_LandTimer = 0; }
-            if (!airborne && m_WasAirborne && m_ClipJumpLand >= 0) m_LandTimer = 20;
+            if (airborne && !m_WasAirborne) {
+                m_JumpIntro = false;
+                m_LandTimer = 0;
+                m_StretchVel += 0.08f;   // 離陸時の縦伸び
+            }
+            if (!airborne && m_WasAirborne) {
+                m_LandTimer = 14;        // 着地沈み込み（約0.23秒）
+                m_Stretch = -0.14f;      // 着地スカッシュ＆バウンド
+                m_StretchVel = 0.03f;
+            }
             m_WasAirborne = airborne;
 
             // 掴み・回転をやめた瞬間は、投げのモーションを少し見せる
@@ -231,13 +236,9 @@ void PlayerVisual::Update()
             else if (st == PlayerState::SPINNING) { clip = m_ClipSpin; speed = 1.0f + 0.25f * stage; }
             else if (st == PlayerState::GRABBED)  { clip = m_ClipGrab; loop = false; }
             else if (m_ThrowTimer > 0 && m_ClipThrow >= 0) { clip = m_ClipThrow; loop = false; speed = 1.5f; }
-            else if (airborne && m_ClipJumpIdle >= 0) {
-                if (m_JumpIntro && m_Model.GetCurrentClip() == m_ClipJumpStart && m_Model.IsFinished()) m_JumpIntro = false;
-                if (landingSoon && m_ClipJumpLand >= 0) { clip = m_ClipJumpLand; loop = false; }   // 着地の直前に着地モーション
-                else if (m_JumpIntro) { clip = m_ClipJumpStart; loop = false; }
-                else { clip = m_ClipJumpIdle; loop = false; }   // 空中の姿勢は繰り返さず、最後の姿勢で止める
+            else if (airborne && m_ClipRun >= 0) {
+                clip = m_ClipRun; loop = true; speed = 0.30f;   // 走りクリップを低速で流し、脚・体幹はプロシージャルで上書き
             }
-            else if (m_LandTimer > 0 && m_ClipJumpLand >= 0) { clip = m_ClipJumpLand; loop = false; }
             else if (m_Owner->IsDashing())        { clip = (m_ClipDash >= 0) ? m_ClipDash : m_ClipRun; speed = RUN_ANIM_SPEED_DASH; }
             else if (m_MoveSpeed > MODEL_MOVE_THRESHOLD) {
                 clip = m_ClipRun;
@@ -247,11 +248,8 @@ void PlayerVisual::Update()
             }
         }
         if (clip < 0) clip = m_ClipIdle;
-        // ジャンプ: Jump_Start の前半(0〜0.27秒)は「かがむ」動きだが、物理のジャンプは入力の瞬間に跳ぶので、
-        // かがみを飛ばして跳ね上がる瞬間(0.27秒)から入る。終わりの姿勢は Jump_Idle の頭と同じなので、そのままつながる
         float startTime = 0.0f, fade = 0.22f;
-        if (clip == m_ClipJumpStart) { startTime = 0.27f; speed = 1.4f; fade = 0.05f; }
-        if (clip == m_ClipJumpIdle) fade = 0.1f;
+        if (m_Owner->GetMovementModule() && m_Owner->GetMovementModule()->IsJumping()) fade = 0.12f;
         if (clip == m_ClipThrow) startTime = 0.3f;   // 投げの頭の0.3秒は飛ばす
         m_Model.SetHoldTime(hold);
         m_Model.Play(clip, loop, fade, speed, startTime);
@@ -357,17 +355,46 @@ void PlayerVisual::Update()
             m_ProcCurHipsOffset.z += (targetHips.z - m_ProcCurHipsOffset.z) * blend;
             m_Model.SetNodeTranslationOffset(m_ProcNodes[PB_HIPS], m_ProcCurHipsOffset);
         } else {
-            // クリップあり時: 待機中のみ右腕をめぐみん風に外へ伸ばし、左腕を少し開いてスカート埋もれを防ぐ
+            // クリップあり時: 待機中のみ右腕を外へ伸ばし、走行・ジャンプ・着地は両手IKで杖を構えつつプロシージャルに躍動感を出す
             XMFLOAT3 targetRot[PB_COUNT] = {};
+            XMFLOAT3 targetHips(0.0f, 0.0f, 0.0f);
             PlayerMovement* mv = m_Owner->GetMovementModule();
             const bool airborne = mv && mv->IsJumping();
+            const float vy = mv ? mv->GetVelocityY() : 0.0f;
             const bool isRunning = !airborne && st == PlayerState::IDLE && (m_MoveSpeed > MODEL_MOVE_THRESHOLD || m_Owner->IsDashing());
-            const float step = (1.0f / 60.0f) / (isRunning ? 0.24f : 0.28f);
-            m_StaffRunT = isRunning ? (std::min)(1.0f, m_StaffRunT + step) : (std::max)(0.0f, m_StaffRunT - step);
+            const bool holdStaffRun = (st == PlayerState::IDLE) && (airborne || m_LandTimer > 0 || isRunning);
+            const float step = (1.0f / 60.0f) / (holdStaffRun ? 0.20f : 0.28f);
+            m_StaffRunT = holdStaffRun ? (std::min)(1.0f, m_StaffRunT + step) : (std::max)(0.0f, m_StaffRunT - step);
             m_StaffRunBlend = m_StaffRunT * m_StaffRunT * (3.0f - 2.0f * m_StaffRunT); // SmoothStepで持ち替えを優雅に
             const float rb = m_StaffRunBlend;
 
-            if (clip == m_ClipIdle && st == PlayerState::IDLE && !airborne) {
+            float up = 0.0f;
+            float down = 0.0f;
+            float landCurve = 0.0f;
+
+            if (airborne && st == PlayerState::IDLE) {
+                const float jumpT = (std::max)(-1.0f, (std::min)(1.0f, vy / 0.22f));
+                up = (std::max)(0.0f, jumpT);
+                down = (std::max)(0.0f, -jumpT);
+                const float apex = 1.0f - fabsf(jumpT);
+
+                targetRot[PB_SPINE]   = XMFLOAT3(-0.08f * up + 0.04f * apex + 0.14f * down, 0.0f, 0.0f);
+                targetRot[PB_HEAD]    = XMFLOAT3(-targetRot[PB_SPINE].x * 0.6f, 0.0f, 0.0f);
+                targetRot[PB_L_UPLEG] = XMFLOAT3(-0.55f * up - 0.25f * apex - 0.20f * down, 0.0f,  0.03f);
+                targetRot[PB_L_LEG]   = XMFLOAT3( 0.85f * up + 0.50f * apex + 0.20f * down, 0.0f,  0.0f);
+                targetRot[PB_R_UPLEG] = XMFLOAT3( 0.25f * up - 0.10f * apex - 0.12f * down, 0.0f, -0.03f);
+                targetRot[PB_R_LEG]   = XMFLOAT3( 0.45f * up + 0.35f * apex + 0.18f * down, 0.0f,  0.0f);
+            } else if (!airborne && m_LandTimer > 0 && st == PlayerState::IDLE) {
+                const float landRatio = (float)m_LandTimer / 14.0f;
+                landCurve = sinf(landRatio * XM_PI);
+                targetRot[PB_SPINE].x   += 0.18f * landCurve;
+                targetRot[PB_HEAD].x    -= 0.12f * landCurve;
+                targetRot[PB_L_UPLEG].x += -0.35f * landCurve;
+                targetRot[PB_L_LEG].x   +=  0.65f * landCurve;
+                targetRot[PB_R_UPLEG].x += -0.35f * landCurve;
+                targetRot[PB_R_LEG].x   +=  0.65f * landCurve;
+                targetHips.y = -0.14f * landCurve;
+            } else if (clip == m_ClipIdle && st == PlayerState::IDLE) {
                 targetRot[PB_R_ARM]     = XMFLOAT3(-0.05f, 0.0f,  0.60f);
                 targetRot[PB_R_FOREARM] = XMFLOAT3( 0.0f,  0.0f,  0.45f);
                 targetRot[PB_L_ARM]     = XMFLOAT3( 0.0f,  0.0f, -0.22f);
@@ -375,13 +402,12 @@ void PlayerVisual::Update()
                 // 参考動画準拠: 軽い前傾＋頭は正面、両腕は2ボーンIKで胸前に杖を斜め抱え
                 targetRot[PB_SPINE] = XMFLOAT3( RUN_LEAN,        0.0f, 0.0f);
                 targetRot[PB_HEAD]  = XMFLOAT3(-RUN_LEAN * 0.7f, 0.0f, 0.0f);
-            } else if (airborne) {
-                targetRot[PB_R_ARM]     = XMFLOAT3(-0.45f, -0.25f,  0.55f);
-                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.35f,  0.0f,   0.0f);
             }
 
-            // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑える）
+            // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中時は脚をプロシージャルポーズへ譲る）
             auto lerpW = [&](float runW) { return 1.0f + (runW - 1.0f) * rb; };
+            const float upLegTargetW = (airborne && st == PlayerState::IDLE) ? (RUN_W_UPLEG * 0.20f) : RUN_W_UPLEG;
+            const float legTargetW   = (airborne && st == PlayerState::IDLE) ? (RUN_W_LEG * 0.20f)   : RUN_W_LEG;
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_HIPS],       lerpW(RUN_W_HIPS));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE],      lerpW(RUN_W_SPINE));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE1],     lerpW(RUN_W_SPINE));
@@ -393,25 +419,33 @@ void PlayerVisual::Update()
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_FOREARM],  lerpW(0.0f));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_ARM],      lerpW(0.0f));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_FOREARM],  lerpW(0.0f));
-            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_UPLEG],    lerpW(RUN_W_UPLEG));
-            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_UPLEG],    lerpW(RUN_W_UPLEG));
-            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_LEG],      lerpW(RUN_W_LEG));
-            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_LEG],      lerpW(RUN_W_LEG));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_UPLEG],    lerpW(upLegTargetW));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_UPLEG],    lerpW(upLegTargetW));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_LEG],      lerpW(legTargetW));
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_LEG],      lerpW(legTargetW));
 
-            // 走行時の両腕2ボーンIK（右手=胸の右前で杖上側、左手=おへそ前で杖下側）
+            // 走行・ジャンプ時の両腕2ボーンIK（右手=胸の右前で杖上側、左手=おへそ前で杖下側）
+            XMFLOAT3 rHand = RUN_R_HAND;
+            XMFLOAT3 lHand = RUN_L_HAND;
+            const float handOffsetY = 0.18f * up + 0.10f * down - 0.14f * landCurve;
+            rHand.y += handOffsetY;
+            lHand.y += handOffsetY;
             m_Model.SetArmIK(0, m_ProcNodes[PB_R_ARM], m_ProcNodes[PB_R_FOREARM], m_ProcNodes[PB_R_HAND],
-                             RUN_R_HAND, RUN_R_POLE, rb);
+                             rHand, RUN_R_POLE, rb);
             m_Model.SetArmIK(1, m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_L_FOREARM], m_LeftWristNode,
-                             RUN_L_HAND, RUN_L_POLE, rb);
+                             lHand, RUN_L_POLE, rb);
 
-            const float blend = 0.10f;
+            const float blend = (airborne || m_LandTimer > 0) ? 0.22f : 0.10f;
             for (int i = 0; i < PB_COUNT; ++i) {
                 m_ProcCurRot[i].x += (targetRot[i].x - m_ProcCurRot[i].x) * blend;
                 m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;
                 m_ProcCurRot[i].z += (targetRot[i].z - m_ProcCurRot[i].z) * blend;
                 m_Model.SetNodeRotationOffset(m_ProcNodes[i], m_ProcCurRot[i]);
             }
-            m_Model.SetNodeTranslationOffset(m_ProcNodes[PB_HIPS], XMFLOAT3(0.0f, 0.0f, 0.0f));
+            m_ProcCurHipsOffset.x += (targetHips.x - m_ProcCurHipsOffset.x) * blend;
+            m_ProcCurHipsOffset.y += (targetHips.y - m_ProcCurHipsOffset.y) * blend;
+            m_ProcCurHipsOffset.z += (targetHips.z - m_ProcCurHipsOffset.z) * blend;
+            m_Model.SetNodeTranslationOffset(m_ProcNodes[PB_HIPS], m_ProcCurHipsOffset);
         }
 
         m_Model.Update(1.0f / 60.0f);
