@@ -22,9 +22,10 @@ namespace Constants
         const float FAR_CLIP                = 1000.0f;            // ファークリップ距離（これより遠いものは非描画）
 
         // プレイヤー追従・距離・オフセット
-        const float DEFAULT_DISTANCE        = 6.0f;               // プレイヤーとカメラの基準距離
-        const float HEIGHT_OFFSET           = 1.5f;               // プレイヤー基準のカメラ高さオフセット
-        const float TARGET_HEIGHT_OFFSET    = 1.2f;               // プレイヤー注視点（胸元）の高さオフセット
+        const float DEFAULT_DISTANCE        = 4.2f;               // プレイヤーとカメラの基準距離
+        const float HEIGHT_OFFSET           = 1.15f;              // プレイヤー基準のカメラ高さオフセット
+        const float TARGET_HEIGHT_OFFSET    = 1.25f;              // プレイヤー注視点（胸元）の高さオフセット
+        const float SHOULDER_OFFSET_RIGHT   = 0.65f;              // 右肩越しオフセット（プレイヤーを画面左寄りに配置）
 
         // 初期角度（ラジアン）
         const float DEFAULT_ANGLE_X         = 0.2f;               // 初期ピッチ角（上下角度: やや見下ろし）

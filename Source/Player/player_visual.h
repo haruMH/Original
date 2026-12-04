@@ -42,6 +42,11 @@ private:
     int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム
     int     m_LandTimer = 0;            // 着地のモーションを出す残りフレーム
     int     m_ParryTimer = 0;           // パリィ成功時の弾き返しモーション残りフレーム
+    int     m_CastFinishTimer = 0;      // 詠唱完了時の突き出しフィニッシュ残りフレーム
+    int     m_CastBeatTimer = 0;        // 詠唱リズム成功時の揺れ反応残りフレーム
+    int     m_CastBeatDir = 1;          // 詠唱リズム成功時の左右振り向き符号
+    int     m_LastCastCombo = 0;        // 前フレームの詠唱成功コンボ数
+    float   m_CastAnimTime = 0.0f;      // 詠唱中の揺らぎ用経過時間
     bool    m_WasAirborne = false;      // 前フレームに空中だったか
     bool    m_WasGuarding = false;      // 前フレームにガード中だったか
     bool    m_JumpIntro = false;        // 跳び始め(Jump_Start)のモーション中
@@ -86,6 +91,9 @@ public:
 
     // パリィ成功時の弾き返しモーションを発動する
     void TriggerParryMotion();
+
+    // 詠唱完了時の突き出しフィニッシュモーションを発動する
+    void TriggerCastFinishMotion();
 
     // エフェクトの描画（通常パス時のみ実行）
     void Draw();

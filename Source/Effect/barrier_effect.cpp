@@ -89,10 +89,8 @@ void BarrierEffect::Uninit()
     m_SphereVB.Reset();
 }
 
-void BarrierEffect::Draw()
+void BarrierEffect::Update()
 {
-    if (!m_VS || !m_PS || !m_SphereVB || !m_IL || !m_DepthState) return;
-
     Player* player = Manager::GetGameObject<Player>();
     const bool guard = player && !player->IsDestroy() && player->IsGuardActive();
     if (guard) {
@@ -106,6 +104,15 @@ void BarrierEffect::Draw()
 
     m_Time++;
     if (m_Intro < 9999) m_Intro++;
+}
+
+void BarrierEffect::Draw()
+{
+    if (!m_VS || !m_PS || !m_SphereVB || !m_IL || !m_DepthState) return;
+    if (m_Fade <= 0.0f) return;
+
+    Player* player = Manager::GetGameObject<Player>();
+    if (!player || player->IsDestroy()) return;
     const bool  parry = player->IsParryActive();
     const float intro = (m_Intro < INTRO_FRAMES) ? (float)m_Intro / INTRO_FRAMES : 1.0f;
 

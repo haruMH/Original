@@ -56,9 +56,6 @@ void Camera::Update()
         // 2. 左右回転 (AngleY)
         // マウス
         m_AngleY += (float)Input::GetMouseMoveX() * sensitivity;
-        // Q / E キー
-        if (Input::GetKeyPress('Q')) m_AngleY -= keyRotationSpeed;
-        if (Input::GetKeyPress('E')) m_AngleY += keyRotationSpeed;
         // 矢印キー（左 / 右）
         if (Input::GetKeyPress(VK_LEFT))  m_AngleY -= keyRotationSpeed;
         if (Input::GetKeyPress(VK_RIGHT)) m_AngleY += keyRotationSpeed;
@@ -122,13 +119,19 @@ void Camera::Update()
         float horizontalDistance = m_Distance * cosf(m_AngleX);
         float verticalDistance = m_Distance * sinf(m_AngleX);
 
+        float rightX = cosf(m_AngleY);
+        float rightZ = -sinf(m_AngleY);
+        float shoulder = Constants::Camera::SHOULDER_OFFSET_RIGHT;
+
         XMFLOAT3 desiredPos;
-        desiredPos.x = playerPos.x - horizontalDistance * sinf(m_AngleY);
+        desiredPos.x = playerPos.x - horizontalDistance * sinf(m_AngleY) + rightX * shoulder;
         desiredPos.y = playerPos.y + verticalDistance + Constants::Camera::HEIGHT_OFFSET;
-        desiredPos.z = playerPos.z - horizontalDistance * cosf(m_AngleY);
+        desiredPos.z = playerPos.z - horizontalDistance * cosf(m_AngleY) + rightZ * shoulder;
 
         XMFLOAT3 desiredTarget = playerPos;
+        desiredTarget.x += rightX * shoulder;
         desiredTarget.y += Constants::Camera::TARGET_HEIGHT_OFFSET; // プレイヤーの胸元あたりを注視する
+        desiredTarget.z += rightZ * shoulder;
 
         // 水平方向はダイレクト追従し、垂直方向（Y）はスムージングして歩行や傾きによる画面の上下ブレを吸収
         m_Position.x = desiredPos.x;
@@ -189,8 +192,8 @@ void Camera::Update()
         Player* p = Manager::GetGameObject<Player>();
         if (p) {
             XMFLOAT3 pPos = p->GetPosition();
-            float castYaw = m_AngleY + 0.65f;
-            float dist    = (std::max)(2.0f, 3.4f - m_CastCamZoomBonus * 0.2f);
+            float dist     = (std::max)(2.0f, 2.9f - m_CastCamZoomBonus * 0.15f);
+            float shoulder = Constants::Camera::SHOULDER_OFFSET_RIGHT + 0.25f;
 
             float rightX = cosf(m_AngleY);
             float rightZ = -sinf(m_AngleY);
@@ -198,15 +201,15 @@ void Camera::Update()
             float fwdZ   = cosf(m_AngleY);
 
             XMFLOAT3 castEye(
-                pPos.x - sinf(castYaw) * dist,
-                pPos.y + 0.55f,
-                pPos.z - cosf(castYaw) * dist
+                pPos.x - fwdX * dist + rightX * shoulder,
+                pPos.y + Constants::Camera::HEIGHT_OFFSET + dist * sinf(m_AngleX) * 0.6f,
+                pPos.z - fwdZ * dist + rightZ * shoulder
             );
             // 注視点をプレイヤーより右前方・上寄りに置き、キャラを画面左に配置して中央に魔法図形スペースを作る
             XMFLOAT3 castTarget(
-                pPos.x + rightX * 0.75f + fwdX * 1.1f,
-                pPos.y + 1.15f,
-                pPos.z + rightZ * 0.75f + fwdZ * 1.1f
+                pPos.x + rightX * shoulder + fwdX * 1.0f,
+                pPos.y + Constants::Camera::TARGET_HEIGHT_OFFSET,
+                pPos.z + rightZ * shoulder + fwdZ * 1.0f
             );
 
             XMVECTOR vCurPos    = XMLoadFloat3(&m_Position);
@@ -218,8 +221,8 @@ void Camera::Update()
             XMStoreFloat3(&m_Target,   XMVectorLerp(vCurTarget, vCastTgt, m_CastCamFactor));
         }
 
-        // 詠唱中は広角（68度）へスムーズに補間して迫力を出す
-        float fov = Constants::Camera::FOV + (XMConvertToRadians(68.0f) - Constants::Camera::FOV) * m_CastCamFactor;
+        // 詠唱中は少し広角（50度）へスムーズに補間して迫力を出す
+        float fov = Constants::Camera::FOV + (XMConvertToRadians(50.0f) - Constants::Camera::FOV) * m_CastCamFactor;
         XMMATRIX proj = XMMatrixPerspectiveFovLH(
             fov,
             (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT,

@@ -23,5 +23,6 @@ private:
 public:
     static bool Init(ID3D11Device* device);
     static void Uninit();
+    static void Update();
     static void Draw();
 };

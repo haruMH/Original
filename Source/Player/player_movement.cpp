@@ -485,7 +485,7 @@ void PlayerMovement::UpdateNormalMovement()
             m_Owner->SetPosition(curPos);
         }
 
-        if (m_Owner->GetState() != PlayerState::SPINNING) {
+        {
             float targetYaw = atan2f(moveDir.x, moveDir.z);
             XMFLOAT3 rot = m_Owner->GetRotation();
             float turnSpeed = ProgressionManager::HasQuickReverse() ? 0.35f : 0.15f;

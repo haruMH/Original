@@ -477,7 +477,12 @@ void GameplayScene::UpdateGameplay()
         if (player->GetState() == PlayerState::GRABBED || player->GetState() == PlayerState::SPINNING || player->GetState() == PlayerState::CASTING) {
             Enemy* grabbedEnemy = player->GetGrabbedEnemy();
             if (grabbedEnemy) {
-                Collision::ResolveGrabPhysics(player, grabbedEnemy, 0.8f);
+                if (player->GetState() == PlayerState::SPINNING) {
+                    float orbitYaw = player->GetSpinOrbitYaw();
+                    Collision::ResolveGrabPhysics(player, grabbedEnemy, 0.8f, &orbitYaw);
+                } else {
+                    Collision::ResolveGrabPhysics(player, grabbedEnemy, 0.8f);
+                }
             }
         }
     }

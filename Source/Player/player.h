@@ -71,6 +71,7 @@ private:
     bool        m_CanWarpSlash     = true;      // テレポートスラッシュの実行可否
     bool        m_WarpSlashSuccess = false;     // テレポートスラッシュ成功フラグ
     int         m_TackleTimer      = 0;         // タックル有効時間
+    float       m_SpinOrbitYaw     = 0.0f;      // 回転投げ中の掴み敵の公転角
 
 private:
     // 復活処理
@@ -153,6 +154,8 @@ public:
     void        SetAutoSpinning(bool enable) { m_IsAutoSpinning = enable; }
     float       GetCurrentSpinSpeed() const { return m_CurrentSpinSpeed; }
     void        SetCurrentSpinSpeed(float speed) { m_CurrentSpinSpeed = speed; }
+    float       GetSpinOrbitYaw() const { return m_SpinOrbitYaw; }
+    void        SetSpinOrbitYaw(float yaw) { m_SpinOrbitYaw = yaw; }
     int         GetMarkerTimer() const { return m_MarkerTimer; }
     void        IncrementMarkerTimer() { m_MarkerTimer++; }
     std::list<LightningEffect>& GetLightningEffects() { return m_LightningEffects; }

@@ -281,6 +281,7 @@ void Manager::Update()
     DustSystem::Update();
     FireEffect::Update();
     AmbientEffect::Update();
+    BarrierEffect::Update();
     GrassSystem::Update();
 
     // アイテム入手通知HUDのタイマー更新

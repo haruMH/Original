@@ -152,7 +152,7 @@ bool Collision::CheckAABBCollision(const GameObject* self, const DirectX::XMFLOA
     return false;
 }
 
-void Collision::ResolveGrabPhysics(GameObject* parent, GameObject* child, float offset)
+void Collision::ResolveGrabPhysics(GameObject* parent, GameObject* child, float offset, const float* overrideYaw)
 {
     if (!parent || !child) return;
 
@@ -177,7 +177,8 @@ void Collision::ResolveGrabPhysics(GameObject* parent, GameObject* child, float 
     float finalDistance = parentRadiusZ + childRadiusZ + offset;
 
     // 前方ベクトルを計算
-    DirectX::XMFLOAT3 fwdF = DirectX::XMFLOAT3(std::sinf(parentRot.y), 0.0f, std::cosf(parentRot.y));
+    float yaw = overrideYaw ? *overrideYaw : parentRot.y;
+    DirectX::XMFLOAT3 fwdF = DirectX::XMFLOAT3(std::sinf(yaw), 0.0f, std::cosf(yaw));
 
     // 算出した理想の距離で座標を設定
     DirectX::XMFLOAT3 grabbedPos;

@@ -10,6 +10,7 @@
 #include "boss_enemy.h"
 #include "game_constants.h"
 #include "player_combat.h"
+#include "casting_system.h"
 #include "aura_effect.h"
 #include "input.h"
 #include <algorithm>
@@ -58,6 +59,12 @@ namespace {
     const DirectX::XMFLOAT3 GUARD_L_HAND(-0.75f, -0.35f,  1.45f);
     const DirectX::XMFLOAT3 GUARD_R_POLE( 0.55f, -0.70f, -0.35f);
     const DirectX::XMFLOAT3 GUARD_L_POLE(-0.55f, -0.70f, -0.35f);
+
+    // --- 魔法詠唱(杖を体の前でやや斜め上に両手で構えて集中)の両手IK目標 ---
+    const DirectX::XMFLOAT3 CAST_R_HAND( 0.35f,  0.45f,  1.50f);
+    const DirectX::XMFLOAT3 CAST_L_HAND(-0.45f, -0.25f,  1.35f);
+    const DirectX::XMFLOAT3 CAST_R_POLE( 0.65f, -0.55f, -0.25f);
+    const DirectX::XMFLOAT3 CAST_L_POLE(-0.65f, -0.55f, -0.25f);
 }
 
 void PlayerVisual::Init()
@@ -160,6 +167,14 @@ void PlayerVisual::TriggerParryMotion()
     m_StretchVel = 0.04f;
 }
 
+void PlayerVisual::TriggerCastFinishMotion()
+{
+    m_CastFinishTimer = 22;
+    m_ThrowTimer = 0;
+    m_Stretch = 0.16f;
+    m_StretchVel = 0.05f;
+}
+
 void PlayerVisual::Update()
 {
     // --- 伸縮演出（見た目のみ。当たり判定・威力には影響しない） ---
@@ -241,13 +256,29 @@ void PlayerVisual::Update()
             if (m_ThrowTimer > 0) m_ThrowTimer--;
             if (m_LandTimer > 0) m_LandTimer--;
             if (m_ParryTimer > 0) m_ParryTimer--;
+            if (m_CastFinishTimer > 0) m_CastFinishTimer--;
+            if (m_CastBeatTimer > 0) m_CastBeatTimer--;
+
+            if (st == PlayerState::CASTING) {
+                m_CastAnimTime += 1.0f / 60.0f;
+                int combo = CastingSystem::GetSuccessCombo();
+                if (combo > m_LastCastCombo) {
+                    m_CastBeatTimer = 12;
+                    m_CastBeatDir = -m_CastBeatDir;
+                    m_StretchVel += 0.05f;
+                    m_LastCastCombo = combo;
+                }
+            } else {
+                m_LastCastCombo = 0;
+                m_CastAnimTime = 0.0f;
+            }
 
             const bool guarding = m_Owner->IsGuardActive() && st == PlayerState::IDLE;
             if (guarding && !m_WasGuarding) m_StretchVel -= 0.07f;
             m_WasGuarding = guarding;
 
             if (m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen()) { clip = m_ClipHit; loop = false; }
-            else if (st == PlayerState::CASTING && m_ClipCast >= 0) { clip = m_ClipCast; loop = true; }
+            else if (st == PlayerState::CASTING || m_CastFinishTimer > 0) { clip = m_ClipIdle; loop = true; }
             else if ((st == PlayerState::SPINNING || st == PlayerState::GRABBED) && m_ClipGrab >= 0) {
                 clip = m_ClipGrab; loop = false; hold = GRAB_HOLD_TIME;   // 掴む動きを0.3秒の姿勢で止め、回転中も同じ姿勢
             }
@@ -269,6 +300,7 @@ void PlayerVisual::Update()
         if (clip < 0) clip = m_ClipIdle;
         float startTime = 0.0f, fade = 0.22f;
         if ((m_Owner->IsGuardActive() && st == PlayerState::IDLE) || m_ParryTimer > 0) fade = 0.10f;
+        else if (st == PlayerState::CASTING || m_CastFinishTimer > 0) fade = 0.12f;
         else if (m_Owner->GetMovementModule() && m_Owner->GetMovementModule()->IsJumping()) fade = 0.12f;
         if (clip == m_ClipThrow) startTime = 0.3f;   // 投げの頭の0.3秒は飛ばす
         m_Model.SetHoldTime(hold);
@@ -383,9 +415,11 @@ void PlayerVisual::Update()
             const float vy = mv ? mv->GetVelocityY() : 0.0f;
             const bool guarding = m_Owner->IsGuardActive() && st == PlayerState::IDLE;
             const bool parrying = m_ParryTimer > 0;
-            const bool isRunning = !airborne && !guarding && !parrying && st == PlayerState::IDLE && (m_MoveSpeed > MODEL_MOVE_THRESHOLD || m_Owner->IsDashing());
-            const bool holdStaffRun = (st == PlayerState::IDLE) && (guarding || parrying || airborne || m_LandTimer > 0 || isRunning);
-            const float step = (1.0f / 60.0f) / ((guarding || parrying) ? 0.10f : (holdStaffRun ? 0.20f : 0.28f));
+            const bool casting = (st == PlayerState::CASTING);
+            const bool castFinishing = (m_CastFinishTimer > 0 && st == PlayerState::IDLE);
+            const bool isRunning = !airborne && !guarding && !parrying && !casting && !castFinishing && st == PlayerState::IDLE && (m_MoveSpeed > MODEL_MOVE_THRESHOLD || m_Owner->IsDashing());
+            const bool holdStaffRun = casting || castFinishing || ((st == PlayerState::IDLE) && (guarding || parrying || airborne || m_LandTimer > 0 || isRunning));
+            const float step = (1.0f / 60.0f) / ((guarding || parrying) ? 0.10f : ((casting || castFinishing) ? 0.12f : (holdStaffRun ? 0.20f : 0.28f)));
             m_StaffRunT = holdStaffRun ? (std::min)(1.0f, m_StaffRunT + step) : (std::max)(0.0f, m_StaffRunT - step);
             m_StaffRunBlend = m_StaffRunT * m_StaffRunT * (3.0f - 2.0f * m_StaffRunT); // SmoothStepで持ち替えを優雅に
             const float rb = m_StaffRunBlend;
@@ -394,8 +428,34 @@ void PlayerVisual::Update()
             float down = 0.0f;
             float landCurve = 0.0f;
             float thrust = 0.0f;
+            float castSway = 0.0f;
+            float castBob = 0.0f;
+            float castBeat = 0.0f;
+            float castFin = 0.0f;
 
-            if ((guarding || parrying) && st == PlayerState::IDLE) {
+            if (casting) {
+                castSway = sinf(m_CastAnimTime * 4.5f);
+                castBob  = sinf(m_CastAnimTime * 9.0f);
+                castBeat = (m_CastBeatTimer > 0) ? sinf(((float)m_CastBeatTimer / 12.0f) * XM_PI) : 0.0f;
+                targetRot[PB_SPINE]   = XMFLOAT3( 0.08f + 0.03f * castBob, 0.08f * castSway + 0.12f * castBeat * m_CastBeatDir, 0.0f);
+                targetRot[PB_SPINE1]  = XMFLOAT3( 0.04f, 0.05f * castSway, 0.0f);
+                targetRot[PB_HEAD]    = XMFLOAT3(-0.08f, -0.06f * castSway, 0.0f);
+                targetRot[PB_L_UPLEG] = XMFLOAT3(-0.22f,  0.0f,  0.05f);
+                targetRot[PB_L_LEG]   = XMFLOAT3( 0.36f,  0.0f,  0.0f);
+                targetRot[PB_R_UPLEG] = XMFLOAT3( 0.14f,  0.0f, -0.05f);
+                targetRot[PB_R_LEG]   = XMFLOAT3( 0.28f,  0.0f,  0.0f);
+                targetHips.y = -0.07f + 0.015f * castBob + 0.03f * castBeat;
+            } else if (castFinishing) {
+                castFin = sinf(((float)m_CastFinishTimer / 22.0f) * XM_PI);
+                targetRot[PB_SPINE]   = XMFLOAT3( 0.24f * castFin, 0.22f * castFin, 0.0f);
+                targetRot[PB_SPINE1]  = XMFLOAT3( 0.08f * castFin, 0.10f * castFin, 0.0f);
+                targetRot[PB_HEAD]    = XMFLOAT3(-0.16f * castFin, -0.18f * castFin, 0.0f);
+                targetRot[PB_L_UPLEG] = XMFLOAT3(-0.42f * castFin, 0.0f,  0.05f);
+                targetRot[PB_L_LEG]   = XMFLOAT3( 0.55f * castFin, 0.0f,  0.0f);
+                targetRot[PB_R_UPLEG] = XMFLOAT3( 0.26f * castFin, 0.0f, -0.05f);
+                targetRot[PB_R_LEG]   = XMFLOAT3( 0.30f * castFin, 0.0f,  0.0f);
+                targetHips.y = -0.10f * castFin;
+            } else if ((guarding || parrying) && st == PlayerState::IDLE) {
                 targetRot[PB_SPINE]   = XMFLOAT3( 0.14f, -0.22f,  0.0f);
                 targetRot[PB_SPINE1]  = XMFLOAT3( 0.06f, -0.10f,  0.0f);
                 targetRot[PB_HEAD]    = XMFLOAT3(-0.14f,  0.28f,  0.0f);
@@ -443,7 +503,7 @@ void PlayerVisual::Update()
 
             // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中・ガード時は脚をプロシージャルポーズへ譲る）
             auto lerpW = [&](float runW) { return 1.0f + (runW - 1.0f) * rb; };
-            const bool overrideLegs = (guarding || parrying || airborne) && st == PlayerState::IDLE;
+            const bool overrideLegs = casting || castFinishing || ((guarding || parrying || airborne) && st == PlayerState::IDLE);
             const float upLegTargetW = overrideLegs ? (RUN_W_UPLEG * 0.20f) : RUN_W_UPLEG;
             const float legTargetW   = overrideLegs ? (RUN_W_LEG * 0.20f)   : RUN_W_LEG;
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_HIPS],       lerpW(RUN_W_HIPS));
@@ -462,12 +522,34 @@ void PlayerVisual::Update()
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_LEG],      lerpW(legTargetW));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_LEG],      lerpW(legTargetW));
 
-            // 走行・ジャンプ・ガード時の両腕2ボーンIK
-            XMFLOAT3 rHand = (guarding || parrying) ? GUARD_R_HAND : RUN_R_HAND;
-            XMFLOAT3 lHand = (guarding || parrying) ? GUARD_L_HAND : RUN_L_HAND;
-            const XMFLOAT3& rPole = (guarding || parrying) ? GUARD_R_POLE : RUN_R_POLE;
-            const XMFLOAT3& lPole = (guarding || parrying) ? GUARD_L_POLE : RUN_L_POLE;
-            if (guarding || parrying) {
+            // 走行・ジャンプ・ガード・詠唱時の両腕2ボーンIK
+            XMFLOAT3 rHand = RUN_R_HAND;
+            XMFLOAT3 lHand = RUN_L_HAND;
+            XMFLOAT3 rPole = RUN_R_POLE;
+            XMFLOAT3 lPole = RUN_L_POLE;
+            if (casting || castFinishing) {
+                rHand = CAST_R_HAND;
+                lHand = CAST_L_HAND;
+                rPole = CAST_R_POLE;
+                lPole = CAST_L_POLE;
+                if (casting) {
+                    const float beatX = 0.14f * castBeat * (float)m_CastBeatDir;
+                    const float beatY = 0.12f * castBeat;
+                    rHand.x += 0.08f * castSway + beatX;
+                    rHand.y += 0.06f * castBob + beatY;
+                    lHand.x += 0.05f * castSway + beatX * 0.6f;
+                    lHand.y += 0.04f * castBob + beatY * 0.6f;
+                } else {
+                    rHand.z += 0.85f * castFin;
+                    rHand.y += 0.15f * castFin;
+                    lHand.z += 0.70f * castFin;
+                    lHand.y += 0.05f * castFin;
+                }
+            } else if (guarding || parrying) {
+                rHand = GUARD_R_HAND;
+                lHand = GUARD_L_HAND;
+                rPole = GUARD_R_POLE;
+                lPole = GUARD_L_POLE;
                 rHand.z += 0.65f * thrust;
                 rHand.y += 0.20f * thrust;
                 lHand.z += 0.65f * thrust;
@@ -482,7 +564,7 @@ void PlayerVisual::Update()
             m_Model.SetArmIK(1, m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_L_FOREARM], m_LeftWristNode,
                              lHand, lPole, rb);
 
-            const float blend = (guarding || parrying) ? 0.28f : ((airborne || m_LandTimer > 0) ? 0.22f : 0.10f);
+            const float blend = (guarding || parrying || casting || castFinishing) ? 0.26f : ((airborne || m_LandTimer > 0) ? 0.22f : 0.10f);
             for (int i = 0; i < PB_COUNT; ++i) {
                 m_ProcCurRot[i].x += (targetRot[i].x - m_ProcCurRot[i].x) * blend;
                 m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;

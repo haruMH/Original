@@ -1,5 +1,6 @@
 ﻿#include "player_combat.h"
 #include "casting_system.h"
+#include "player_visual.h"
 #include "event_system.h"
 #include "event_types.h"
 #include "player.h"
@@ -357,6 +358,7 @@ void PlayerCombat::UpdateGrabbed()
     if (m_Owner->GetGrabbedEnemy() && PlayerController::IsSpinToggleAction()) {
         m_Owner->SetState(PlayerState::SPINNING);
         m_Owner->SetCurrentSpinSpeed(Constants::Player::MIN_SPIN_SPEED);
+        m_Owner->SetSpinOrbitYaw(m_Owner->GetRotation().y);
     }
 
     if (m_Owner->GetGrabbedEnemy() && PlayerController::IsGrabOrThrowAction()) {
@@ -383,7 +385,7 @@ namespace {
 // 狙いの向き: カメラ正面を基準に、近くの敵・ボスがいれば角度を吸い付かせる
 float PlayerCombat::ComputeAimYaw() const
 {
-    float camYaw = g_Camera ? g_Camera->GetAngleY() : m_Owner->GetRotation().y;
+    float baseYaw = m_Owner->GetRotation().y;
     XMFLOAT3 pPos = m_Owner->GetPosition();
 
     float bestDiff = 0.0f;
@@ -398,7 +400,7 @@ float PlayerCombat::ComputeAimYaw() const
         float distSq = dx * dx + dz * dz;
         float range = Constants::Player::AIM_ASSIST_RANGE;
         if (distSq < 0.25f || distSq > range * range) return;
-        float diff = WrapPi(atan2f(dx, dz) - camYaw);
+        float diff = WrapPi(atan2f(dx, dz) - baseYaw);
         float ad = fabsf(diff);
         if (ad < bestAbs) { bestAbs = ad; bestDiff = diff; found = true; }
     };
@@ -413,8 +415,8 @@ float PlayerCombat::ComputeAimYaw() const
     BossEnemy* boss = Manager::GetGameObject<BossEnemy>();
     if (boss && boss->GetEnemyState() != EnemyState::DEFEATED) consider(boss);
 
-    if (!found) return camYaw;
-    return camYaw + bestDiff * Constants::Player::AIM_ASSIST_STRENGTH;
+    if (!found) return baseYaw;
+    return baseYaw + bestDiff * Constants::Player::AIM_ASSIST_STRENGTH;
 }
 
 void PlayerCombat::DisarmRelease()
@@ -443,10 +445,9 @@ void PlayerCombat::UpdateSpinning()
     }
     m_LastChargeStage = chargeStage;
 
-    XMFLOAT3 rot = m_Owner->GetRotation();
-    rot.y += currentSpeed;
-    if (rot.y > XM_2PI) rot.y -= XM_2PI;
-    m_Owner->SetRotation(rot);
+    float orbitYaw = m_Owner->GetSpinOrbitYaw() + currentSpeed;
+    if (orbitYaw > XM_2PI) orbitYaw -= XM_2PI;
+    m_Owner->SetSpinOrbitYaw(orbitYaw);
 
     if (g_Camera) {
         float dynamicShake = 0.01f + currentSpeed * 0.15f;
@@ -522,7 +523,7 @@ void PlayerCombat::UpdateSpinning()
     if (m_ReleaseArmed) {
         m_ReleaseTimer++;
         float aimYaw = ComputeAimYaw();
-        float cur  = WrapPi(m_Owner->GetRotation().y - aimYaw);   // 敵の向き - 狙い（0を負から正へ跨ぐ瞬間に放つ）
+        float cur  = WrapPi(m_Owner->GetSpinOrbitYaw() - aimYaw);   // 敵の向き - 狙い（0を負から正へ跨ぐ瞬間に放つ）
         float prev = WrapPi(cur - currentSpeed);
         bool crossed = (prev <= 0.0f && cur >= 0.0f && (cur - prev) < XM_PI);
 
@@ -591,6 +592,10 @@ void PlayerCombat::ExecuteCastThrow(const CastResult& result)
         return;
     }
 
+    if (PlayerVisual* vis = m_Owner->GetVisualModule()) {
+        vis->TriggerCastFinishMotion();
+    }
+
     // 詠唱結果に応じた速度ブーストと魔法効果の付与
     XMFLOAT3 vel = grabbed->GetVelocity();
     vel.x *= result.powerMultiplier;
@@ -640,10 +645,10 @@ void PlayerCombat::Throw()
         // 非回転投げはクールダウン中は不可
         if (isNonSpinThrow && m_NonSpinThrowCooldown > 0) return;
 
-        float camYaw = m_UseThrowYaw ? m_ThrowYaw : (g_Camera ? g_Camera->GetAngleY() : 0.0f);
+        float throwYaw = m_UseThrowYaw ? m_ThrowYaw : m_Owner->GetRotation().y;
 
         XMFLOAT3 rot = m_Owner->GetRotation();
-        rot.y = camYaw;
+        rot.y = throwYaw;
         m_Owner->SetRotation(rot);
 
         XMFLOAT3 fwdF = XMFLOAT3(sinf(rot.y), 0.0f, cosf(rot.y));

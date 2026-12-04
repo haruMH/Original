@@ -48,6 +48,7 @@ public:
     static bool IsActive() { return s_Active; }
     static bool HasPendingResult() { return s_HasResult; }
     static CastResult ConsumeResult();
+    static int GetSuccessCombo() { return s_SuccessCombo; }
 
 private:
     struct NotePoint
