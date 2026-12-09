@@ -12,6 +12,11 @@ namespace {
     const float SEA_SLOPE = 0.16f;    // 海底の傾き（sea_ps.hlsl の SEA_SLOPE と揃える）
     const float WATER_Y   = -0.985f;  // 水面の高さ（砂との重なりちらつき防止に少し上げる）
 
+    const int RIPPLE_MAX = 8;          // 同時に出せる波紋の数（sea_ps.hlsl の Ripple[8] と揃える）
+    float s_RippleX[RIPPLE_MAX] = {}, s_RippleZ[RIPPLE_MAX] = {};
+    float s_RippleStart[RIPPLE_MAX] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // 波紋を出した時刻（負=なし）
+    int   s_RippleNext = 0;
+
     float Smooth(float a, float b, float x) {
         float t = (std::min)(1.0f, (std::max)(0.0f, (x - a) / (b - a)));
         return t * t * (3.0f - 2.0f * t);
@@ -41,6 +46,31 @@ namespace {
 float Beach::ShoreZ(float x)
 {
     return SHORE_Z + 1.6f * sinf(x * 0.13f) + 0.8f * sinf(x * 0.31f + 1.3f);
+}
+
+float Beach::WaterHeight(float x, float z)
+{
+    // sea_vs.hlsl の D/K/A/W と同じ。岸際は波を小さくする calm も同じ
+    static const float DIR[4][2] = { { 0.30f, 1.0f }, { -0.50f, 1.0f }, { 0.90f, 0.40f }, { -0.80f, 0.50f } };
+    static const float K[4] = { 0.40f, 0.70f, 1.10f, 1.60f };
+    static const float A[4] = { 0.22f, 0.12f, 0.06f, 0.03f };
+    static const float W[4] = { 0.95f, 1.30f, 1.60f, 2.00f };
+    const float t = WorldLook::GetElapsedSeconds();
+    const float calm = Smooth(0.0f, 7.0f, z - ShoreZ(x));
+    float h = 0.0f;
+    for (int i = 0; i < 4; ++i) {
+        const float l = sqrtf(DIR[i][0] * DIR[i][0] + DIR[i][1] * DIR[i][1]);
+        h += A[i] * sinf(K[i] * ((DIR[i][0] * x + DIR[i][1] * z) / l) - W[i] * t);
+    }
+    return WATER_Y + h * calm;
+}
+
+void Beach::AddRipple(float x, float z)
+{
+    s_RippleX[s_RippleNext] = x;
+    s_RippleZ[s_RippleNext] = z;
+    s_RippleStart[s_RippleNext] = WorldLook::GetElapsedSeconds();
+    s_RippleNext = (s_RippleNext + 1) % RIPPLE_MAX;
 }
 
 float Beach::GroundY(float x, float z)
@@ -96,6 +126,8 @@ void Beach::CreateSandTexture()
 
 void Beach::Init()
 {
+    for (float& t : s_RippleStart) t = -1.0f;
+    s_RippleNext = 0;
     m_Position = XMFLOAT3(0.0f, 0.0f, 0.0f);
     m_Rotation = XMFLOAT3(0.0f, 0.0f, 0.0f);
     m_Scale    = XMFLOAT3(1.0f, 1.0f, 1.0f);
@@ -178,7 +210,7 @@ void Beach::Init()
         Renderer::GetDevice()->CreateBuffer(&bd, &sd, &m_SeaVB);
 
         D3D11_BUFFER_DESC cbd{};
-        cbd.ByteWidth = sizeof(float) * 4 * 5;
+        cbd.ByteWidth = sizeof(float) * 4 * 13;
         cbd.Usage = D3D11_USAGE_DEFAULT;
         cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
         Renderer::GetDevice()->CreateBuffer(&cbd, nullptr, &m_SeaCB);
@@ -219,7 +251,7 @@ void Beach::Draw()
 
     // SeaBuffer (b6) は砂浜(sand_ps)と海面(sea_ps)の両方で共有する
     if (m_SeaCB) {
-        float cb[20] = {};
+        float cb[52] = {};
         cb[0] = WorldLook::GetElapsedSeconds();
         float sun[3];
         WorldLook::GetSunDirection(sun);
@@ -230,6 +262,12 @@ void Beach::Draw()
         cb[12] = hz[0]; cb[13] = hz[1]; cb[14] = hz[2];
         const float* zn = WorldLook::GetZenithColor();
         cb[16] = zn[0]; cb[17] = zn[1]; cb[18] = zn[2];
+        for (int i = 0; i < RIPPLE_MAX; ++i) {
+            if (s_RippleStart[i] < 0.0f) continue;
+            cb[20 + i * 4] = s_RippleX[i]; cb[21 + i * 4] = s_RippleZ[i];
+            cb[22 + i * 4] = WorldLook::GetElapsedSeconds() - s_RippleStart[i];
+            cb[23 + i * 4] = 1.0f;
+        }
         dc->UpdateSubresource(m_SeaCB.Get(), 0, nullptr, cb, 0, 0);
         dc->PSSetConstantBuffers(6, 1, m_SeaCB.GetAddressOf());
         dc->VSSetConstantBuffers(6, 1, m_SeaCB.GetAddressOf());

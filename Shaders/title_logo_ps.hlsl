@@ -1,7 +1,7 @@
 // =================================================================
 // title_logo_ps.hlsl
-// タイトルロゴの登場アニメーション（黒と白）
-//   輪郭が左から描かれ → 黒く塗りつぶされ白縁が付き → 下線が中央から伸びる → 光が時々走る
+// タイトルロゴの登場アニメーション（白と黄＋黒の太縁）
+//   輪郭が左から描かれ → 色が塗られ黒縁が付き → 光が時々走る
 // 文字の形は距離場テクスチャ（R8: 0.5 が文字の縁、>0.5 が文字の外側）から求める
 // =================================================================
 cbuffer TitleLogoBuffer : register(b6)
@@ -65,21 +65,22 @@ float4 main(PS_IN input) : SV_TARGET
     float outlineHalo = (1.0f - smoothstep(1.6f, 3.6f + aa, lineD)) * revealOut * 0.45f;
     Over(acc, float3(0, 0, 0), outlineHalo);
 
-    // ---- 白い縁取り（ステッカー風）----
-    const float R = 10.0f;
-    float whiteBase = (1.0f - smoothstep(R, R + aa, d)) * fillAmt;
-    Over(acc, float3(1, 1, 1), whiteBase);
+    // ---- 黒い太縁 ----
+    const float R = 18.0f;
+    float inkBase = (1.0f - smoothstep(R, R + aa, d)) * fillAmt;
+    Over(acc, float3(0.08f, 0.06f, 0.12f), inkBase);
 
-    // ---- 黒い塗り ----
+    // ---- 塗り（上の行は白、下の行は黄）----
     float inside = 1.0f - smoothstep(-aa, aa, d);
-    Over(acc, float3(0.025f, 0.025f, 0.035f), inside * fillAmt);
+    float3 fillRgb = (uv.y < 0.5f) ? float3(1.0f, 1.0f, 1.0f) : float3(1.0f, 0.886f, 0.239f);
+    Over(acc, fillRgb, inside * fillAmt);
 
-    // ---- 内側のハイライト線 ----
-    float hl = (1.0f - smoothstep(0.9f, 0.9f + aa, abs(d + 7.0f))) * fillAmt * 0.40f * inside;
-    Over(acc, float3(1, 1, 1), hl);
+    // ---- 内側の水色の線 ----
+    float hl = (1.0f - smoothstep(1.2f, 1.2f + aa, abs(d + 8.0f))) * fillAmt * 0.80f * inside;
+    Over(acc, float3(0.21f, 0.90f, 0.95f), hl);
 
-    // ---- 輪郭の白線（描かれている間は強く、塗りが来ると縁の一部になる）----
-    float ow = (1.0f - smoothstep(1.5f, 1.5f + aa, lineD)) * revealOut;
+    // ---- 輪郭の白線（描かれている間だけ。塗りが来ると消える）----
+    float ow = (1.0f - smoothstep(1.5f, 1.5f + aa, lineD)) * revealOut * (1.0f - fillAmt);
     Over(acc, float3(1, 1, 1), ow);
 
     // 輪郭を描いている先端の光
@@ -95,39 +96,6 @@ float4 main(PS_IN input) : SV_TARGET
         float coord = uv.x + uv.y * 0.35f;
         float band = exp(-pow((coord - bandPos) * 8.0f, 2.0f));
         Over(acc, float3(1, 1, 1), band * 0.55f * inside * fillAmt);
-    }
-
-    // ---- 下線: 中央から左右へ伸びる細い線＋ひし形 ----
-    float u = saturate((t - 2.0f) / 0.9f);
-    float ease = 1.0f - pow(1.0f - u, 3.0f);
-    if (ease > 0.001f)
-    {
-        float uy  = 0.885f;
-        float dx  = uv.x - 0.5f;
-        float dxp = dx * P2.x;                 // マスク画素
-        float dyp = (uv.y - uy) * P2.y;
-        float L   = 0.46f * ease;              // 片側の長さ(uv)
-        float taper = saturate(1.0f - pow(abs(dx) / max(L, 0.0001f), 3.0f));
-        float th = 2.6f * taper;
-        float inLen = step(abs(dx), L);
-        float gap = step(40.0f, abs(dxp));     // 中央のひし形の周りを空ける
-
-        // 黒い縁 → 白い線
-        float edge = (1.0f - smoothstep(th + 2.6f, th + 2.6f + aa, abs(dyp))) * inLen * gap;
-        Over(acc, float3(0, 0, 0), edge * 0.85f);
-        float core = (1.0f - smoothstep(th, th + aa, abs(dyp))) * inLen * gap;
-        Over(acc, float3(1, 1, 1), core);
-
-        // 中央の大きなひし形と、左右の小さなひし形
-        float appear = smoothstep(0.15f, 0.5f, u);
-        float dmC = abs(dxp) + abs(dyp);
-        Over(acc, float3(0, 0, 0), (1.0f - smoothstep(15.0f, 15.0f + aa, dmC)) * appear * 0.9f);
-        Over(acc, float3(1, 1, 1), (1.0f - smoothstep(10.5f, 10.5f + aa, dmC)) * appear);
-
-        float dmS = abs(abs(dxp) - 62.0f) + abs(dyp);
-        float smallOn = smoothstep(0.35f, 0.7f, u);
-        Over(acc, float3(0, 0, 0), (1.0f - smoothstep(9.5f, 9.5f + aa, dmS)) * smallOn * 0.9f);
-        Over(acc, float3(1, 1, 1), (1.0f - smoothstep(5.5f, 5.5f + aa, dmS)) * smallOn);
     }
 
     float a = acc.a * P0.y;

@@ -1,11 +1,15 @@
 ﻿#include "title_scene.h"
 #include "input.h"
 #include "title_logo.h"
-#include "ui_theme.h"
+#include "title_stage_fx.h"
+#include "title_throw.h"
+#include "splash_system.h"
 #include "manager.h"
 #include "sound_manager.h"
 #include "field.h"
 #include "beach.h"
+#include "town_backdrop.h"
+#include "enemy.h"
 #include "wall.h"
 #include "player.h"
 #include "camera.h"
@@ -171,10 +175,118 @@ namespace {
 }
 
 // ショートモード開始: ストーリーのセーブに触れないよう、メモリ上を初期化して書き込みを禁止する
+namespace {
+    const float QUAY_TOP = 0.0f;                                    // 岸壁の上面の高さ
+    const DirectX::XMFLOAT3 WITCH_POS(-2.2f, QUAY_TOP + 0.5f, -3.0f);
+    const float WITCH_YAW = 0.7f;                                   // 少し右(掴んだ敵の方)を向く
+
+    // 決定: 星形ワイプで画面を覆い、終わったら action（シーン遷移）を呼ぶ
+    void RequestStart(void (*action)()) { TitleThrow::Leave(action); }
+
+    // 岸壁の石畳ブロック: 継ぎ目に黒い格子が出ないよう輪郭線を切り、少し暖色に寄せる
+    class TitleQuayBlock : public Wall
+    {
+    public:
+        void Init() override
+        {
+            Wall::Init();
+            m_RenderComponent.outline = false;
+        }
+    };
+
+    // 港町: 石畳の岸壁、左右の家、掴んだ敵、波打ち際の群れ
+    void BuildHarbor()
+    {
+        // 石畳の岸壁（2m角のブロックを並べる。手前=カメラ側から z=1 まで）
+        for (int zi = 0; zi < 6; ++zi) {
+            for (int xi = 0; xi < 10; ++xi) {
+                Wall* w = Manager::AddGameObject<TitleQuayBlock>();
+                w->SetPosition(DirectX::XMFLOAT3(-9.0f + 2.0f * xi, QUAY_TOP - 0.75f, -10.0f + 2.0f * zi));
+                w->SetScale(DirectX::XMFLOAT3(2.0f, 1.5f, 2.0f));
+                w->SetTexture("cobble.png");
+                w->SetEmissive(DirectX::XMFLOAT3(0.14f, 0.09f, 0.02f));
+            }
+        }
+
+        const float L = DirectX::XM_PIDIV2, R = -DirectX::XM_PIDIV2;
+        TownBackdrop::House(-10.0f,  1.0f, -0.5f, false, L, 3, 3, 4 | 2, 2);
+        TownBackdrop::House( -9.0f,  8.0f, -0.8f, true,  L, 2, 2, 32, 3);
+        TownBackdrop::House( 12.0f,  4.0f, -0.6f, true,  R, 2, 3, 4 | 1);
+
+        TitleThrow::Build(DirectX::XMFLOAT3(-1.45f, 2.0f, -3.1f), WITCH_POS);   // 掴んだ敵・群れ・水しぶきの粒
+    }
+
+    // 左手前の魔女ごしに海を望むカメラ。sway で左右にわずかに揺らす
+    void SetTitleCamera(float angle)
+    {
+        if (!g_Camera) return;
+        const float sway = 0.5f * sinf(angle);
+        DirectX::XMFLOAT3 eye(sway, 2.0f + 0.12f * sinf(angle * 2.0f), -7.0f);
+        DirectX::XMFLOAT3 target(-sway * 0.3f, 1.2f, 4.0f);
+        TitleThrow::ApplyCamera(eye, target);   // 投げの演出中はカメラが追う
+        g_Camera->SetCutsceneMode(true, eye, target);
+    }
+}
+
+// 斜めの板ボタン。黒地に縁色、選択中は黄色の縁で左へせり出す
+static bool SlantButton(const char* label, bool selected, float height, float indent)
+{
+    const float skew = height * 0.35f;
+    const float baseX = ImGui::GetCursorPosX();
+    ImGui::SetCursorPosX(baseX + indent);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x - indent * 0.2f;
+    const bool clicked = ImGui::InvisibleButton(label, ImVec2(width, height));
+
+    const float shift = selected ? -height * 0.4f : 0.0f;
+    const ImVec2 q[4] = {
+        ImVec2(p.x + skew + shift, p.y), ImVec2(p.x + width, p.y),
+        ImVec2(p.x + width - skew, p.y + height), ImVec2(p.x + shift, p.y + height)
+    };
+    const float alpha = ImGui::GetStyle().Alpha;
+    auto col = [alpha](int r, int g, int b, int a) { return IM_COL32(r, g, b, (int)(a * alpha)); };
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddConvexPolyFilled(q, 4, col(21, 16, 31, 235));
+    dl->AddPolyline(q, 4, selected ? col(255, 226, 61, 255) : col(53, 230, 242, 255), ImDrawFlags_Closed, selected ? 4.0f : 2.0f);
+
+    const ImVec2 ts = ImGui::CalcTextSize(label);
+    dl->AddText(ImVec2(p.x + (width - ts.x) * 0.5f + shift * 0.5f, p.y + (height - ts.y) * 0.5f),
+                selected ? col(255, 226, 61, 255) : col(255, 255, 255, 255), label);
+    ImGui::SetCursorPosX(baseX);
+    return clicked;
+}
+
+// 次の1行の文字の後ろに暗い下地を敷く
+static void PlateBehindNextLine()
+{
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight() + 4.0f);
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y - 2.0f), ImVec2(p.x + size.x, p.y - 2.0f + size.y),
+        IM_COL32(21, 16, 31, (int)(190 * ImGui::GetStyle().Alpha)));
+}
+
 static void StartShortMode()
 {
     SaveSystem::ResetData();
     SaveSystem::SetShortMode(true);
+    Manager::ChangeScene(Scene::TUTORIAL);
+}
+
+static void StartContinue()
+{
+    SaveSystem::Load();
+    Manager::ChangeScene(Scene::HUB);
+}
+
+static void StartStory()
+{
+    Manager::ChangeScene(Scene::TUTORIAL);
+}
+
+static void StartNewGame()
+{
+    SaveSystem::ResetData();
+    SaveSystem::Save();
     Manager::ChangeScene(Scene::TUTORIAL);
 }
 
@@ -204,25 +316,23 @@ void TitleScene::Init()
     // 1. 砂浜と海の背景（海は +z 側。プレイヤーは海に向かって立つ）
     Manager::AddGameObject<Beach>();
     Manager::AddGameObject<Skybox>();
+    BuildHarbor();
 
     // 3. 中央に佇むプレイヤーキャラクター
     Player* player = Manager::AddGameObject<Player>();
     if (player) {
-        player->SetPosition(DirectX::XMFLOAT3(0.0f, Beach::GroundY(0.0f, 0.0f) + 0.5f, 0.0f));
-        player->SetRotation(DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f));
+        player->SetPosition(WITCH_POS);
+        player->SetRotation(DirectX::XMFLOAT3(0.0f, WITCH_YAW, 0.0f));
         player->SetDisplayFrozen(true); // 放電・赤目の演出を出さない
         player->SetDamageTimer(99999); // タイトル中のキー入力による勝手な移動を抑止
     }
 
     // 登場アニメーション付きのロゴを開始
     TitleLogo::Start("TOON SLASHER");
+    TitleStageFx::Start();
 
-    // 4. カメラの初期旋回位置を設定（巨大建造物を見上げるシネマティック構図）
-    if (g_Camera) {
-        DirectX::XMFLOAT3 eye(0.0f, Beach::GroundY(0.0f, -7.0f) + 2.2f, -7.0f);
-        DirectX::XMFLOAT3 target(0.0f, 1.4f, 10.0f);
-        g_Camera->SetCutsceneMode(true, eye, target);
-    }
+    // 4. カメラの初期位置
+    SetTitleCamera(0.0f);
 }
 
 // =================================================================
@@ -232,6 +342,7 @@ void TitleScene::Uninit()
 {
     Input::SetLockAllowed(true);
     TitleLogo::Stop();
+    SplashSystem::Uninit();
     // タイトル終了時にカメラのカットシーン固定を解除
     if (g_Camera) {
         g_Camera->SetCutsceneMode(false);
@@ -243,39 +354,43 @@ void TitleScene::Uninit()
 // =================================================================
 void TitleScene::Update()
 {
-    // 1. カメラのゆっくりとした360度オービット旋回
+    // 1. カメラをゆっくり左右に揺らす
     m_OrbitAngle += 0.006f; // 約60fpsで1周約17秒の滑らかな旋回
     if (m_OrbitAngle > DirectX::XM_2PI) {
         m_OrbitAngle -= DirectX::XM_2PI;
     }
 
-    if (g_Camera) {
-        // プレイヤーの背後から海を望み、左右にゆっくり揺れる
-        const float sway = 3.5f * sinf(m_OrbitAngle);
-        DirectX::XMFLOAT3 eye(
-            sway,
-            Beach::GroundY(sway, -7.0f) + 2.2f + 0.25f * sinf(m_OrbitAngle * 2.0f),
-            -7.0f
-        );
-        DirectX::XMFLOAT3 target(-sway * 0.3f, 1.4f, 10.0f);
-        g_Camera->SetCutsceneMode(true, eye, target);
-    }
+    // 敵・水しぶき・投げの演出を進める（オブジェクトの更新は各シーンの担当。プレイヤーは下で別に扱う）
+    const bool decideKey = Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE) || PlayerController::IsGrabOrThrowAction();
+    TitleThrow::Update(decideKey);
+    SetTitleCamera(m_OrbitAngle);
 
-    // 2. プレイヤーを定位置に固定
+    // 2.プレイヤーを定位置に固定
     Player* player = Manager::GetGameObject<Player>();
     if (player) {
-        player->SetPosition(DirectX::XMFLOAT3(0.0f, Beach::GroundY(0.0f, 0.0f) + 0.5f, 0.0f));
+        player->SetPosition(WITCH_POS);
         player->SetDamageTimer(99999);
         player->UpdateVisualOnly();   // アニメーションだけ進める
     }
 
     // 3. ロゴ演出（決定入力で飛ばせる。飛ばした入力でメニューは操作しない）
     TitleLogo::Update();
+    TitleStageFx::Update(m_SelectedIndex);
     if (!TitleLogo::IsMenuReady()) {
         if (Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE) || PlayerController::IsGrabOrThrowAction()) {
             TitleLogo::Skip();
+            TitleStageFx::Skip();
         }
         return;
+    }
+
+    // 投げる演出の最中・ワイプ中はメニューを操作しない
+    if (TitleThrow::IsActive()) return;
+
+    // 魔女か掴んだ敵をクリックすると、溜めて投げる（ボタンの上のクリックは決定なので除く）
+    if (!m_ShowNewGameConfirm && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
+        const ImVec2 ds = ImGui::GetIO().DisplaySize, mp = ImGui::GetIO().MousePos;
+        if (ds.x > 1.0f && ds.y > 1.0f) TitleThrow::TryThrow(mp.x / ds.x, mp.y / ds.y);
     }
 
     // 4. メニューキーボード操作
@@ -296,16 +411,15 @@ void TitleScene::Update()
         }
         if (m_SelectedIndex >= itemCount) m_SelectedIndex = 0;
 
-        if (Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE) || PlayerController::IsGrabOrThrowAction()) {
+        if (Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE)) {
             SoundManager::PlaySE(SoundID::SE_DECIDE);
             if (m_SelectedIndex == shortIndex) {
-                StartShortMode();
+                RequestStart(StartShortMode);
             } else if (m_HasSaveData) {
                 {
                 if (m_SelectedIndex == 0) {
                     // つづきから: データをロードして拠点へ
-                    SaveSystem::Load();
-                    Manager::ChangeScene(Scene::HUB);
+                    RequestStart(StartContinue);
                 } else {
                     // はじめから: 上書き確認を表示
                     m_ShowNewGameConfirm = true;
@@ -313,7 +427,7 @@ void TitleScene::Update()
                 }
             } else {
                 // セーブデータなし: ストーリー開始（チュートリアルへ）
-                Manager::ChangeScene(Scene::TUTORIAL);
+                RequestStart(StartStory);
             }
         }
     }
@@ -324,13 +438,53 @@ void TitleScene::Update()
 // =================================================================
 void TitleScene::Draw()
 {
+    SplashSystem::Draw();   // 水しぶき（3Dの半透明。ImGui より先に描く）
+
     ImGuiIO& io = ImGui::GetIO();
     float screenW = io.DisplaySize.x;
     float screenH = io.DisplaySize.y;
 
-    // 画面下部中央にメニューパネルを配置
+    // 集中線・星の軌跡・ロゴ（メニューより先に積む）
+    TitleStageFx::Draw();
+    if (TitleThrow::IsActive()) return;   // 演出中はメニューを隠す
+
+    // 「クリックで投げる」の案内。魔女や敵にカーソルが乗ると強調する
+    {
+        float hx = 0.0f, hy = 0.0f;
+        const float ma = TitleLogo::GetMenuAlpha();
+        if (ma > 0.001f && !m_ShowNewGameConfirm && TitleThrow::GetHint(hx, hy)) {
+            const bool hover = TitleThrow::IsOverTarget(io.MousePos.x / screenW, io.MousePos.y / screenH);
+            if (hover) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            const float u = (std::max)(0.6f, (std::min)(1.0f, screenH / 900.0f));
+            const char* label = (const char*)u8"魔女をクリックで投げる";
+            ImFont* font = ImGui::GetFont();
+            const float fs = ImGui::GetFontSize() * 1.15f * u;
+            const ImVec2 ts = font->CalcTextSizeA(fs, 10000.0f, 0.0f, label);
+            const float padX = 22.0f * u, padY = 8.0f * u, skew = 10.0f * u;
+            const float halfW = ts.x * 0.5f + padX;
+            float cx = hx * screenW;
+            cx = (std::max)(halfW + 12.0f, (std::min)(screenW - halfW - 12.0f, cx));
+            const float cy = hy * screenH - 0.16f * screenH + 4.0f * sinf((float)ImGui::GetTime() * 3.0f);
+            const ImVec2 q[4] = {
+                ImVec2(cx - halfW + skew, cy - ts.y * 0.5f - padY), ImVec2(cx + halfW, cy - ts.y * 0.5f - padY),
+                ImVec2(cx + halfW - skew, cy + ts.y * 0.5f + padY), ImVec2(cx - halfW, cy + ts.y * 0.5f + padY)
+            };
+            const int al = (int)(255.0f * ma);
+            auto col = [al](int r, int g, int b, int a) { return IM_COL32(r, g, b, a * al / 255); };
+            const ImU32 edge = hover ? col(255, 226, 61, 255) : col(53, 230, 242, 255);
+            ImDrawList* fg = ImGui::GetForegroundDrawList();
+            fg->AddConvexPolyFilled(q, 4, col(21, 16, 31, 235));
+            fg->AddPolyline(q, 4, edge, ImDrawFlags_Closed, hover ? 4.0f : 2.5f);
+            fg->AddTriangleFilled(ImVec2(cx - 9.0f * u, q[3].y + 3.0f), ImVec2(cx + 9.0f * u, q[3].y + 3.0f),
+                                  ImVec2(cx, q[3].y + 3.0f + 12.0f * u), edge);
+            fg->AddText(font, fs, ImVec2(cx - ts.x * 0.5f, cy - ts.y * 0.5f),
+                        hover ? col(255, 226, 61, 255) : col(255, 255, 255, 255), label);
+        }
+    }
+
+    // 画面右下にメニューを配置
     const float s = (std::max)(0.6f, (std::min)(1.0f, screenH / 900.0f));
-    ImGui::SetNextWindowPos(ImVec2(screenW * 0.5f, screenH * 0.34f), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowPos(ImVec2(screenW * 0.98f, screenH * 0.98f), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
     ImGui::SetNextWindowSize(ImVec2((std::min)(480.0f * s, screenW * 0.9f), 0.0f));
 
     // AlwaysAutoResize: 高さを毎フレームその場で確定させ、前フレームの寸法とのズレで上下に揺れないようにする
@@ -340,6 +494,8 @@ void TitleScene::Draw()
                            | ImGuiWindowFlags_NoMove
                            | ImGuiWindowFlags_NoScrollbar
                            | ImGuiWindowFlags_NoSavedSettings;
+    // 上書き確認の時だけ背景板を出す
+    if (!m_ShowNewGameConfirm) flags |= ImGuiWindowFlags_NoBackground;
 
     // ロゴの演出が進むまでメニューは出さない（終盤でフェードイン）。配色や丸みは UITheme に任せる
     const float menuAlpha = TitleLogo::GetMenuAlpha();
@@ -357,9 +513,7 @@ void TitleScene::Draw()
 
             if (ImGui::Button((const char*)u8"はい (開始)", ImVec2(200 * s, 42 * s))) {
                 SoundManager::PlaySE(SoundID::SE_DECIDE);
-                SaveSystem::ResetData();
-                SaveSystem::Save();
-                Manager::ChangeScene(Scene::TUTORIAL);
+                RequestStart(StartNewGame);
             }
             ImGui::SameLine();
             if (ImGui::Button((const char*)u8"いいえ (戻る)", ImVec2(200 * s, 42 * s))) {
@@ -369,24 +523,18 @@ void TitleScene::Draw()
             if (m_HasSaveData) {
                 // 1. つづきから (CONTINUE)
                 bool isContinueSelected = (m_SelectedIndex == 0);
-                if (isContinueSelected) {
-                    UITheme::PushPrimaryButton();
-                } else {
-                    UITheme::PushNormalButton();
-                }
 
-                std::string continueLabel = std::string((const char*)u8"ストーリー: つづきから (拠点キャンプ)") + (isContinueSelected ? "  <" : "");
-                if (ImGui::Button(continueLabel.c_str(), ImVec2(-1, 46 * s))) {
+                std::string continueLabel = std::string((const char*)u8"ストーリー: つづきから (拠点キャンプ)");
+                if (SlantButton(continueLabel.c_str(), isContinueSelected, 46 * s, 20 * s)) {
                     SoundManager::PlaySE(SoundID::SE_DECIDE);
-                    SaveSystem::Load();
-                    Manager::ChangeScene(Scene::HUB);
+                    RequestStart(StartContinue);
                 }
                 if (ImGui::IsItemHovered()) m_SelectedIndex = 0; // マウス位置を選択に反映(Updateの決定入力とのズレ防止)
-                UITheme::PopButton();
 
                 // セーブデータプレビュー
                 const SaveData& data = SaveSystem::GetData();
-                ImGui::TextColored(ImVec4(0.65f, 0.75f, 0.85f, 1.0f),
+                PlateBehindNextLine();
+                ImGui::TextColored(ImVec4(0.80f, 0.90f, 1.0f, 1.0f),
                     (const char*)u8"  討伐: %d体 | クリア: %d回 | 最大コンボ: %d",
                     data.totalKills, data.totalClears, data.highestCombo);
 
@@ -395,52 +543,41 @@ void TitleScene::Draw()
 
                 // 2. はじめから (NEW GAME)
                 bool isNewGameSelected = (m_SelectedIndex == 1);
-                if (isNewGameSelected) {
-                    UITheme::PushPrimaryButton();
-                } else {
-                    UITheme::PushNormalButton();
-                }
 
-                std::string newGameLabel = std::string((const char*)u8"ストーリー: はじめから (チュートリアル)") + (isNewGameSelected ? "  <" : "");
-                if (ImGui::Button(newGameLabel.c_str(), ImVec2(-1, 40 * s))) {
+                std::string newGameLabel = std::string((const char*)u8"ストーリー: はじめから (チュートリアル)");
+                if (SlantButton(newGameLabel.c_str(), isNewGameSelected, 40 * s, 36 * s)) {
                     SoundManager::PlaySE(SoundID::SE_DECIDE);
                     m_ShowNewGameConfirm = true;
                 }
                 if (ImGui::IsItemHovered()) m_SelectedIndex = 1; // マウス位置を選択に反映(Updateの決定入力とのズレ防止)
-                UITheme::PopButton();
             } else {
                 // 初回起動（セーブデータなし）: ストーリー開始
                 bool isStorySelected = (m_SelectedIndex == 0);
-                if (isStorySelected) UITheme::PushPrimaryButton(); else UITheme::PushNormalButton();
-                std::string storyLabel = std::string((const char*)u8"ストーリーモード (START)") + (isStorySelected ? "  <" : "");
-                if (ImGui::Button(storyLabel.c_str(), ImVec2(-1, 46 * s))) {
+                std::string storyLabel = std::string((const char*)u8"ストーリーモード (START)");
+                if (SlantButton(storyLabel.c_str(), isStorySelected, 46 * s, 20 * s)) {
                     SoundManager::PlaySE(SoundID::SE_DECIDE);
-                    Manager::ChangeScene(Scene::TUTORIAL);
+                    RequestStart(StartStory);
                 }
                 if (ImGui::IsItemHovered()) m_SelectedIndex = 0; // マウス位置を選択に反映(Updateの決定入力とのズレ防止)
-                UITheme::PopButton();
             }
 
             // ショートモード（チュートリアル→雑魚戦→ボス戦。セーブしない）
             ImGui::Spacing();
             {
                 bool isShortSelected = (m_SelectedIndex == (m_HasSaveData ? 2 : 1));
-                if (isShortSelected) UITheme::PushPrimaryButton(); else UITheme::PushNormalButton();
-                std::string shortLabel = std::string((const char*)u8"ショートモード (セーブなし)") + (isShortSelected ? "  <" : "");
-                if (ImGui::Button(shortLabel.c_str(), ImVec2(-1, 40 * s))) {
+                std::string shortLabel = std::string((const char*)u8"ショートモード (セーブなし)");
+                if (SlantButton(shortLabel.c_str(), isShortSelected, 40 * s, 52 * s)) {
                     SoundManager::PlaySE(SoundID::SE_DECIDE);
-                    StartShortMode();
+                    RequestStart(StartShortMode);
                 }
                 if (ImGui::IsItemHovered()) m_SelectedIndex = (m_HasSaveData ? 2 : 1); // マウス位置を選択に反映(Updateの決定入力とのズレ防止)
-                UITheme::PopButton();
             }
 
             ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
 
             // 操作ガイド
-            ImGui::TextColored(ImVec4(0.50f, 0.55f, 0.65f, 1.0f),
+            PlateBehindNextLine();
+            ImGui::TextColored(ImVec4(0.85f, 0.85f, 0.90f, 1.0f),
                 (const char*)u8"操作: W/Sキー (上下選択) | Space/Enter (決定)");
         }
     }

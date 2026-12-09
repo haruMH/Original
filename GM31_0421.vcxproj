@@ -168,6 +168,7 @@
     <!-- Scene -->
     <ClCompile Include="Source\Scene\loading_scene.cpp" />
     <ClCompile Include="Source\Scene\title_scene.cpp" />
+    <ClCompile Include="Source\Scene\title_throw.cpp" />
     <ClCompile Include="Source\Scene\tutorial_scene.cpp" />
     <ClCompile Include="Source\Scene\hub_scene.cpp">
       <!-- VSがBOMを外して保存しても UTF-8 として読む（BOM依存の解消） -->
@@ -223,6 +224,7 @@
     <ClCompile Include="Source\Effect\explosion_system.cpp" />
     <ClCompile Include="Source\Effect\fade_system.cpp" />
     <ClCompile Include="Source\Effect\dust_system.cpp" />
+    <ClCompile Include="Source\Effect\splash_system.cpp" />
     <ClCompile Include="Source\Effect\fire_effect.cpp" />
     <ClCompile Include="Source\Effect\ambient_effect.cpp" />
     <ClCompile Include="Source\Effect\grass_system.cpp" />
@@ -232,6 +234,7 @@
     <ClCompile Include="Source\Graphics\skinned_model.cpp" />
     <ClCompile Include="Source\UI\ui_theme.cpp" />
     <ClCompile Include="Source\UI\title_logo.cpp" />
+    <ClCompile Include="Source\UI\title_stage_fx.cpp" />
     <ClCompile Include="Source\UI\result_banner.cpp" />
     <!-- Audio -->
     <ClCompile Include="Source\Audio\sound_manager.cpp" />
@@ -263,6 +266,7 @@
     <ClInclude Include="Source\Scene\scene_interface.h" />
     <ClInclude Include="Source\Scene\loading_scene.h" />
     <ClInclude Include="Source\Scene\title_scene.h" />
+    <ClInclude Include="Source\Scene\title_throw.h" />
     <ClInclude Include="Source\Scene\tutorial_scene.h" />
     <ClInclude Include="Source\Scene\hub_scene.h" />
     <ClInclude Include="Source\Scene\gameplay_scene.h" />
@@ -315,6 +319,7 @@
     <ClInclude Include="Source\Effect\explosion_system.h" />
     <ClInclude Include="Source\Effect\fade_system.h" />
     <ClInclude Include="Source\Effect\dust_system.h" />
+    <ClInclude Include="Source\Effect\splash_system.h" />
     <ClInclude Include="Source\Effect\fire_effect.h" />
     <ClInclude Include="Source\Effect\ambient_effect.h" />
     <ClInclude Include="Source\Effect\grass_system.h" />
@@ -324,6 +329,7 @@
     <ClInclude Include="Source\Graphics\skinned_model.h" />
     <ClInclude Include="Source\UI\ui_theme.h" />
     <ClInclude Include="Source\UI\title_logo.h" />
+    <ClInclude Include="Source\UI\title_stage_fx.h" />
     <ClInclude Include="Source\UI\result_banner.h" />
     <!-- Audio -->
     <ClInclude Include="Source\Audio\sound_manager.h" />
@@ -399,6 +405,11 @@
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
     </FXCompile>
     <FXCompile Include="Shaders\sea_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\splash_ps.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>

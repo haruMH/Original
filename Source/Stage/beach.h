@@ -19,6 +19,10 @@ public:
     static float GroundY(float x, float z);
     // 岸線のZ座標（xでうねる。sea_ps.hlsl の ShoreZ と同じ式）
     static float ShoreZ(float x);
+    // 海面の (x,z) に波紋を1つ出す（描画は sea_ps.hlsl）
+    static void AddRipple(float x, float z);
+    // 波で上下する水面の高さ（sea_vs.hlsl の波と同じ式）。水しぶきの発生高さや着水の判定に使う
+    static float WaterHeight(float x, float z);
 
     static ObjectType GetStaticType() { return ObjectType::Field; }
     ObjectType GetObjectType() const override { return GetStaticType(); }

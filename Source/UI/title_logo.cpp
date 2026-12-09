@@ -9,8 +9,8 @@
 using Microsoft::WRL::ComPtr;
 
 namespace {
-    const int   MASK_W = 1536;
-    const int   MASK_H = 384;
+    const int   MASK_W = 1024;             // 2行組み（TOON / SLASHER）
+    const int   MASK_H = 640;
     const float SPREAD = 28.0f;            // 距離場に記録する最大距離（マスク画素）
 
     const float MENU_READY_TIME = 2.9f;    // この秒数でメニュー操作を許可
@@ -97,12 +97,20 @@ namespace {
 
         // このゲームの雰囲気（ずんぐりした太い書体）に合う順にフォントを試す
         const char* faces[] = { "Rockwell Extra Bold", "Arial Black", "Impact" };
-        const int textAreaH = 300;               // 文字を置く領域の高さ（下は下線用）
         const int maxTextW  = MASK_W - 2 * ((int)SPREAD + 24);
+        const int lineH     = MASK_H / 2;
+
+        // 空白で上下2行に分ける
+        const std::string all = text;
+        const size_t space = all.find(' ');
+        const std::string line1 = all.substr(0, space);
+        const std::string line2 = (space == std::string::npos) ? std::string() : all.substr(space + 1);
+        const std::string& longer = (line2.size() > line1.size()) ? line2 : line1;
+
         HFONT font = nullptr;
         for (const char* face : faces) {
-            for (int px = 230; px >= 60; px -= 6) {
-                HFONT f = CreateFontA(-px, 0, 0, 0, FW_HEAVY, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+            for (int px = 260; px >= 60; px -= 6) {
+                HFONT f = CreateFontA(-px, 0, 0, 0, FW_HEAVY, TRUE, FALSE, FALSE, DEFAULT_CHARSET,
                                       OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
                                       DEFAULT_PITCH | FF_DONTCARE, face);
                 if (!f) continue;
@@ -110,10 +118,10 @@ namespace {
                 char got[LF_FACESIZE] = {};
                 GetTextFaceA(dc, LF_FACESIZE, got);
                 SIZE sz = {};
-                GetTextExtentPoint32A(dc, text, (int)strlen(text), &sz);
+                GetTextExtentPoint32A(dc, longer.c_str(), (int)longer.size(), &sz);
                 SelectObject(dc, old);
                 if (_stricmp(got, face) != 0) { DeleteObject(f); break; }   // この書体は無い→次へ
-                if (sz.cx <= maxTextW && sz.cy <= textAreaH - 20) { font = f; break; }
+                if (sz.cx <= maxTextW && sz.cy <= lineH - 20) { font = f; break; }
                 DeleteObject(f);
             }
             if (font) break;
@@ -124,8 +132,11 @@ namespace {
                                DEFAULT_PITCH | FF_DONTCARE, "Arial");
         }
         HGDIOBJ oldFont = SelectObject(dc, font);
-        RECT rc = { 0, 0, MASK_W, textAreaH };
-        DrawTextA(dc, text, -1, &rc, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        const UINT fmt = DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_NOCLIP;
+        RECT rc1 = { 0, 90, MASK_W, lineH + 70 };
+        RECT rc2 = { 0, lineH - 70, MASK_W, MASK_H - 90 };
+        DrawTextA(dc, line1.c_str(), -1, &rc1, fmt);
+        DrawTextA(dc, line2.c_str(), -1, &rc2, fmt);
         GdiFlush();
 
         // ---- 2. 文字の内外を 2値化 ----
@@ -249,11 +260,11 @@ void TitleLogo::Draw()
     const float sw = (float)Renderer::GetScreenWidth();
     const float sh = (float)Renderer::GetScreenHeight();
 
-    // ロゴの矩形（画面上部寄り・幅は画面の約52%）
-    float w = (std::min)(sw * 0.52f, sh * 0.52f * (float)MASK_W / (float)MASK_H * 0.9f);
+    // ロゴの矩形（画面右側。中心は星の軌跡と同じ位置）
+    float w = (std::min)(sw * 0.40f, sh * 0.68f);
     float h = w * (float)MASK_H / (float)MASK_W;
-    float x = (sw - w) * 0.5f;
-    float y = sh * 0.06f;
+    float x = sw * 0.73f - w * 0.5f;
+    float y = sh * 0.34f - h * 0.5f;
 
     LogoCB cb = {};
     cb.p0[0] = g_Time; cb.p0[1] = 1.0f;

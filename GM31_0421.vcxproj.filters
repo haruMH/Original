@@ -71,6 +71,9 @@
     <ClCompile Include="Source\Scene\title_scene.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Scene\title_throw.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\tutorial_scene.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
@@ -184,6 +187,9 @@
     <ClCompile Include="Source\UI\title_logo.cpp">
       <Filter>Source\UI</Filter>
     </ClCompile>
+    <ClCompile Include="Source\UI\title_stage_fx.cpp">
+      <Filter>Source\UI</Filter>
+    </ClCompile>
     <ClCompile Include="Source\UI\ui_theme.cpp">
       <Filter>Source\UI</Filter>
     </ClCompile>
@@ -243,6 +249,9 @@
       <Filter>Source\Stage</Filter>
     </ClCompile>
     <ClCompile Include="Source\Effect\dust_system.cpp">
+      <Filter>Source\Effect</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Effect\splash_system.cpp">
       <Filter>Source\Effect</Filter>
     </ClCompile>
     <!-- Audio -->
@@ -321,6 +330,9 @@
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\title_scene.h">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\title_throw.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\tutorial_scene.h">
@@ -473,6 +485,9 @@
     <ClInclude Include="Source\Effect\dust_system.h">
       <Filter>Source\Effect</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Effect\splash_system.h">
+      <Filter>Source\Effect</Filter>
+    </ClInclude>
     <!-- Audio -->
     <ClInclude Include="Source\Audio\sound_manager.h">
       <Filter>Source\Audio</Filter>
@@ -506,6 +521,9 @@
       <Filter>Source\UI</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\title_logo.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\title_stage_fx.h">
       <Filter>Source\UI</Filter>
     </ClInclude>
   </ItemGroup>
@@ -597,6 +615,9 @@
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\sea_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\splash_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\floor_ps.hlsl">

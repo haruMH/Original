@@ -68,6 +68,7 @@ bool RenderSystem::Init(ID3D11Device* device)
     registerTex("wall_comic_cyan.png", 6.0f);
     registerTex("wall_comic_gold.png", 7.0f);
     registerTex("wall_comic_crimson.png", 8.0f);
+    registerTex("cobble.png", 9.0f);
 
     // シェーダーおよびインプットレイアウトの作成
     bool res = CreateResources(device);
@@ -470,7 +471,8 @@ bool RenderSystem::CreateTextureArray(ID3D11Device* device)
         "wall_comic_block.png",
         "wall_comic_cyan.png",
         "wall_comic_gold.png",
-        "wall_comic_crimson.png"
+        "wall_comic_crimson.png",
+        "cobble.png"
     };
 
     using Microsoft::WRL::ComPtr;

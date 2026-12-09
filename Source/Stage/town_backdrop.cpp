@@ -14,23 +14,9 @@
 
 using namespace DirectX;
 
-// 拠点(HubScene)と同じ街並みの背景を作る（タイトル/クリア/ゲームオーバーでも共用）
-void TownBackdrop::Build(bool campfire)
-{
-    // 地面(石畳+中央の道)と空
-    Field* field = Manager::AddGameObject<Field>();
-    field->SetFloorTexture("cobble.png", "cobble_normal.png");
-    field->SetRoad(-3.0f, 3.0f, -22.0f, 22.0f, "road.png", "road_normal.png");
-    Manager::AddGameObject<Skybox>();
-
-    if (campfire) FireEffect::SetEmitter(XMFLOAT3(0.0f, -0.55f, 0.0f));
-    AmbientEffect::SetEnabled(true);
-    GrassSystem::SetEnabled(true);
-    ObjModel::SetFoliageHidden(false);
-    HillTerrain::SetEnabled(true);
-
-
-    auto AddProp = [](const std::string& obj, const std::string& mtl, const XMFLOAT3& pos, const XMFLOAT3& scale, float rotY = 0.0f, const XMFLOAT3& collSize = XMFLOAT3(0.0f, 0.0f, 0.0f)) -> PropModel* {
+namespace {
+    PropModel* AddProp(const std::string& obj, const std::string& mtl, const XMFLOAT3& pos, const XMFLOAT3& scale, float rotY = 0.0f, const XMFLOAT3& collSize = XMFLOAT3(0.0f, 0.0f, 0.0f))
+    {
         PropModel* prop = Manager::AddGameObject<PropModel>();
         prop->LoadModel(obj, mtl);
         prop->SetPosition(pos);
@@ -38,40 +24,24 @@ void TownBackdrop::Build(bool campfire)
         prop->SetRotation(XMFLOAT3(0.0f, rotY, 0.0f));
         prop->SetSize(collSize);
         return prop;
-    };
+    }
+}
 
-    // --- 草原の自然物（Stylized Nature MegaKit）。柵の外の草原に、木・岩・茂み・花を散らす ---
-    // 位置は固定の乱数列で決める（毎回同じ景色になる）。当たり判定なし（外周は見えない壁が止める）
-    {
-        const std::string N = "Assets/model/nature/";
-        auto nat = [&](const std::string& sub, const std::string& name, float x, float z, float scale, float rotY) {
-            AddProp(N + sub + "/" + name + ".obj", N + sub + "/" + name + ".mtl",
-                    XMFLOAT3(x, -1.0f, z), XMFLOAT3(scale, scale, scale), rotY);
-        };
-
-        unsigned int seed = 20260101u;
-        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (float)(seed >> 8) / (float)(1 << 24); };
-        auto range = [&](float a, float b) { return a + (b - a) * rnd(); };
-        auto pickName = [&](const char* base, int count) { return std::string(base) + std::to_string(1 + (int)(rnd() * count) % count); };
-
-        // 柵の外側(キャンプの外)で、草原の端(±46m)までの範囲から、既存の配置と離れた位置を選ぶ
-        std::vector<XMFLOAT2> placed;
-
-        // --- 中世の村の家（Medieval Village MegaKit）。柵の外に数軒、広場の方を向けて建てる。当たり判定なし ---
-        // 壁は幅2mのモジュール。土台は 幅6m(x) × 奥行8m(z)、正面(+z)にドア。S倍に拡大して置く
-        {
-            const std::string M = "Assets/model/medieval/";
-            const float S = 1.0f, GY = -1.0f;
+// 中世の村の部品を組んで家を1軒建てる（baseY=土台の高さ）
+void TownBackdrop::House(float cx, float cz, float baseY, bool brick, float rot, int nx, int nz, int deco, int floors)
+{
+    const std::string M = "Assets/model/medieval/";
+    const float S = 1.0f;
             // 家のローカル座標(lx,lz,高さly)に置く。rot=家の向き、rotAdd=その部品だけの追加回転。collSize>0 で当たり判定あり
             auto mp = [&](const std::string& n, float lx, float lz, float ly, float cx, float cz, float rot, float rotAdd,
                           const XMFLOAT3& collSize = XMFLOAT3(0.0f, 0.0f, 0.0f), float sx = 1.0f) {
                 const float c = cosf(rot), s = sinf(rot);
                 AddProp(M + n + ".obj", M + n + ".mtl",
-                        XMFLOAT3(cx + (lx * c + lz * s) * S, GY + ly * S, cz + (-lx * s + lz * c) * S),
+                        XMFLOAT3(cx + (lx * c + lz * s) * S, baseY + ly * S, cz + (-lx * s + lz * c) * S),
                         XMFLOAT3(S * sx, S, S), rot + rotAdd, collSize);
             };
             // rot: 0=正面が+Z向き / π=-Z向き / π/2=+X向き / -π/2=-X向き（広場の中心に向ける）
-            auto house = [&](float cx, float cz, bool brick, float rot, int nx, int nz, int deco, int floors = 1) {
+            auto build = [&]() {
                 // deco: 1=煙突 2=煙突(別形) 4=丸いドア 8=雨戸(開) 16=雨戸(閉) 32=塔(円錐の屋根・細い丸窓)。floors=階数(1階=3.12m)
                 const float HW = (float)nx, HD = (float)nz;   // 半幅・半奥行(m)。nx,nzは壁モジュール数(幅2m)
                 const bool tower = (deco & 32) != 0;
@@ -133,6 +103,58 @@ void TownBackdrop::Build(bool campfire)
                     const float peak = ((nx == 2) ? 6.06f : (nx == 3 ? 7.49f : 8.6f)) + up;
                     mp((deco & 1) ? "Prop_Chimney" : "Prop_Chimney2", 0.0f, HD * 0.3f, peak - 1.3f, cx, cz, rot, XM_PIDIV2);
                 }
+            };
+            build();
+}
+
+// 拠点(HubScene)と同じ街並みの背景を作る（タイトル/クリア/ゲームオーバーでも共用）
+void TownBackdrop::Build(bool campfire)
+{
+    // 地面(石畳+中央の道)と空
+    Field* field = Manager::AddGameObject<Field>();
+    field->SetFloorTexture("cobble.png", "cobble_normal.png");
+    field->SetRoad(-3.0f, 3.0f, -22.0f, 22.0f, "road.png", "road_normal.png");
+    Manager::AddGameObject<Skybox>();
+
+    if (campfire) FireEffect::SetEmitter(XMFLOAT3(0.0f, -0.55f, 0.0f));
+    AmbientEffect::SetEnabled(true);
+    GrassSystem::SetEnabled(true);
+    ObjModel::SetFoliageHidden(false);
+    HillTerrain::SetEnabled(true);
+
+
+    // --- 草原の自然物（Stylized Nature MegaKit）。柵の外の草原に、木・岩・茂み・花を散らす ---
+    // 位置は固定の乱数列で決める（毎回同じ景色になる）。当たり判定なし（外周は見えない壁が止める）
+    {
+        const std::string N = "Assets/model/nature/";
+        auto nat = [&](const std::string& sub, const std::string& name, float x, float z, float scale, float rotY) {
+            AddProp(N + sub + "/" + name + ".obj", N + sub + "/" + name + ".mtl",
+                    XMFLOAT3(x, -1.0f, z), XMFLOAT3(scale, scale, scale), rotY);
+        };
+
+        unsigned int seed = 20260101u;
+        auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (float)(seed >> 8) / (float)(1 << 24); };
+        auto range = [&](float a, float b) { return a + (b - a) * rnd(); };
+        auto pickName = [&](const char* base, int count) { return std::string(base) + std::to_string(1 + (int)(rnd() * count) % count); };
+
+        // 柵の外側(キャンプの外)で、草原の端(±46m)までの範囲から、既存の配置と離れた位置を選ぶ
+        std::vector<XMFLOAT2> placed;
+
+        // --- 中世の村の家（Medieval Village MegaKit）。柵の外に数軒、広場の方を向けて建てる。当たり判定なし ---
+        // 壁は幅2mのモジュール。土台は 幅6m(x) × 奥行8m(z)、正面(+z)にドア。S倍に拡大して置く
+        {
+            const std::string M = "Assets/model/medieval/";
+            const float S = 1.0f, GY = -1.0f;
+            auto house = [&](float cx, float cz, bool brick, float rot, int nx, int nz, int deco, int floors = 1) {
+                House(cx, cz, GY, brick, rot, nx, nz, deco, floors);
+            };
+            // 荷車や木箱などの単体の部品を置く
+            auto mp = [&](const std::string& n, float lx, float lz, float ly, float cx, float cz, float rot, float rotAdd,
+                          const XMFLOAT3& collSize = XMFLOAT3(0.0f, 0.0f, 0.0f)) {
+                const float c = cosf(rot), sn = sinf(rot);
+                AddProp(M + n + ".obj", M + n + ".mtl",
+                        XMFLOAT3(cx + (lx * c + lz * sn) * S, GY + ly * S, cz + (-lx * sn + lz * c) * S),
+                        XMFLOAT3(S, S, S), rot + rotAdd, collSize);
             };
             // 拠点（44m四方）の四隅に1軒ずつ。既存のプロップと重ならない位置
             // 中央の道(幅6m, x:-3〜3)の左右に、正面を道へ向けて並べる。rot π/2=+X向き(左側) / -π/2=-X向き(右側)

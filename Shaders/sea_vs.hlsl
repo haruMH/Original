@@ -39,11 +39,12 @@ VS_OUTPUT main(VS_INPUT input)
     float3 wp = mul(input.Position, World).xyz;
     const float t = SeaParam.x;
 
-    // 3つの大きなうねり(向き・波数・振幅)。振幅は 0.22/0.12/0.06 m
-    const float2 D[3] = { normalize(float2(0.30f, 1.0f)), normalize(float2(-0.50f, 1.0f)), normalize(float2(0.90f, 0.40f)) };
-    const float  K[3] = { 0.40f, 0.70f, 1.10f };
-    const float  A[3] = { 0.22f, 0.12f, 0.06f };
-    const float  W[3] = { 0.95f, 1.30f, 1.60f };
+    // 4つのうねり(向き・波数・振幅)。振幅は 0.22/0.12/0.06/0.03 m
+    // beach.cpp の Beach::WaterHeight と同じ波（変えるときは両方揃える）
+    const float2 D[4] = { normalize(float2(0.30f, 1.0f)), normalize(float2(-0.50f, 1.0f)), normalize(float2(0.90f, 0.40f)), normalize(float2(-0.80f, 0.50f)) };
+    const float  K[4] = { 0.40f, 0.70f, 1.10f, 1.60f };
+    const float  A[4] = { 0.22f, 0.12f, 0.06f, 0.03f };
+    const float  W[4] = { 0.95f, 1.30f, 1.60f, 2.00f };
 
     float calm = smoothstep(0.0f, 7.0f, wp.z - ShoreZ(wp.x));   // 岸際は穏やか
 
@@ -52,7 +53,7 @@ VS_OUTPUT main(VS_INPUT input)
     float2 grad = 0.0f;
     float  steep = 0.0f;
     [unroll]
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i)
     {
         float ph = K[i] * dot(D[i], wp.xz) - W[i] * t;
         float c = cos(ph), s = sin(ph);
@@ -70,7 +71,7 @@ VS_OUTPUT main(VS_INPUT input)
     o.Position      = mul(float4(wp, 1.0f), vp);
     o.Normal        = n;
     o.Diffuse       = input.Diffuse;
-    o.TexCoord      = float2(h / 0.40f * calm, calm);
+    o.TexCoord      = float2(h / 0.43f * calm, calm);
     o.WorldPos      = wp;
     o.LightSpacePos = mul(float4(wp, 1.0f), LightVP);
     return o;
