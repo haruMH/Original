@@ -68,6 +68,8 @@ void Input::Update() {
 
     // ロックが必要か判定（ウィンドウがアクティブで、かつm_MouseLockedがtrueの場合のみロック）
     bool shouldLock = isWindowActive && m_MouseLocked;
+    static bool s_WasLocked = false;   // 前フレームでロック（カーソル中央固定）していたか
+    struct WasLockedUpdater { bool& f; bool v; ~WasLockedUpdater() { f = v; } } wasLockedUpdater{ s_WasLocked, shouldLock };
 
     if (!shouldLock) {
         m_MouseMoveX = 0;
@@ -89,6 +91,9 @@ void Input::Update() {
         // 中央位置からの差分を移動量とする
         m_MouseMoveX = point.x - center.x;
         m_MouseMoveY = point.y - center.y;
+        // ロックし始めた最初の1フレームは、カーソルが中央から離れた位置にあるだけなので視点を動かさない
+        // （タイトルでボタンを押した位置の差分が、次の場面の最初の視点移動になってしまうため）
+        if (!s_WasLocked) { m_MouseMoveX = 0; m_MouseMoveY = 0; }
 
         // マウスカーソルを中央に戻す（これによって無限に回転できるようにする）
         SetCursorPos(center.x, center.y);
