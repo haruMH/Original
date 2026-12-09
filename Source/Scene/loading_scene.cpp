@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <algorithm>
 #include <objbase.h>
+#include <chrono>
 
 namespace {
     constexpr float MIN_DISPLAY_SECONDS = 0.35f;
@@ -184,14 +185,9 @@ void LoadingScene::Uninit()
     m_ParsedObjQueue.clear();
 }
 
-void LoadingScene::Update()
+void LoadingScene::UploadPending(size_t maxUploads)
 {
-    if (m_Finished) return;
-
-    m_ElapsedTime += 1.0f / 60.0f;
-
-    // メインスレッドで1フレームあたり最大4件までGPUへアップロード
-    for (size_t i = 0; i < MAX_UPLOADS_PER_FRAME; ++i) {
+    for (size_t i = 0; i < maxUploads; ++i) {
         bool didWork = false;
 
         DecodedTextureItem texItem;
@@ -236,19 +232,49 @@ void LoadingScene::Update()
             break;
         }
     }
+}
 
-    size_t doneCount = m_CompletedDirectCount.load(std::memory_order_relaxed)
-                     + m_UploadedCount
-                     + m_FailedCount.load(std::memory_order_relaxed);
+size_t LoadingScene::DoneCount() const
+{
+    return m_CompletedDirectCount.load(std::memory_order_relaxed)
+         + m_UploadedCount
+         + m_FailedCount.load(std::memory_order_relaxed);
+}
+
+bool LoadingScene::PumpBackground(size_t maxUploads)
+{
+    UploadPending(maxUploads);
+    return DoneCount() >= m_TotalTasks;
+}
+
+void LoadingScene::FlushBackground()
+{
+    // 失敗した分も数えるので必ず終わるが、念のため10秒で打ち切る
+    for (int i = 0; i < 10000 && !PumpBackground(64); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+void LoadingScene::Update()
+{
+    if (m_Finished) return;
+
+    m_ElapsedTime += 1.0f / 60.0f;
+
+    // メインスレッドで1フレームあたり最大 MAX_UPLOADS_PER_FRAME 件までGPUへアップロード
+    UploadPending(MAX_UPLOADS_PER_FRAME);
+
+    const size_t doneCount = DoneCount();
     float targetProgress = (m_TotalTasks == 0) ? 1.0f : (float)doneCount / (float)m_TotalTasks;
     targetProgress = std::clamp(targetProgress, 0.0f, 1.0f);
 
     m_DisplayProgress += (targetProgress - m_DisplayProgress) * 0.25f;
+    if (m_TotalTasks == 0) m_DisplayProgress = 1.0f;   // 先読み済みなら待たせない
     if (doneCount >= m_TotalTasks && m_DisplayProgress > 0.985f) {
         m_DisplayProgress = 1.0f;
     }
 
-    if (doneCount >= m_TotalTasks && m_ElapsedTime >= MIN_DISPLAY_SECONDS && m_DisplayProgress >= 0.999f) {
+    if (doneCount >= m_TotalTasks && m_ElapsedTime >= (m_TotalTasks == 0 ? 0.0f : MIN_DISPLAY_SECONDS) && m_DisplayProgress >= 0.999f) {
         m_Finished = true;
         Manager::FinishLoadingTo(m_TargetScene);
     }
@@ -263,6 +289,7 @@ void LoadingScene::Draw()
 
     ImDrawList* draw = ImGui::GetForegroundDrawList();
     draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(screenW, screenH), IM_COL32(10, 12, 18, 255));
+    if (m_TotalTasks == 0) return;   // 先読み済みで読むものが無い時は、0%の表示を出さず暗転のまま通り抜ける
 
     float barW = (std::min)(420.0f, screenW * 0.6f);
     float barH = 10.0f;

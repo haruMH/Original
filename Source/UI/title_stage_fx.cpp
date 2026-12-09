@@ -4,6 +4,9 @@
 #include "imgui/imgui.h"
 #include <cmath>
 #include <algorithm>
+#include <wrl/client.h>
+
+using Microsoft::WRL::ComPtr;
 
 namespace {
     const int   EDGES          = 10;      // 星の辺の数
@@ -59,6 +62,68 @@ namespace {
                       v * v * a.y + 2.0f * v * u * c.y + u * u * b.y);
     }
 
+    // ---- 星形ワイプ（Shaders/title_wipe_ps.hlsl で描く）----
+    // 星が画面の隅まで覆う大きさの計算に使う「星の内接円 / 外半径」。シェーダーの STAR_INNER=0.5, STAR_ROUND=0.05 と対応
+    const float WIPE_INRADIUS = 0.4705f;
+    const float WIPE_MARGIN   = 1.05f;    // 画面を覆い切る余裕
+    // 3枚の星が出るタイミングのずれ（ワイプ全体を1としたときの割合。大きいほど星が間延びして見える）
+    // ワイプ全体の速さは title_throw.cpp の WIPE_TIME(秒)で変える
+    const float WIPE_STAGGER  = 0.12f;
+    const float WIPE_SPAN     = 1.0f - 2.0f * WIPE_STAGGER;   // 1枚の星が広がり切るまで
+
+    struct WipeCB {
+        float p0[4];   // 水色/黄/濃紺の星の外半径(px), ワイプの進み
+        float p1[4];   // 中心 x, y (px), 画面倍率, -
+        float p2[4];   // 各星の回転(rad)
+    };
+    WipeCB s_WipeCB = {};
+
+    ComPtr<ID3D11VertexShader>      s_WipeVS;
+    ComPtr<ID3D11PixelShader>       s_WipePS;
+    ComPtr<ID3D11Buffer>            s_WipeConst;
+    ComPtr<ID3D11DepthStencilState> s_WipeDepthOff;
+
+    void CreateWipeResources()
+    {
+        ID3D11Device* device = Renderer::GetDevice();
+        if (!device) return;
+        Renderer::CreateVertexShader(s_WipeVS.ReleaseAndGetAddressOf(), nullptr, Renderer::ResolveShaderPath("postEffect_vs.cso").c_str());
+        Renderer::CreatePixelShader(s_WipePS.ReleaseAndGetAddressOf(), Renderer::ResolveShaderPath("title_wipe_ps.cso").c_str());
+
+        D3D11_BUFFER_DESC bd = {};
+        bd.ByteWidth = sizeof(WipeCB);
+        bd.Usage = D3D11_USAGE_DEFAULT;
+        bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        device->CreateBuffer(&bd, nullptr, s_WipeConst.ReleaseAndGetAddressOf());
+
+        D3D11_DEPTH_STENCIL_DESC dsd = {};
+        dsd.DepthEnable = FALSE;
+        dsd.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+        dsd.DepthFunc = D3D11_COMPARISON_ALWAYS;
+        device->CreateDepthStencilState(&dsd, s_WipeDepthOff.ReleaseAndGetAddressOf());
+    }
+
+    // ImGui の描画の途中で星形ワイプを描く（全画面の三角形 1 枚）
+    void WipeCallback(const ImDrawList*, const ImDrawCmd*)
+    {
+        if (!s_WipeVS || !s_WipePS || !s_WipeConst) return;
+        ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+        D3D11_RECT full = { 0, 0, (LONG)Renderer::GetScreenWidth(), (LONG)Renderer::GetScreenHeight() };
+        ctx->RSSetScissorRects(1, &full);
+        ctx->UpdateSubresource(s_WipeConst.Get(), 0, nullptr, &s_WipeCB, 0, 0);
+
+        float bf[4] = { 0, 0, 0, 0 };
+        ctx->OMSetBlendState(Renderer::GetBlendState(), bf, 0xffffffff);
+        ctx->OMSetDepthStencilState(s_WipeDepthOff.Get(), 0);
+        ctx->IASetInputLayout(nullptr);
+        ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+        ctx->VSSetShader(s_WipeVS.Get(), nullptr, 0);
+        ctx->PSSetShader(s_WipePS.Get(), nullptr, 0);
+        ctx->PSSetConstantBuffers(6, 1, s_WipeConst.GetAddressOf());
+        ctx->Draw(3, 0);
+        ctx->OMSetDepthStencilState(Renderer::GetDepthStateEnable(), 0);
+    }
+
     // ImGui の描画の途中でロゴを描く（ロゴを星より手前にするため）
     void LogoCallback(const ImDrawList*, const ImDrawCmd*)
     {
@@ -98,6 +163,15 @@ void TitleStageFx::Start()
     s_Orb  = 0.0f;
     s_Next = 0;
     for (Particle& p : s_Particles) p.life = 0.0f;
+    CreateWipeResources();
+}
+
+void TitleStageFx::Stop()
+{
+    s_WipeVS.Reset();
+    s_WipePS.Reset();
+    s_WipeConst.Reset();
+    s_WipeDepthOff.Reset();
 }
 
 void TitleStageFx::SetRush(float k) { s_Rush = k; }
@@ -248,29 +322,25 @@ void TitleStageFx::Draw()
         dl->AddCircleFilled(o, 11.0f * unit, IM_COL32(255, 255, 255, 255), 24);
     }
 
-    // ---- 星形ワイプ（水色 → 黄色 → 黒の順に広がって画面を覆う）----
+    // ---- 星形ワイプ（水色 → 黄色 → 濃紺の順に広がって画面を覆う。描画はシェーダー）----
     if (s_Wipe > 0.001f) {
-        const ImVec2 c(s_WipeX * sw, s_WipeY * sh);
-        const float dx = (std::max)(c.x, sw - c.x), dy = (std::max)(c.y, sh - c.y);
-        const float need = sqrtf(dx * dx + dy * dy) / 0.5f;   // 星の内接円が画面の隅に届く大きさ
-        const ImU32 cols[3] = { COL_CYAN, COL_YELLOW, IM_COL32(21, 16, 31, 255) };
-        // 三角形のつなぎ目に細い線が出ないよう、塗りのアンチエイリアスを切って描く
-        const ImDrawListFlags oldFlags = fg->Flags;
-        fg->Flags &= ~ImDrawListFlags_AntiAliasedFill;
-        for (int layer = 0; layer < 3; ++layer) {
-            const float p = std::clamp((s_Wipe - 0.12f * (float)layer) / 0.76f, 0.0f, 1.0f);
-            if (p <= 0.001f) continue;
-            const float e = 1.0f - (1.0f - p) * (1.0f - p) * (1.0f - p);
-            const float R = need * e;
-            const float rot = 1.2f * (1.0f - e) + 0.3f * (float)layer - 1.5708f;
-            ImVec2 v[EDGES];
-            for (int j = 0; j < EDGES; ++j) {
-                const float a = rot + 6.2832f * (float)j / (float)EDGES;
-                const float r = (j % 2 == 0) ? R : R * 0.6f;
-                v[j] = ImVec2(c.x + cosf(a) * r, c.y + sinf(a) * r);
+        if (s_WipeVS && s_WipePS && s_WipeConst) {
+            const float cx = s_WipeX * sw, cy = s_WipeY * sh;
+            const float dx = (std::max)(cx, sw - cx), dy = (std::max)(cy, sh - cy);
+            const float need = sqrtf(dx * dx + dy * dy) / WIPE_INRADIUS * WIPE_MARGIN;   // 星の内接円が画面の隅に届く大きさ
+            for (int layer = 0; layer < 3; ++layer) {
+                const float p = std::clamp((s_Wipe - WIPE_STAGGER * (float)layer) / WIPE_SPAN, 0.0f, 1.0f);
+                const float e = 1.0f - (1.0f - p) * (1.0f - p);          // 出だしは勢いよく、だんだんゆっくり
+                s_WipeCB.p0[layer] = (p > 0.001f) ? need * e : 0.0f;
+                s_WipeCB.p2[layer] = 1.2f * (1.0f - e) + 0.3f * (float)layer - 1.5708f;
             }
-            for (int j = 0; j < EDGES; ++j) fg->AddTriangleFilled(c, v[j], v[(j + 1) % EDGES], cols[layer]);
+            s_WipeCB.p0[3] = s_Wipe;
+            s_WipeCB.p1[0] = cx; s_WipeCB.p1[1] = cy; s_WipeCB.p1[2] = unit;
+            fg->AddCallback(WipeCallback, nullptr);
+            fg->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
+        } else {
+            // シェーダーが使えない時の代わり: 濃紺で画面を覆うだけ（場面転換が止まらないように）
+            fg->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(sw, sh), IM_COL32(21, 16, 31, (int)(255.0f * std::clamp(s_Wipe * 1.5f, 0.0f, 1.0f))));
         }
-        fg->Flags = oldFlags;
     }
 }

@@ -342,6 +342,7 @@ void TitleScene::Uninit()
 {
     Input::SetLockAllowed(true);
     TitleLogo::Stop();
+    TitleStageFx::Stop();
     SplashSystem::Uninit();
     // タイトル終了時にカメラのカットシーン固定を解除
     if (g_Camera) {

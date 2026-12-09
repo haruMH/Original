@@ -1,4 +1,4 @@
-﻿#include "title_throw.h"
+#include "title_throw.h"
 #include "title_stage_fx.h"
 #include "splash_system.h"
 #include "manager.h"
@@ -6,6 +6,7 @@
 #include "wall.h"
 #include "beach.h"
 #include "renderer.h"
+#include "loading_scene.h"
 #include <cmath>
 #include <algorithm>
 
@@ -21,7 +22,7 @@ namespace {
     const float FLY_TIME     = 0.55f;     // 発射〜着弾
     const int   HITSTOP_FRAMES = 6;       // 着弾の瞬間に止める
     const float AFTER_TIME   = 0.85f;     // 着弾後、ワイプを始めるまで
-    const float WIPE_TIME    = 1.0f;      // 星形ワイプ（決定して出ていくとき）
+    const float WIPE_TIME    = 2.0f;      // 星形ワイプの長さ(秒)。小さいほど速い。星の広がり・回転・きらめき・層のずれ全部がこの秒数に合わせて伸び縮みする
     const float RESET_TIME   = 0.8f;      // 群れと掴んだ敵が戻ってくるまで
     const float LEAVE_X      = 0.73f;     // ワイプの中心 = ロゴの星の中心(画面の割合)
     const float LEAVE_Y      = 0.34f;
@@ -253,6 +254,8 @@ namespace {
 
     Phase    s_Phase = Phase::IDLE;
     void   (*s_Action)() = nullptr;
+    LoadingScene* s_Preload = nullptr;   // 決定した瞬間から裏で次の場面の素材を読んでおく
+    const size_t  PRELOAD_UPLOADS_PER_FRAME = 3;   // 演出中のカクつきを避けるため1フレームの転送数を絞る
     float    s_T = 0.0f;          // 決定からの時間
     float    s_PhaseT = 0.0f;     // 現在の段階の経過時間
     int      s_HitStop = 0;
@@ -481,6 +484,11 @@ namespace {
     // 星形ワイプが終わった（またはスキップされた）: 行き先の処理を呼ぶ
     void FinishLeave()
     {
+        if (s_Preload) {                    // 残りを待って渡し切る（画面は星で覆われている）
+            s_Preload->FlushBackground();
+            delete s_Preload;
+            s_Preload = nullptr;
+        }
         if (s_Action) {
             void (*a)() = s_Action;
             s_Action = nullptr;
@@ -522,6 +530,8 @@ void TitleThrow::Build(const XMFLOAT3& anchor, const XMFLOAT3& witchPos)
     SplashSystem::Init();
     SplashSystem::Clear();
     s_Action = nullptr;
+    delete s_Preload;
+    s_Preload = nullptr;
     s_BitNext = 0;
     s_Shake = 0.0f;
 
@@ -588,6 +598,10 @@ void TitleThrow::Leave(void (*action)())
     s_Action = action;
     s_Leaving = true;
     s_LeaveT = 0.0f;
+    if (!s_Preload) {
+        s_Preload = new LoadingScene(Scene::HUB);   // 行き先に関わらず共通の素材を読むので、行き先は何でもよい
+        s_Preload->StartBackground();
+    }
 }
 
 bool TitleThrow::IsActive()
@@ -606,6 +620,7 @@ void TitleThrow::Update(bool skip)
     // メニューで決定して出ていくとき: 星形ワイプ（演出が動いていても、そのまま重ねる）
     if (s_Leaving) {
         s_LeaveT += DT;
+        if (s_Preload) s_Preload->PumpBackground(PRELOAD_UPLOADS_PER_FRAME);
         const float u = std::clamp(s_LeaveT / WIPE_TIME, 0.0f, 1.0f);
         TitleStageFx::SetWipe(u, LEAVE_X, LEAVE_Y);
         if ((skip && s_LeaveT > 0.15f) || u >= 1.0f) FinishLeave();

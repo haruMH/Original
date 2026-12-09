@@ -8,6 +8,7 @@
 class TitleStageFx {
 public:
     static void Start();
+    static void Stop();                      // 星形ワイプ用のGPUリソースを解放（シーン終了時）
     static void Update(int selectedIndex);   // 毎フレーム。選択項目に応じて光の玉が移動する
     static void Skip();                      // 星を描き終えた状態にする
     // 決定の投げ演出用（title_throw から呼ぶ）

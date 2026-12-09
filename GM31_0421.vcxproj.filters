@@ -570,6 +570,9 @@
     <FXCompile Include="Shaders\title_logo_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
+    <FXCompile Include="Shaders\title_wipe_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
     <FXCompile Include="Shaders\ui_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>

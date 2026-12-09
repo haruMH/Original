@@ -62,6 +62,8 @@ private:
 
     void BuildTaskList();
     void WorkerLoop();
+    void UploadPending(size_t maxUploads);   // 読み終えた分をメインスレッドでGPUへ渡す
+    size_t DoneCount() const;
 
 public:
     explicit LoadingScene(Scene targetScene);
@@ -71,4 +73,10 @@ public:
     void Uninit() override;
     void Update() override;
     void Draw() override;
+
+    // ロード画面を出さずに裏で先に読み込んでおく入口（タイトルで決定した瞬間などに使う。描画なし）
+    // 使い方: StartBackground() → 毎フレーム PumpBackground() → 場面を切り替える直前に FlushBackground() → delete
+    void StartBackground() { Init(); }
+    bool PumpBackground(size_t maxUploads);   // 戻り値: 全部読み終えたか
+    void FlushBackground();                   // 残りを待って全部渡す（画面が暗い間に呼ぶ）
 };
