@@ -52,53 +52,57 @@ float4 main(PS_INPUT input) : SV_TARGET
     float depth = (p.y - (ShoreZ(p.x) + tide)) * SEA_SLOPE;
     if (depth <= 0.0f) discard;
 
-    // 大きなうねりは頂点シェーダー(sea_vs)が作った法線を使い、ここでは細かい波紋だけを重ねる
+    // 大きなうねりは頂点シェーダー(sea_vs)が作った法線を使い、細かい波紋は控えめにしてセル調の面を保つ
     float2 d3 = normalize(float2( 0.9f, 0.4f));
     float2 d4 = normalize(float2(-0.2f, 0.8f));
     float2 g = 0.0f;
-    g += d3 * cos(dot(p, d3) * 1.70f + t * 2.1f) * 1.70f * 0.018f;
-    g += d4 * cos(dot(p, d4) * 3.10f + t * 2.9f) * 3.10f * 0.008f;
+    g += d3 * cos(dot(p, d3) * 1.40f + t * 1.8f) * 1.40f * 0.008f;
+    g += d4 * cos(dot(p, d4) * 2.40f + t * 2.4f) * 2.40f * 0.004f;
     float3 Nb = normalize(input.Normal);
     float3 N = normalize(float3(Nb.x - g.x, Nb.y, Nb.z - g.y));
 
     float3 V = normalize(CameraPosition.xyz - input.WorldPos);
-    float fres = pow(saturate(1.0f - dot(N, V)), 4.0f);
-    fres = lerp(0.04f, 1.0f, fres);
+    float fresRaw = pow(saturate(1.0f - dot(N, V)), 3.5f);
+    float fres = lerp(0.06f, 0.85f, smoothstep(0.18f, 0.42f, fresRaw));
 
     // 昼夜の明るさ(空・光の強さに追従)
     float lum = dot(LightAmbient.rgb + LightDiffuse.rgb, float3(0.299f, 0.587f, 0.114f));
-    float daylight = clamp(0.22f + 0.85f * lum, 0.22f, 1.15f);
+    float daylight = clamp(0.26f + 0.82f * lum, 0.26f, 1.15f);
 
-    // 水深の色: 浅い=ターコイズ、深い=青
-    float3 shallow = float3(0.30f, 0.82f, 0.80f);
-    float3 deep    = float3(0.02f, 0.24f, 0.46f);
-    float3 body = lerp(shallow, deep, saturate(depth / 3.2f)) * daylight;
+    // セル調3トーン水深カラー: 浅瀬エメラルド → 中間セルリアン → 沖コバルト
+    float3 shallow  = float3(0.32f, 0.90f, 0.88f);
+    float3 midSea   = float3(0.10f, 0.62f, 0.90f);
+    float3 deep     = float3(0.06f, 0.34f, 0.72f);
+    float  band1    = smoothstep(0.35f, 0.55f, depth);
+    float  band2    = smoothstep(1.60f, 2.20f, depth);
+    float3 body     = lerp(shallow, midSea, band1);
+    body            = lerp(body, deep, band2) * daylight;
 
-    // 反射する空の色(視線が低いほど地平線の色)
+    // トゥーン空反射(視線が低いほど地平線の色)
     float3 R = reflect(-V, N);
-    float3 sky = lerp(HorizonCol.rgb, ZenithCol.rgb, saturate(R.y * 1.6f));
+    float3 sky = lerp(HorizonCol.rgb, ZenithCol.rgb, smoothstep(0.05f, 0.55f, R.y));
     float3 col = lerp(body, sky, fres);
 
-    // 太陽の反射(きらめき)
+    // 太陽の反射(パキッと切り抜いたアニメ調のきらめき・帯)
     float3 L = normalize(SunDir.xyz);
-    float spec = pow(saturate(dot(R, L)), 220.0f) * 1.6f + pow(saturate(dot(R, L)), 24.0f) * 0.12f;
+    float rdl = saturate(dot(R, L));
+    float spec = smoothstep(0.985f, 0.992f, rdl) * 1.4f + smoothstep(0.88f, 0.92f, rdl) * 0.18f;
     col += SunCol.rgb * spec * step(0.0f, L.y);
 
-    // 波打ち際の泡: 寄せてくる白い筋と、岸際の薄い泡
+    // エッジの立った真っ白なセル調白波（フォーム）
     float edge = depth / SEA_SLOPE;                           // 岸からの距離(m)
     float sweep = sin(edge * 1.8f - t * 1.6f + sin(p.x * 0.7f) * 1.5f);
-    float lines = smoothstep(0.55f, 0.95f, sweep) * (1.0f - smoothstep(1.0f, 5.5f, edge));
-    float rim   = 1.0f - smoothstep(0.0f, 0.55f, edge);
-    // 波頭の泡: うねりの頂上(sea_vs が TexCoord.x に渡す)に、ちぎれた泡を散らす
+    float lines = smoothstep(0.68f, 0.78f, sweep) * (1.0f - smoothstep(1.2f, 5.2f, edge));
+    float rim   = 1.0f - smoothstep(0.35f, 0.48f, edge);
     float crest = input.TexCoord.x;
     float calm  = input.TexCoord.y;
     float n1 = 0.5f + 0.5f * sin(p.x * 2.3f + t * 0.9f) * sin(p.y * 1.9f - t * 1.3f);
     float n2 = 0.5f + 0.5f * sin(p.x * 5.7f - t * 1.7f + p.y * 1.1f) * sin(p.y * 4.9f + t * 1.1f);
-    float crestFoam = smoothstep(0.55f, 0.95f, crest) * smoothstep(0.25f, 0.75f, n1 * 0.6f + n2 * 0.4f) * calm;
-    float foam  = saturate(lines * 0.8f + rim + crestFoam * 0.85f);
-    col = lerp(col, float3(0.95f, 0.98f, 1.0f) * daylight, foam);
+    float crestFoam = smoothstep(0.58f, 0.72f, crest) * smoothstep(0.42f, 0.56f, n1 * 0.6f + n2 * 0.4f) * calm;
+    float foam  = saturate(max(max(lines, rim), crestFoam));
+    col = lerp(col, float3(0.96f, 0.99f, 1.0f) * daylight, foam);
 
-    // 浅瀬の光の網目(コースティクス): 水底に揺れる明るい模様。浅いところだけ足す
+    // セル調コースティクス(浅瀬の光の網目)
     {
         float2 q = p * 0.55f;
         float2 ii = q;
@@ -113,9 +117,9 @@ float4 main(PS_INPUT input) : SV_TARGET
         }
         c = c / 3.0f;
         c = 1.17f - pow(abs(c), 1.4f);
-        float caus = saturate(pow(abs(c), 8.0f));
-        float shallowW = (1.0f - smoothstep(0.25f, 2.0f, depth)) * smoothstep(0.02f, 0.25f, depth);
-        col += float3(0.85f, 1.0f, 0.95f) * caus * shallowW * 0.55f * daylight;
+        float caus = smoothstep(0.28f, 0.40f, saturate(pow(abs(c), 8.0f)));
+        float shallowW = (1.0f - smoothstep(0.25f, 1.9f, depth)) * smoothstep(0.02f, 0.25f, depth);
+        col += float3(0.82f, 1.0f, 0.95f) * caus * shallowW * 0.45f * daylight;
     }
 
     // 透明度: 岸際ほど透けて砂が見える。沖ほど不透明

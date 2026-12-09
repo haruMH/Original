@@ -385,7 +385,7 @@ namespace {
 // 狙いの向き: カメラ正面を基準に、近くの敵・ボスがいれば角度を吸い付かせる
 float PlayerCombat::ComputeAimYaw() const
 {
-    float baseYaw = m_Owner->GetRotation().y;
+    float baseYaw = g_Camera ? g_Camera->GetAngleY() : m_Owner->GetRotation().y;
     XMFLOAT3 pPos = m_Owner->GetPosition();
 
     float bestDiff = 0.0f;
@@ -503,42 +503,14 @@ void PlayerCombat::UpdateSpinning()
         return;
     }
 
-    // --- リリース予約: ボタンを押すと、敵が狙いの方向を通過する瞬間に放つ ---
-    // 回転が遅くて回転と呼べない間(非回転投げ扱い)は従来どおり即座に投げる
+    // --- 投擲: ボタンを押した瞬間にカメラ正面（＋エイムアシスト）へ即座に放つ ---
     if (PlayerController::IsGrabOrThrowAction()) {
-        if (currentSpeed < Constants::Player::SPIN_THROW_MIN_SPEED || m_ReleaseArmed) {
-            // 非回転投げ、または予約中の再押し: 今の狙いで即座に放つ
-            m_ThrowYaw = ComputeAimYaw();
-            m_UseThrowYaw = true;
-            DisarmRelease();
-            Throw();
-            m_UseThrowYaw = false;
-            return;
-        }
-        m_ReleaseArmed = true;
-        m_ReleaseTimer = 0;
-        SoundManager::PlaySE(SoundID::SE_GRAB);
-    }
-
-    if (m_ReleaseArmed) {
-        m_ReleaseTimer++;
-        float aimYaw = ComputeAimYaw();
-        float cur  = WrapPi(m_Owner->GetSpinOrbitYaw() - aimYaw);   // 敵の向き - 狙い（0を負から正へ跨ぐ瞬間に放つ）
-        float prev = WrapPi(cur - currentSpeed);
-        bool crossed = (prev <= 0.0f && cur >= 0.0f && (cur - prev) < XM_PI);
-
-        float revFrames = (currentSpeed > 0.001f) ? (XM_2PI / currentSpeed) + 3.0f : (float)Constants::Player::RELEASE_MAX_WAIT_FRAMES;
-        float maxWait = (std::min)(revFrames, (float)Constants::Player::RELEASE_MAX_WAIT_FRAMES);
-        bool timedOut = ((float)m_ReleaseTimer > maxWait);
-
-        if (crossed || timedOut) {
-            m_ThrowYaw = crossed ? aimYaw : m_Owner->GetRotation().y;
-            m_UseThrowYaw = true;
-            DisarmRelease();
-            Throw();
-            m_UseThrowYaw = false;
-            return;
-        }
+        m_ThrowYaw = ComputeAimYaw();
+        m_UseThrowYaw = true;
+        DisarmRelease();
+        Throw();
+        m_UseThrowYaw = false;
+        return;
     }
 
     if (PlayerController::IsSpinToggleAction()) {
@@ -581,7 +553,7 @@ void PlayerCombat::ExecuteCastThrow(const CastResult& result)
         return;
     }
 
-    // 投擲前に一時的に SPINNING 状態として通常の Throw() を流用し、狙い方向へ発射
+    // 詠唱前と発射時の回転状態を引き継いで Throw() を流用し、狙い方向へ発射
     m_Owner->SetState(PlayerState::SPINNING);
     m_ThrowYaw    = ComputeAimYaw();
     m_UseThrowYaw = true;
@@ -596,10 +568,17 @@ void PlayerCombat::ExecuteCastThrow(const CastResult& result)
         vis->TriggerCastFinishMotion();
     }
 
-    // 詠唱結果に応じた速度ブーストと魔法効果の付与
+    // 詠唱結果に応じた速度ブースト（トンネリング防止のため速度上限を設ける）と魔法効果の付与
     XMFLOAT3 vel = grabbed->GetVelocity();
     vel.x *= result.powerMultiplier;
     vel.z *= result.powerMultiplier;
+    const float MAX_CAST_THROW_SPEED = 2.2f;
+    float speed = sqrtf(vel.x * vel.x + vel.z * vel.z);
+    if (speed > MAX_CAST_THROW_SPEED) {
+        float scale = MAX_CAST_THROW_SPEED / speed;
+        vel.x *= scale;
+        vel.z *= scale;
+    }
     grabbed->SetVelocity(vel);
 
     float ratio = (std::min)(1.0f, grabbed->GetThrowSpinRatio() * result.powerMultiplier);
@@ -645,11 +624,12 @@ void PlayerCombat::Throw()
         // 非回転投げはクールダウン中は不可
         if (isNonSpinThrow && m_NonSpinThrowCooldown > 0) return;
 
-        float throwYaw = m_UseThrowYaw ? m_ThrowYaw : m_Owner->GetRotation().y;
+        float throwYaw = m_UseThrowYaw ? m_ThrowYaw : (g_Camera ? g_Camera->GetAngleY() : m_Owner->GetRotation().y);
 
         XMFLOAT3 rot = m_Owner->GetRotation();
         rot.y = throwYaw;
         m_Owner->SetRotation(rot);
+        Collision::ResolveGrabPhysics(m_Owner, m_Owner->GetGrabbedEnemy(), 0.8f);
 
         XMFLOAT3 fwdF = XMFLOAT3(sinf(rot.y), 0.0f, cosf(rot.y));
 

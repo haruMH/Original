@@ -186,7 +186,7 @@ void Beach::Init()
 
     CreateSandTexture();
     Renderer::CreateVertexShader(&m_VertexShader, &m_VertexLayout, Renderer::ResolveShaderPath("vertexShader.cso").c_str());
-    Renderer::CreatePixelShader(&m_SandPS, Renderer::ResolveShaderPath("pixelShader.cso").c_str());
+    Renderer::CreatePixelShader(&m_SandPS, Renderer::ResolveShaderPath("sand_ps.cso").c_str());
     Renderer::CreatePixelShader(&m_SeaPS, Renderer::ResolveShaderPath("sea_ps.cso").c_str());
     Renderer::CreateVertexShader(&m_SeaVS, &m_SeaLayout, Renderer::ResolveShaderPath("sea_vs.cso").c_str());
 }
@@ -217,6 +217,24 @@ void Beach::Draw()
     dc->IASetInputLayout(m_VertexLayout);
     dc->VSSetShader(m_VertexShader, nullptr, 0);
 
+    // SeaBuffer (b6) は砂浜(sand_ps)と海面(sea_ps)の両方で共有する
+    if (m_SeaCB) {
+        float cb[20] = {};
+        cb[0] = WorldLook::GetElapsedSeconds();
+        float sun[3];
+        WorldLook::GetSunDirection(sun);
+        cb[4] = sun[0]; cb[5] = sun[1]; cb[6] = sun[2];
+        const float* sc = WorldLook::GetSunColor();
+        cb[8] = sc[0]; cb[9] = sc[1]; cb[10] = sc[2];
+        const float* hz = WorldLook::GetHorizonColor();
+        cb[12] = hz[0]; cb[13] = hz[1]; cb[14] = hz[2];
+        const float* zn = WorldLook::GetZenithColor();
+        cb[16] = zn[0]; cb[17] = zn[1]; cb[18] = zn[2];
+        dc->UpdateSubresource(m_SeaCB.Get(), 0, nullptr, cb, 0, 0);
+        dc->PSSetConstantBuffers(6, 1, m_SeaCB.GetAddressOf());
+        dc->VSSetConstantBuffers(6, 1, m_SeaCB.GetAddressOf());
+    }
+
     // 砂浜
     {
         dc->IASetVertexBuffers(0, 1, m_SandVB.GetAddressOf(), &stride, &offset);
@@ -234,21 +252,6 @@ void Beach::Draw()
 
     // 海面（半透明。砂の上に重ねる）
     if (m_SeaPS && m_SeaVS && m_SeaCB) {
-        float cb[20] = {};
-        cb[0] = WorldLook::GetElapsedSeconds();
-        float sun[3];
-        WorldLook::GetSunDirection(sun);
-        cb[4] = sun[0]; cb[5] = sun[1]; cb[6] = sun[2];
-        const float* sc = WorldLook::GetSunColor();
-        cb[8] = sc[0]; cb[9] = sc[1]; cb[10] = sc[2];
-        const float* hz = WorldLook::GetHorizonColor();
-        cb[12] = hz[0]; cb[13] = hz[1]; cb[14] = hz[2];
-        const float* zn = WorldLook::GetZenithColor();
-        cb[16] = zn[0]; cb[17] = zn[1]; cb[18] = zn[2];
-        dc->UpdateSubresource(m_SeaCB.Get(), 0, nullptr, cb, 0, 0);
-        dc->PSSetConstantBuffers(6, 1, m_SeaCB.GetAddressOf());
-        dc->VSSetConstantBuffers(6, 1, m_SeaCB.GetAddressOf());
-
         dc->IASetInputLayout(m_SeaLayout);
         dc->VSSetShader(m_SeaVS, nullptr, 0);
         dc->IASetVertexBuffers(0, 1, m_SeaVB.GetAddressOf(), &stride, &offset);

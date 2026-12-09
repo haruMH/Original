@@ -71,7 +71,7 @@ void PlayerVisual::Init()
 {
     // スキンモデルがあれば読む（実行場所が違っても探せるよう、数階層上も試す）
     const char* candidates[] = {
-        "Assets/model/character/witch_girl.glb", "../Assets/model/character/witch_girl.glb", "../../Assets/model/character/witch_girl.glb"
+        "Assets/model/character/majo_anime01.glb", "../Assets/model/character/majo_anime01.glb", "../../Assets/model/character/majo_anime01.glb"
     };
     std::string dir;
     for (const char* path : candidates) {
@@ -80,15 +80,21 @@ void PlayerVisual::Init()
         fclose(f);
         if (m_Model.Load(path)) {
             m_ModelOk = true;
-            dir = std::string(path).substr(0, std::string(path).size() - strlen("witch_girl.glb"));
+            dir = std::string(path).substr(0, std::string(path).size() - strlen("majo_anime01.glb"));
             break;
         }
     }
     if (!m_ModelOk) return;
+    m_Model.SetCustomPixelShader("player_ps.cso");
 
-    // アニメーションがモデルと別ファイルの素材（KayKit など）は、anim フォルダの GLB を全部足す
-    const char* animFiles[] = { "anim/Rig_Medium_General.glb", "anim/Rig_Medium_MovementBasic.glb" };
-    for (const char* a : animFiles) m_Model.LoadAnimations(dir + a);
+    // クリップが無い場合は既存の witch_girl.glb（同じTripoリグ）からアニメーションを足す
+    if (m_Model.GetClipCount() == 0) {
+        m_Model.LoadAnimations(dir + "witch_girl.glb");
+    }
+    if (m_Model.GetClipCount() == 0) {
+        const char* animFiles[] = { "anim/Rig_Medium_General.glb", "anim/Rig_Medium_MovementBasic.glb" };
+        for (const char* a : animFiles) m_Model.LoadAnimations(dir + a);
+    }
 
     auto pick = [&](std::initializer_list<const char*> keys) {
         for (const char* k : keys) { int c = m_Model.FindClip(k); if (c >= 0) return c; }
@@ -286,6 +292,9 @@ void PlayerVisual::Update()
             else if (st == PlayerState::GRABBED)  { clip = m_ClipGrab; loop = false; }
             else if (m_ThrowTimer > 0 && m_ClipThrow >= 0) { clip = m_ClipThrow; loop = false; speed = 1.5f; }
             else if (guarding || m_ParryTimer > 0) { clip = m_ClipIdle; loop = true; }
+            else if (airborne && m_ClipJumpIdle >= 0) {
+                clip = m_ClipJumpIdle; loop = true;
+            }
             else if (airborne && m_ClipRun >= 0) {
                 clip = m_ClipRun; loop = true; speed = 0.30f;   // 走りクリップを低速で流し、脚・体幹はプロシージャルで上書き
             }
@@ -492,12 +501,11 @@ void PlayerVisual::Update()
                 targetRot[PB_R_LEG].x   +=  0.65f * landCurve;
                 targetHips.y = -0.14f * landCurve;
             } else if (clip == m_ClipIdle && st == PlayerState::IDLE) {
-                targetRot[PB_R_ARM]     = XMFLOAT3(-0.05f, 0.0f,  0.60f);
-                targetRot[PB_R_FOREARM] = XMFLOAT3( 0.0f,  0.0f,  0.45f);
-                targetRot[PB_L_ARM]     = XMFLOAT3( 0.0f,  0.0f, -0.22f);
+                targetRot[PB_R_ARM]     = XMFLOAT3(-0.22f, 0.0f,  0.38f);
+                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f, -0.25f);
+                targetRot[PB_L_ARM]     = XMFLOAT3( 0.0f,  0.0f, -0.25f);
             } else if (isRunning) {
-                // 参考動画準拠: 軽い前傾＋頭は正面、両腕は2ボーンIKで胸前に杖を斜め抱え
-                targetRot[PB_SPINE] = XMFLOAT3( RUN_LEAN,        0.0f, 0.0f);
+                targetRot[PB_SPINE] = XMFLOAT3( RUN_LEAN, 0.0f, 0.0f);
                 targetRot[PB_HEAD]  = XMFLOAT3(-RUN_LEAN * 0.7f, 0.0f, 0.0f);
             }
 
@@ -569,7 +577,9 @@ void PlayerVisual::Update()
                 m_ProcCurRot[i].x += (targetRot[i].x - m_ProcCurRot[i].x) * blend;
                 m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;
                 m_ProcCurRot[i].z += (targetRot[i].z - m_ProcCurRot[i].z) * blend;
-                m_Model.SetNodeRotationOffset(m_ProcNodes[i], m_ProcCurRot[i]);
+                XMFLOAT3 rotOut = m_ProcCurRot[i];
+                if (i == PB_HIPS) rotOut.y += XM_PIDIV2 * (1.0f - RUN_W_HIPS) * rb;
+                m_Model.SetNodeRotationOffset(m_ProcNodes[i], rotOut);
             }
             m_ProcCurHipsOffset.x += (targetHips.x - m_ProcCurHipsOffset.x) * blend;
             m_ProcCurHipsOffset.y += (targetHips.y - m_ProcCurHipsOffset.y) * blend;
@@ -768,6 +778,7 @@ void PlayerVisual::Draw()
 void PlayerVisual::SetDisplayClip(const char* keyword, bool loop)
 {
     if (!m_ModelOk) return;
+    m_Model.SetCustomPixelShader("player_ps.cso");
     if (!keyword) { m_ForcedClip = -1; return; }
     const int c = m_Model.FindClip(keyword);
     if (c < 0) return;
@@ -781,16 +792,18 @@ XMMATRIX PlayerVisual::ComputeModelWorld() const
     const XMFLOAT3 pos  = m_Owner->GetPosition();
     const XMFLOAT3 base = m_Owner->GetScale();
 
-    const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
+    const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 1.0f);
     const float footY = pos.y - 0.5f * base.y;            // キューブの足元 = 地面
-    const float centerY = footY + MODEL_HEIGHT * 0.5f;
+    const bool isFootOrigin = (m_Model.GetBindHeight() < 0.5f);
+    const float modelCenterY = isFootOrigin ? 0.0f : -m_Model.GetBindCenterY();
+    const float worldY = isFootOrigin ? footY : (footY + MODEL_HEIGHT * 0.5f);
     const XMFLOAT3 rot = m_Owner->GetRotation();
 
-    return XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)        // 体の中心を原点へ
+    return XMMatrixTranslation(0.0f, modelCenterY, 0.0f)        // 体の中心（または足元）を原点へ
          * XMMatrixScaling(sc, sc, sc)
          * XMMatrixRotationY(XM_PI)
          * XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z)
-         * XMMatrixTranslation(pos.x, centerY, pos.z);
+         * XMMatrixTranslation(pos.x, worldY, pos.z);
 }
 
 bool PlayerVisual::CaptureGhost(std::vector<XMFLOAT4X4>& bones, XMFLOAT4X4& world) const
@@ -807,7 +820,7 @@ void PlayerVisual::DrawModel(int pass)
     if (!m_Owner->GetRenderComponent().visible) return;   // 無敵中の点滅
 
     const XMFLOAT3 base = m_Owner->GetScale();
-    const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 0.01f);
+    const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 1.0f);
     (void)base;
     XMMATRIX modelWorld = ComputeModelWorld();
     m_Model.Draw(modelWorld, pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm

@@ -747,6 +747,17 @@ void SkinnedModel::DrawGhost(const XMMATRIX& world, const std::vector<XMFLOAT4X4
     ctx->OMSetDepthStencilState(Renderer::GetDepthStateEnable(), 0);
 }
 
+bool SkinnedModel::SetCustomPixelShader(const char* csoFilename)
+{
+    if (!csoFilename) return false;
+    ID3D11PixelShader* ps = nullptr;
+    Renderer::CreatePixelShader(&ps, Renderer::ResolveShaderPath(csoFilename).c_str());
+    if (!ps) return false;
+    if (m_PS) m_PS->Release();
+    m_PS = ps;
+    return true;
+}
+
 void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
 {
     if (!m_Loaded || m_Prims.empty()) return;

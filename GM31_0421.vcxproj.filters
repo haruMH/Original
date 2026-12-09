@@ -584,6 +584,12 @@
     <FXCompile Include="Shaders\skinned_ghost_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
+    <FXCompile Include="Shaders\player_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\sand_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
     <FXCompile Include="Shaders\skinned_vs.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>

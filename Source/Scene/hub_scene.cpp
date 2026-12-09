@@ -169,10 +169,15 @@ void HubScene::Update()
     }
 
     // 掴み物理
-    if (player && (player->GetState() == PlayerState::GRABBED || player->GetState() == PlayerState::SPINNING)) {
+    if (player && (player->GetState() == PlayerState::GRABBED || player->GetState() == PlayerState::SPINNING || player->GetState() == PlayerState::CASTING)) {
         Enemy* grabbed = player->GetGrabbedEnemy();
         if (grabbed) {
-            Collision::ResolveGrabPhysics(player, grabbed, 0.8f);
+            if (player->GetState() == PlayerState::SPINNING) {
+                float orbitYaw = player->GetSpinOrbitYaw();
+                Collision::ResolveGrabPhysics(player, grabbed, 0.8f, &orbitYaw);
+            } else {
+                Collision::ResolveGrabPhysics(player, grabbed, 0.8f);
+            }
         }
     }
 

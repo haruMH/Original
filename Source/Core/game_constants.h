@@ -17,18 +17,18 @@ namespace Constants
     namespace Camera
     {
         // 視体積・プロジェクション設定
-        const float FOV                     = DirectX::XM_PIDIV4; // 画角（視野角: 約45度）
+        const float FOV                     = DirectX::XMConvertToRadians(58.0f); // 画角（視野角: 約58度）
         const float NEAR_CLIP               = 0.1f;               // ニアクリップ距離（これより近いものは非描画）
         const float FAR_CLIP                = 1000.0f;            // ファークリップ距離（これより遠いものは非描画）
 
         // プレイヤー追従・距離・オフセット
-        const float DEFAULT_DISTANCE        = 4.2f;               // プレイヤーとカメラの基準距離
-        const float HEIGHT_OFFSET           = 1.15f;              // プレイヤー基準のカメラ高さオフセット
-        const float TARGET_HEIGHT_OFFSET    = 1.25f;              // プレイヤー注視点（胸元）の高さオフセット
-        const float SHOULDER_OFFSET_RIGHT   = 0.65f;              // 右肩越しオフセット（プレイヤーを画面左寄りに配置）
+        const float DEFAULT_DISTANCE        = 2.55f;              // プレイヤーとカメラの基準距離
+        const float HEIGHT_OFFSET           = 0.95f;              // プレイヤー基準のカメラ高さオフセット
+        const float TARGET_HEIGHT_OFFSET    = 1.18f;              // プレイヤー注視点（胸元）の高さオフセット
+        const float SHOULDER_OFFSET_RIGHT   = 0.82f;              // 右肩越しオフセット（プレイヤーを画面左寄りに配置）
 
         // 初期角度（ラジアン）
-        const float DEFAULT_ANGLE_X         = 0.2f;               // 初期ピッチ角（上下角度: やや見下ろし）
+        const float DEFAULT_ANGLE_X         = 0.05f;              // 初期ピッチ角（上下角度: 水平に近いアングル）
         const float DEFAULT_ANGLE_Y         = 0.0f;               // 初期ヨー角（左右角度: 正面向き）
 
         // ピッチ角制限（プレイヤー追従時: 上下回転の可動域）
@@ -45,7 +45,7 @@ namespace Constants
 
         // カットシーン補間
         const float CUTSCENE_LERP_SPEED     = 0.1f;               // カットシーン移行／解除時の補間速度
-        const float CUTSCENE_RESET_ANGLE_X  = 0.2f;               // カットシーン終了時の復旧ピッチ角
+        const float CUTSCENE_RESET_ANGLE_X  = 0.05f;              // カットシーン終了時の復旧ピッチ角
         const float CUTSCENE_RESET_ANGLE_Y  = 0.0f;               // カットシーン終了時の復旧ヨー角
 
         // カメラシェイク（振動演出）
@@ -128,7 +128,7 @@ namespace Constants
         const int   DEFAULT_SCORE           = 100;      // 敵を倒した時に獲得できる標準スコア
         const float GIGANT_SCALE            = 5.0f;     // 巨大化アイテム使用時の敵の拡大率
         const float FLYING_AIR_RESISTANCE   = 0.94f;    // 投げ飛ばされた敵の空気抵抗（XZ減速率）
-        const float FLYING_GRAVITY          = 0.015f;   // 投げ飛ばされた敵にかかる重力
+        const float FLYING_GRAVITY          = 0.002f;   // 投げ飛ばされた敵にかかる重力
     }
 
     // 雷電チェインライトニング（電撃連鎖）に関するパラメータ

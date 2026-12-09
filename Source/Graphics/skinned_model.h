@@ -63,6 +63,8 @@ public:
 
     // pass: 0=通常 1=シャドウ 2=アウトライン。world はモデルの足元を原点とした行列
     void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);
+    // 通常パス用のピクセルシェーダーを差し替える（例: "player_ps.cso"）
+    bool SetCustomPixelShader(const char* csoFilename);
 
 private:
     struct Pose {

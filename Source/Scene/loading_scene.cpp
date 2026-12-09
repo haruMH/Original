@@ -8,7 +8,9 @@
 
 namespace {
     constexpr float MIN_DISPLAY_SECONDS = 0.35f;
-    constexpr size_t MAX_UPLOADS_PER_FRAME = 4;
+    constexpr size_t MAX_UPLOADS_PER_FRAME = 12;
+    // 実際に使うOBJのフォルダだけ先読みする（旧Kenney素材などは読まない）
+    const char* const OBJ_PRELOAD_DIRS[] = { "Assets/model/nature", "Assets/model/medieval" };
 }
 
 LoadingScene::LoadingScene(Scene targetScene)
@@ -48,6 +50,14 @@ void LoadingScene::BuildTaskList()
                 continue;
             }
             std::string key = entry.path().filename().string();
+            // 旧ファイルは読まない
+            if (key.find("_old.") != std::string::npos) continue;
+            // 同名の .dds があれば png/jpg は読まない（描画は .dds を優先するため）
+            if (ext != ".dds") {
+                std::filesystem::path ddsPath = entry.path();
+                ddsPath.replace_extension(".dds");
+                if (std::filesystem::exists(ddsPath, ec)) continue;
+            }
             if (!ResourceManager::HasTexture(key)) {
                 LoadTask task;
                 task.type = TaskType::Texture;
@@ -58,7 +68,8 @@ void LoadingScene::BuildTaskList()
     }
 
     // 3. OBJモデル（Assets/model/ 配下）の未キャッシュ分を追加
-    const std::filesystem::path modelDir("Assets/model");
+    for (const char* dirName : OBJ_PRELOAD_DIRS) {
+    const std::filesystem::path modelDir(dirName);
     if (std::filesystem::exists(modelDir, ec) && std::filesystem::is_directory(modelDir, ec)) {
         for (const auto& entry : std::filesystem::recursive_directory_iterator(modelDir, ec)) {
             if (!entry.is_regular_file(ec)) continue;
@@ -79,6 +90,7 @@ void LoadingScene::BuildTaskList()
                 m_Tasks.push_back(std::move(task));
             }
         }
+    }
     }
 }
 

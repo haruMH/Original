@@ -64,6 +64,38 @@ float ComputeAO(float2 uv)
     return lerp(ao, 1.0f, smoothstep(40.0f, 110.0f, zc));
 }
 
+// 深度2階差分(ラプラシアン)による背景コミック/アニメ調アウトライン
+// 平面(地面・壁)では2階差分がほぼ0になるため斜め視点でも面が黒ずまず、輪郭と角だけを抽出できる
+float ComputeDepthOutline(float2 uv)
+{
+    if (AoParams.z <= AoParams.y) return 0.0f;
+    uint w, h;
+    g_Depth.GetDimensions(w, h);
+    float2 px = uv * float2(w, h);
+    int2 ipx = int2(px);
+    int2 maxPx = int2((int)w - 1, (int)h - 1);
+
+    float zc = LinearDepth(g_Depth.Load(int3(clamp(ipx, int2(0, 0), maxPx), 0)));
+    if (zc > 160.0f) return 0.0f;
+
+    int stepPx = 1;
+    float zL = LinearDepth(g_Depth.Load(int3(clamp(ipx + int2(-stepPx, 0), int2(0, 0), maxPx), 0)));
+    float zR = LinearDepth(g_Depth.Load(int3(clamp(ipx + int2( stepPx, 0), int2(0, 0), maxPx), 0)));
+    float zU = LinearDepth(g_Depth.Load(int3(clamp(ipx + int2(0, -stepPx), int2(0, 0), maxPx), 0)));
+    float zD = LinearDepth(g_Depth.Load(int3(clamp(ipx + int2(0,  stepPx), int2(0, 0), maxPx), 0)));
+
+    float maxStep = max(max(zL, zR), max(zU, zD)) - zc;
+    if (maxStep < 0.30f) return 0.0f;
+
+    float lap = abs(zL + zR - 2.0f * zc) + abs(zU + zD - 2.0f * zc);
+    float rel = lap / max(zc, 0.35f);
+    float edge = smoothstep(0.06f, 0.18f, rel);
+
+    float nearMask = smoothstep(1.8f, 3.6f, zc);
+    float farMask  = 1.0f - smoothstep(55.0f, 135.0f, zc);
+    return edge * nearMask * farMask * 0.78f;
+}
+
 // ACES Filmic トーンマッピング近似式 (Narkowicz 2015)
 // Unreal Engine や映画業界の標準カーブで、白飛びを防ぎ豊かなハイライト・シャドウ階調を実現
 float3 ACESFilm(float3 x)
@@ -173,6 +205,15 @@ float4 main(float4 Position : SV_POSITION, float2 TexCoord : TEXCOORD) : SV_TARG
                         + g_AoTex.Sample(g_Sampler, TexCoord + float2( aoOff.x, -aoOff.y))
                         + g_AoTex.Sample(g_Sampler, TexCoord + float2(-aoOff.x, -aoOff.y));
             finalBase *= aoSum * 0.25f;
+        }
+
+        // (e) 背景コミック／アニメ調アウトライン（高輝度発光HUD・エフェクト上は保護）
+        float outlineEdge = ComputeDepthOutline(TexCoord);
+        if (outlineEdge > 0.001f)
+        {
+            float baseLuma = dot(finalBase, float3(0.2126f, 0.7152f, 0.0722f));
+            float hudProtect = saturate(1.30f - baseLuma);
+            finalBase = lerp(finalBase, float3(0.06f, 0.05f, 0.10f), outlineEdge * hudProtect);
         }
 
         float4 bloomColor = g_Texture2.Sample(g_Sampler, TexCoord);

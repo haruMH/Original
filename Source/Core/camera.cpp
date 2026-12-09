@@ -4,6 +4,7 @@
 #include "gameobject.h"
 #include "player.h"
 #include <math.h>
+#include <algorithm>
 #include "input.h"
 #include <DirectXCollision.h>
 
@@ -133,14 +134,28 @@ void Camera::Update()
         desiredTarget.y += Constants::Camera::TARGET_HEIGHT_OFFSET; // プレイヤーの胸元あたりを注視する
         desiredTarget.z += rightZ * shoulder;
 
-        // 水平方向はダイレクト追従し、垂直方向（Y）はスムージングして歩行や傾きによる画面の上下ブレを吸収
+        // 水平方向はダイレクト追従し、垂直方向（Y）は普段は滑らかに、ジャンプ等の大きな移動時は素早く追従して画面外飛び出しを防ぐ
         m_Position.x = desiredPos.x;
         m_Position.z = desiredPos.z;
-        m_Position.y += (desiredPos.y - m_Position.y) * Constants::Camera::VERTICAL_SMOOTH;
-
         m_Target.x = desiredTarget.x;
         m_Target.z = desiredTarget.z;
-        m_Target.y += (desiredTarget.y - m_Target.y) * Constants::Camera::VERTICAL_SMOOTH;
+
+        float diffTgtY = fabsf(desiredTarget.y - m_Target.y);
+        float dynamicSmooth = (std::min)(0.55f, Constants::Camera::VERTICAL_SMOOTH + diffTgtY * 0.65f);
+        m_Position.y += (desiredPos.y - m_Position.y) * dynamicSmooth;
+        m_Target.y   += (desiredTarget.y - m_Target.y) * dynamicSmooth;
+
+        const float maxVerticalLag = 0.35f;
+        float remainDiff = desiredTarget.y - m_Target.y;
+        if (remainDiff > maxVerticalLag) {
+            float push = remainDiff - maxVerticalLag;
+            m_Target.y   += push;
+            m_Position.y += push;
+        } else if (remainDiff < -maxVerticalLag) {
+            float push = remainDiff + maxVerticalLag;
+            m_Target.y   += push;
+            m_Position.y += push;
+        }
 
         // --- 壁との衝突によるカメラの押し戻し処理 ---
         using namespace DirectX;
@@ -192,8 +207,8 @@ void Camera::Update()
         Player* p = Manager::GetGameObject<Player>();
         if (p) {
             XMFLOAT3 pPos = p->GetPosition();
-            float dist     = (std::max)(2.0f, 2.9f - m_CastCamZoomBonus * 0.15f);
-            float shoulder = Constants::Camera::SHOULDER_OFFSET_RIGHT + 0.25f;
+            float dist     = (std::max)(1.65f, 2.05f - m_CastCamZoomBonus * 0.12f);
+            float shoulder = Constants::Camera::SHOULDER_OFFSET_RIGHT + 0.18f;
 
             float rightX = cosf(m_AngleY);
             float rightZ = -sinf(m_AngleY);
@@ -202,7 +217,7 @@ void Camera::Update()
 
             XMFLOAT3 castEye(
                 pPos.x - fwdX * dist + rightX * shoulder,
-                pPos.y + Constants::Camera::HEIGHT_OFFSET + dist * sinf(m_AngleX) * 0.6f,
+                pPos.y + Constants::Camera::HEIGHT_OFFSET + m_Distance * sinf(m_AngleX),
                 pPos.z - fwdZ * dist + rightZ * shoulder
             );
             // 注視点をプレイヤーより右前方・上寄りに置き、キャラを画面左に配置して中央に魔法図形スペースを作る
@@ -221,8 +236,8 @@ void Camera::Update()
             XMStoreFloat3(&m_Target,   XMVectorLerp(vCurTarget, vCastTgt, m_CastCamFactor));
         }
 
-        // 詠唱中は少し広角（50度）へスムーズに補間して迫力を出す
-        float fov = Constants::Camera::FOV + (XMConvertToRadians(50.0f) - Constants::Camera::FOV) * m_CastCamFactor;
+        // 詠唱中はさらに広角（64度）へスムーズに補間して迫力を出す
+        float fov = Constants::Camera::FOV + (XMConvertToRadians(64.0f) - Constants::Camera::FOV) * m_CastCamFactor;
         XMMATRIX proj = XMMatrixPerspectiveFovLH(
             fov,
             (float)SCREEN_WIDTH / (float)SCREEN_HEIGHT,

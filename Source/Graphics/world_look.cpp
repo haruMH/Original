@@ -46,8 +46,8 @@ namespace {
         dawn.Diffuse    = XMFLOAT4(1.00f, 0.72f, 0.50f, 1.0f);
         dawn.Ambient    = XMFLOAT4(0.50f, 0.48f, 0.62f, 1.0f);
         dawn.FogColor   = XMFLOAT4(0.97f, 0.68f, 0.54f, 1.0f);   // 空の地平線色に寄せる
-        dawn.FogStart   = 25.0f;  dawn.FogEnd = 65.0f;
-        dawn.Saturation = 1.10f;  dawn.Contrast = 1.02f;
+        dawn.FogStart   = 50.0f;  dawn.FogEnd = 135.0f;
+        dawn.Saturation = 1.18f;  dawn.Contrast = 1.06f;
         dawn.ShadowTint[0] = 0.94f; dawn.ShadowTint[1] = 0.94f; dawn.ShadowTint[2] = 1.08f;
         dawn.HighlightTint[0] = 1.08f; dawn.HighlightTint[1] = 1.02f; dawn.HighlightTint[2] = 0.94f;
         dawn.Zenith[0] = 0.30f; dawn.Zenith[1] = 0.42f; dawn.Zenith[2] = 0.78f;
@@ -63,11 +63,11 @@ namespace {
         day.FogColor   = RenderConstants::DefaultLight::LIGHT_FOG_COLOR;
         day.FogStart   = RenderConstants::DefaultLight::FOG_START;
         day.FogEnd     = RenderConstants::DefaultLight::FOG_END;
-        day.Saturation = 1.05f;  day.Contrast = 1.0f;
-        day.ShadowTint[0] = 0.96f; day.ShadowTint[1] = 0.98f; day.ShadowTint[2] = 1.06f;
-        day.HighlightTint[0] = 1.04f; day.HighlightTint[1] = 1.02f; day.HighlightTint[2] = 0.98f;
-        day.Zenith[0] = 0.16f; day.Zenith[1] = 0.40f; day.Zenith[2] = 0.85f;
-        day.Horizon[0] = 0.66f; day.Horizon[1] = 0.82f; day.Horizon[2] = 0.96f;
+        day.Saturation = 1.20f;  day.Contrast = 1.08f;
+        day.ShadowTint[0] = 0.92f; day.ShadowTint[1] = 0.95f; day.ShadowTint[2] = 1.12f;
+        day.HighlightTint[0] = 1.06f; day.HighlightTint[1] = 1.03f; day.HighlightTint[2] = 0.96f;
+        day.Zenith[0] = 0.14f; day.Zenith[1] = 0.44f; day.Zenith[2] = 0.92f;
+        day.Horizon[0] = 0.56f; day.Horizon[1] = 0.80f; day.Horizon[2] = 0.98f;
         day.SunColor[0] = 1.00f; day.SunColor[1] = 0.94f; day.SunColor[2] = 0.80f;
         day.StarAmount = 0.0f; day.CloudBright = 1.15f;
 
@@ -77,8 +77,8 @@ namespace {
         sun.Diffuse    = XMFLOAT4(1.00f, 0.66f, 0.38f, 1.0f);
         sun.Ambient    = XMFLOAT4(0.55f, 0.42f, 0.52f, 1.0f);
         sun.FogColor   = XMFLOAT4(0.95f, 0.50f, 0.32f, 1.0f);   // 空の地平線色に寄せる
-        sun.FogStart   = 25.0f;  sun.FogEnd = 70.0f;
-        sun.Saturation = 1.15f;  sun.Contrast = 1.05f;
+        sun.FogStart   = 50.0f;  sun.FogEnd = 140.0f;
+        sun.Saturation = 1.22f;  sun.Contrast = 1.08f;
         sun.ShadowTint[0] = 0.92f; sun.ShadowTint[1] = 0.90f; sun.ShadowTint[2] = 1.10f;
         sun.HighlightTint[0] = 1.10f; sun.HighlightTint[1] = 1.00f; sun.HighlightTint[2] = 0.88f;
         sun.Zenith[0] = 0.28f; sun.Zenith[1] = 0.24f; sun.Zenith[2] = 0.56f;
@@ -92,8 +92,8 @@ namespace {
         night.Diffuse    = XMFLOAT4(0.22f, 0.28f, 0.48f, 1.0f);
         night.Ambient    = XMFLOAT4(0.15f, 0.19f, 0.36f, 1.0f);
         night.FogColor   = XMFLOAT4(0.05f, 0.085f, 0.20f, 1.0f);   // 空の地平線色と一致
-        night.FogStart   = 14.0f;  night.FogEnd = 48.0f;
-        night.Saturation = 0.95f;  night.Contrast = 1.10f;
+        night.FogStart   = 28.0f;  night.FogEnd = 85.0f;
+        night.Saturation = 1.02f;  night.Contrast = 1.10f;
         night.ShadowTint[0] = 0.85f; night.ShadowTint[1] = 0.92f; night.ShadowTint[2] = 1.18f;
         night.HighlightTint[0] = 0.95f; night.HighlightTint[1] = 1.00f; night.HighlightTint[2] = 1.08f;
         night.Zenith[0] = 0.010f; night.Zenith[1] = 0.020f; night.Zenith[2] = 0.075f;
