@@ -155,7 +155,8 @@ void LoadingScene::Init()
 
     if (m_TotalTasks > 0) {
         unsigned int hw = std::thread::hardware_concurrency();
-        unsigned int threadCount = std::clamp(hw == 0 ? 2u : hw, 2u, 4u);
+        // 8本で、一番重い1件（ボス曲の展開）が全体の時間を決めるところまで縮む（これ以上は効果なし）
+        unsigned int threadCount = std::clamp(hw == 0 ? 2u : hw, 2u, 8u);
         threadCount = (std::min)(threadCount, (unsigned int)m_TotalTasks);
         m_Workers.reserve(threadCount);
         for (unsigned int i = 0; i < threadCount; ++i) {

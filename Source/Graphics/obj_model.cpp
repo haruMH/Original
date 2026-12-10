@@ -2,10 +2,51 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
+#include <filesystem>
+#include <unordered_map>
+#include <wrl/client.h>
+#include <algorithm>
+#include <charconv>
+#include <string_view>
 
 using namespace DirectX;
 
 namespace {
+    // 読んだテクスチャはパスごとに覚え、全モデルで共有する（同じ画像をモデルごとに読み直さない）。
+    // 呼ぶのはGPUへ渡すメインスレッドだけなので排他は不要。
+    std::unordered_map<std::string, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> g_SharedTextures;
+
+    // *out には参照を1つ増やして渡すので、呼び出し側は今まで通り Release する
+    void LoadSharedTexture(const std::string& path, ID3D11ShaderResourceView** out)
+    {
+        *out = nullptr;
+        auto& cached = g_SharedTextures[std::filesystem::path(path).lexically_normal().generic_string()];
+        if (!cached) Renderer::CreateTexture(path.c_str(), cached.GetAddressOf());
+        if (cached) cached.CopyTo(out);
+    }
+
+    // OBJの解析用。行ごとに istringstream を作ると、読み込みスレッド同士がロックを取り合って
+    // 遅くなりやすいので、ロックを使わない切り出しと from_chars で読む。
+    std::string_view NextToken(std::string_view& s)   // 次の語を返して s を進める（無ければ空）
+    {
+        const char* const spaces = " \t\r\v\f";
+        const size_t begin = s.find_first_not_of(spaces);
+        if (begin == std::string_view::npos) { s = {}; return {}; }
+        const size_t end = (std::min)(s.find_first_of(spaces, begin), s.size());
+        const std::string_view token = s.substr(begin, end - begin);
+        s.remove_prefix(end);
+        return token;
+    }
+
+    template <class T>
+    T ToNumber(std::string_view token)   // 読めなければ 0
+    {
+        if (!token.empty() && token.front() == '+') token.remove_prefix(1);
+        T value{};
+        std::from_chars(token.data(), token.data() + token.size(), value);
+        return value;
+    }
+
     // 自然物用の軽いピクセルシェーダー（初めて必要になった時に読み込み、全モデルで共有する）
     ID3D11PixelShader* g_FoliagePS = nullptr;
     bool               g_FoliageTried = false;
@@ -151,10 +192,15 @@ bool ObjModel::ParseCPU(const std::string& objPathIn, const std::string& mtlPath
     outData.useFoliageShader = (objPath.find("/nature/") != std::string::npos);
     outData.useNormalMap = (objPath.find("/medieval/") != std::string::npos);
 
-    std::ifstream file(objPath);
+    std::ifstream file(objPath, std::ios::binary);
     if (!file.is_open()) {
         return false;
     }
+    // まとめて読んでから行に切り出す（1文字ずつの読み出しを避ける）
+    file.seekg(0, std::ios::end);
+    std::string text(static_cast<size_t>(file.tellg()), '\0');
+    file.seekg(0, std::ios::beg);
+    file.read(text.data(), text.size());
 
     // ディレクトリパス抽出
     std::string dir = "";
@@ -187,17 +233,18 @@ bool ObjModel::ParseCPU(const std::string& objPathIn, const std::string& mtlPath
     std::string curMatName;
     size_t subStart = 0;
 
-    std::string line;
-    while (std::getline(file, line)) {
+    std::vector<std::string_view> faceTokens;
+    std::string_view rest(text);
+    while (!rest.empty()) {
+        const size_t eol = rest.find('\n');
+        std::string_view line = rest.substr(0, eol);
+        rest.remove_prefix(eol == std::string_view::npos ? rest.size() : eol + 1);
         if (line.empty() || line[0] == '#') continue;
 
-        std::istringstream iss(line);
-        std::string tag;
-        iss >> tag;
+        const std::string_view tag = NextToken(line);
 
         if (tag == "mtllib" && mtlPath.empty()) {
-            std::string mtlFileName;
-            iss >> mtlFileName;
+            const std::string mtlFileName(NextToken(line));
             ObjModel tmp;
             tmp.LoadMtl(dir + mtlFileName, materials, textureFileName, matTex);
             for (const auto& kv : tmp.m_MatNormal) {
@@ -206,8 +253,7 @@ bool ObjModel::ParseCPU(const std::string& objPathIn, const std::string& mtlPath
             outData.textureFileName = textureFileName;
             outData.matTex = matTex;
         } else if (tag == "usemtl") {
-            std::string matName;
-            iss >> matName;
+            const std::string matName(NextToken(line));
             if (vertices.size() > subStart) {
                 ranges.push_back({ curMatName, subStart, vertices.size() - subStart });
             }
@@ -220,47 +266,43 @@ bool ObjModel::ParseCPU(const std::string& objPathIn, const std::string& mtlPath
                 currentDiffuse = XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
             }
         } else if (tag == "v") {
-            float x, y, z;
-            iss >> x >> y >> z;
+            const float x = ToNumber<float>(NextToken(line));
+            const float y = ToNumber<float>(NextToken(line));
+            const float z = ToNumber<float>(NextToken(line));
             positions.push_back(XMFLOAT3(x, y, z));
         } else if (tag == "vt") {
-            float u, v;
-            iss >> u >> v;
+            const float u = ToNumber<float>(NextToken(line));
+            const float v = ToNumber<float>(NextToken(line));
             texCoords.push_back(XMFLOAT2(u, 1.0f - v));
         } else if (tag == "vn") {
-            float nx, ny, nz;
-            iss >> nx >> ny >> nz;
+            const float nx = ToNumber<float>(NextToken(line));
+            const float ny = ToNumber<float>(NextToken(line));
+            const float nz = ToNumber<float>(NextToken(line));
             normals.push_back(XMFLOAT3(nx, ny, nz));
         } else if (tag == "f") {
-            std::vector<std::string> faceTokens;
-            std::string token;
-            while (iss >> token) {
+            faceTokens.clear();
+            for (std::string_view token = NextToken(line); !token.empty(); token = NextToken(line)) {
                 faceTokens.push_back(token);
             }
 
             if (faceTokens.size() < 3) continue;
 
-            auto parseVertex = [&](const std::string& str) -> VERTEX_3D {
+            auto parseVertex = [&](std::string_view str) -> VERTEX_3D {
                 VERTEX_3D v = {};
                 v.Diffuse = currentDiffuse;
                 v.Tangent = XMFLOAT3(1.0f, 0.0f, 0.0f);
 
+                // "v" / "v/vt" / "v//vn" / "v/vt/vn"（空の欄は 0 のまま）
                 int vIdx = 0, vtIdx = 0, vnIdx = 0;
-                size_t firstSlash = str.find('/');
-                if (firstSlash == std::string::npos) {
-                    vIdx = std::stoi(str);
-                } else {
-                    vIdx = std::stoi(str.substr(0, firstSlash));
-                    size_t secondSlash = str.find('/', firstSlash + 1);
-                    if (secondSlash == std::string::npos) {
-                        vtIdx = std::stoi(str.substr(firstSlash + 1));
+                const size_t firstSlash = str.find('/');
+                vIdx = ToNumber<int>(str.substr(0, firstSlash));
+                if (firstSlash != std::string_view::npos) {
+                    const size_t secondSlash = str.find('/', firstSlash + 1);
+                    if (secondSlash == std::string_view::npos) {
+                        vtIdx = ToNumber<int>(str.substr(firstSlash + 1));
                     } else {
-                        if (secondSlash > firstSlash + 1) {
-                            vtIdx = std::stoi(str.substr(firstSlash + 1, secondSlash - firstSlash - 1));
-                        }
-                        if (secondSlash + 1 < str.length()) {
-                            vnIdx = std::stoi(str.substr(secondSlash + 1));
-                        }
+                        vtIdx = ToNumber<int>(str.substr(firstSlash + 1, secondSlash - firstSlash - 1));
+                        vnIdx = ToNumber<int>(str.substr(secondSlash + 1));
                     }
                 }
 
@@ -302,6 +344,7 @@ bool ObjModel::ParseCPU(const std::string& objPathIn, const std::string& mtlPath
 
     outData.ranges = std::move(ranges);
     outData.vertices = std::move(vertices);
+
     return !outData.vertices.empty();
 }
 
@@ -363,7 +406,7 @@ bool ObjModel::BuildFromParsed(const ParsedData& data)
         if (!tf.is_open()) {
             texPath = ResolveAssetPath("Assets/model/Textures/colormap.png");
         }
-        Renderer::CreateTexture(texPath.c_str(), &m_TextureSRV);
+        LoadSharedTexture(texPath, &m_TextureSRV);
     }
 
     // マテリアルごとのテクスチャを解決して、描画範囲（SubMesh）を作る。
@@ -386,7 +429,7 @@ bool ObjModel::BuildFromParsed(const ParsedData& data)
                     std::ifstream tf2(p);
                     if (tf2.is_open()) {
                         ID3D11ShaderResourceView* srv = nullptr;
-                        Renderer::CreateTexture(p.c_str(), &srv);
+                        LoadSharedTexture(p, &srv);
                         if (srv) {
                             m_ExtraTextures.push_back(srv);
                             loaded[it->second] = srv;
@@ -407,7 +450,7 @@ bool ObjModel::BuildFromParsed(const ParsedData& data)
                         std::ifstream nf(np);
                         if (nf.is_open()) {
                             ID3D11ShaderResourceView* nsrv = nullptr;
-                            Renderer::CreateTexture(np.c_str(), &nsrv);   // 同名の .dds(BC7)があればそれを読む
+                            LoadSharedTexture(np, &nsrv);   // 同名の .dds(BC7)があればそれを読む
                             if (nsrv) {
                                 m_ExtraTextures.push_back(nsrv);
                                 loaded["N:" + nIt->second] = nsrv;
