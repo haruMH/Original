@@ -141,11 +141,11 @@ void Camera::Update()
         m_Target.z = desiredTarget.z;
 
         float diffTgtY = fabsf(desiredTarget.y - m_Target.y);
-        float dynamicSmooth = (std::min)(0.55f, Constants::Camera::VERTICAL_SMOOTH + diffTgtY * 0.65f);
+        float dynamicSmooth = (std::min)(0.55f, Constants::Camera::VERTICAL_SMOOTH + diffTgtY * 0.1f);
         m_Position.y += (desiredPos.y - m_Position.y) * dynamicSmooth;
         m_Target.y   += (desiredTarget.y - m_Target.y) * dynamicSmooth;
 
-        const float maxVerticalLag = 0.35f;
+        const float maxVerticalLag = 1.5f;
         float remainDiff = desiredTarget.y - m_Target.y;
         if (remainDiff > maxVerticalLag) {
             float push = remainDiff - maxVerticalLag;

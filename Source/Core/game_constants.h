@@ -23,8 +23,8 @@ namespace Constants
 
         // プレイヤー追従・距離・オフセット
         const float DEFAULT_DISTANCE        = 2.55f;              // プレイヤーとカメラの基準距離
-        const float HEIGHT_OFFSET           = 0.95f;              // プレイヤー基準のカメラ高さオフセット
-        const float TARGET_HEIGHT_OFFSET    = 1.18f;              // プレイヤー注視点（胸元）の高さオフセット
+        const float HEIGHT_OFFSET           = 0.65f;              // プレイヤー基準のカメラ高さオフセット
+        const float TARGET_HEIGHT_OFFSET    = 0.75f;              // プレイヤー注視点（胸元）の高さオフセット
         const float SHOULDER_OFFSET_RIGHT   = 0.82f;              // 右肩越しオフセット（プレイヤーを画面左寄りに配置）
 
         // 初期角度（ラジアン）
@@ -52,7 +52,7 @@ namespace Constants
         const float SHAKE_DAMPING           = 0.7f;               // 毎フレームの振動減衰率 (0.0〜1.0)
 
         // 垂直方向追従のスムージング（歩行揺れ・接地バウンスによるカメラのガタつき吸収: 0.0=追従なし, 1.0=即時）
-        const float VERTICAL_SMOOTH         = 0.05f;
+        const float VERTICAL_SMOOTH         = 0.10f;
 
         // フリーカメラ（プレイヤー不在時 / デバッグ用）
         const float FREE_CAM_MOVE_SPEED     = 0.15f;              // フリーカメラ移動速度
@@ -79,7 +79,7 @@ namespace Constants
         const float MOVE_TILT_ROLL          = 0.05f;    // 左右移動（A/D）時のバンク傾き角（過剰な傾き・カメラ揺れを抑制）
         const float MOVE_TILT_PITCH         = 0.20f;    // 前進時の前傾姿勢角度
         const float MOVE_TILT_SPRING_K      = 0.15f;    // 傾き復元のばね係数
-        const float MOVE_TILT_DAMPING       = 0.85f;    // 傾き復元の減衰係数（ブレを抑制）
+        const float MOVE_TILT_DAMPING       = 0.05f;    // 傾き復元の減衰係数（ブレを抑制）
 
         // スプリング物理（もちもち変形演出用）
         const float SPRING_K                = 0.18f;    // ばね定数（復元力の強さ）
