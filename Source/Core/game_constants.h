@@ -365,15 +365,37 @@ namespace Constants
         constexpr float MAGNETIC_BULLET_ATTRACT      = 0.02f; // 磁力旋回弾の吸引力
     }
 
+    // 髪の揺れ(スプリングボーン)の回転角の上限
+    // 髪ボーンを曲げすぎると髪が体・袖に食い込むため、測定値(tools/hair_rig/measure_hair_limits.py)より小さめに設定
+    namespace HairSway
+    {
+        const int   CHAIN_BONES = 5;                                          // 1束のボーン数(根元→先端)
+        const float LEVEL_RATIO[CHAIN_BONES] = { 0.0f, 0.35f, 0.6f, 0.8f, 1.0f }; // 先端ボーンを1とした各ボーンの角度の割合(根元は回さない)
+        // 先端ボーンの最大角度(度)。向きは束ごとの放射方向(頭の中心から外向き)が基準
+        const float MAX_ANGLE_OUT_DEG  = 10.0f;   // 外向き(体から離れる方向)
+        const float MAX_ANGLE_SIDE_DEG = 2.5f;    // 横方向(隣の束へ)
+        const float MAX_ANGLE_IN_DEG   = 1.0f;    // 内向き(体に近づく方向)
+        // スプリングボーン(髪の振り子運動)の調整値
+        const float STIFFNESS_HZ  = 2.0f;     // 髪のこしの強さ(大きいほど戻りが速い)
+        const float DAMPING_RATIO = 0.35f;    // 減衰(大きいほど揺れが早く収まる)
+        const float MAX_ACCEL     = 40.0f;    // 体の加速度の上限[m/s^2]。急な動きやワープで髪が暴れないように
+        const float GRAVITY       = 9.8f;     // 髪が垂れ下がる重力[m/s^2]
+        const float IDLE_YAW_TRIM_DEG = 10.0f;      // 髪入りモデルの待機(idleクリップ)だけ左へ回す角度。待機で右を向いて見えるときに調整(0で無効)
+        const float STAFF_GRIP_OFFSET_Y = -0.045f;  // 髪入りモデルの杖の握り位置: 中指付け根ボーンから手首側へずらす量(モデル空間。手のひらの中心)
+        const bool  USE_HAIR_MODEL = true;    // true: 髪ボーン入りの witch_girl_hair.glb をプレイヤーに使う(無ければ majo_anime01.glb)。false で従来モデルに戻す
+    }
+
     // デバッグ・テスト用パラメータ
     namespace Debug
     {
 #ifdef NDEBUG
         const bool  START_FROM_BOSS         = true;    // リリース時は強制的に通常ステージから開始
         const bool  INVINCIBLE_PLAYER       = false;    // リリース時は無敵化を強制無効
+        const bool  SKIP_TITLE_TO_HUB       = false;    // リリース時はタイトルを経由する
 #else
         const bool  START_FROM_BOSS         = true;   // 通常ステージからスタート（ボス戦直行テスト時はtrue）
         const bool  INVINCIBLE_PLAYER       = false;    // trueにするとプレイヤーが無敵になります（テスト用）
+        const bool  SKIP_TITLE_TO_HUB       = true;     // true: タイトルを飛ばして拠点(HUB)から開始（テスト用）
 #endif
     }
 }

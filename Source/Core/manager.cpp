@@ -180,7 +180,7 @@ void Manager::Init()
 
     // 最初はロード画面を経由してタイトルシーンへ
     m_SceneTransitionRequested = false;
-    StartLoadingScene(Scene::TITLE);
+    StartLoadingScene(Constants::Debug::SKIP_TITLE_TO_HUB ? Scene::HUB : Scene::TITLE);
 }
 
 // ─────────────────────────────────────────────
