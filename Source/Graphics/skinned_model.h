@@ -67,6 +67,9 @@ public:
     void SetIKFrame(int hipsNode, int leftArmNode, int rightArmNode);
     void SetArmIK(int slot, int upperNode, int lowerNode, int endNode,
                   const DirectX::XMFLOAT3& target, const DirectX::XMFLOAT3& poleDir, float weight);
+    // 両手の握り: 指の付け根の並び(小指→人差し指)を、右拳→左拳の軸へ向ける。腕IKのslot0=右 slot1=左が前提
+    // 指ボーンは { 人差し指1, 人差し指3, 小指1, 小指3 } の順
+    void SetGripAlign(const int (&rightFingers)[4], const int (&leftFingers)[4], float weight);
 
     // pass: 0=通常 1=シャドウ 2=アウトライン。world はモデルの足元を原点とした行列
     void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);
@@ -104,6 +107,7 @@ private:
     void SamplePose(int clip, float time, Pose& out) const;
     void BuildBones(const Pose& pose);
     void ApplyArmIK(std::vector<DirectX::XMMATRIX>& global) const;
+    void ApplyGripAlign(std::vector<DirectX::XMMATRIX>& global) const;
     void RotateSubtree(std::vector<DirectX::XMMATRIX>& global, int root, DirectX::FXMVECTOR pivot,
                        DirectX::FXMVECTOR from, DirectX::FXMVECTOR to, float weight = 1.0f) const;
 
@@ -115,6 +119,8 @@ private:
     };
     ArmIK m_ArmIK[2];
     int   m_IKHips = -1, m_IKLArm = -1, m_IKRArm = -1;
+    int   m_GripNodes[2][4] = { { -1, -1, -1, -1 }, { -1, -1, -1, -1 } };   // [0]=右手 [1]=左手
+    float m_GripWeight = 0.0f;
 
     bool m_Loaded = false;
     std::vector<Node>   m_Nodes;

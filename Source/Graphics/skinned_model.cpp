@@ -555,6 +555,7 @@ void SkinnedModel::ClearProceduralOffsets()
     std::fill(m_ProcTrans.begin(), m_ProcTrans.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
     std::fill(m_ClipWeight.begin(), m_ClipWeight.end(), 1.0f);
     for (auto& ik : m_ArmIK) ik.weight = 0.0f;
+    m_GripWeight = 0.0f;
     m_HasProcOffsets = false;
 }
 
@@ -596,6 +597,48 @@ void SkinnedModel::SetArmIK(int slot, int upperNode, int lowerNode, int endNode,
     ik.upper = upperNode; ik.lower = lowerNode; ik.end = endNode;
     ik.target = target; ik.pole = poleDir;
     ik.weight = (std::max)(0.0f, (std::min)(1.0f, weight));
+}
+
+void SkinnedModel::SetGripAlign(const int (&rightFingers)[4], const int (&leftFingers)[4], float weight)
+{
+    for (int i = 0; i < 4; ++i) {
+        m_GripNodes[0][i] = rightFingers[i];
+        m_GripNodes[1][i] = leftFingers[i];
+    }
+    m_GripWeight = (std::max)(0.0f, (std::min)(1.0f, weight));
+}
+
+void SkinnedModel::ApplyGripAlign(std::vector<XMMATRIX>& g) const
+{
+    if (m_GripWeight <= 0.001f) return;
+    const int n = (int)g.size();
+    for (int s = 0; s < 2; ++s) {
+        const ArmIK& ik = m_ArmIK[s];
+        if (ik.lower < 0 || ik.lower >= n || ik.end < 0 || ik.end >= n) return;
+        for (int node : m_GripNodes[s]) if (node < 0 || node >= n) return;
+    }
+    auto fist = [&](int s) {
+        XMVECTOR sum = XMVectorZero();
+        for (int node : m_GripNodes[s]) sum = XMVectorAdd(sum, g[node].r[3]);
+        return XMVectorScale(sum, 0.25f);
+    };
+    auto knuckle = [&](int s) { return XMVectorSubtract(g[m_GripNodes[s][0]].r[3], g[m_GripNodes[s][2]].r[3]); };
+
+    // 手首を回すと拳の中心が少し動くので、2回かけて軸を合わせ直す
+    for (int pass = 0; pass < 2; ++pass) {
+        const XMVECTOR axis = XMVector3Normalize(XMVectorSubtract(fist(1), fist(0)));
+        for (int s = 0; s < 2; ++s) {
+            const ArmIK& ik = m_ArmIK[s];
+            if (pass == 0) {
+                // ひねりの半分は前腕で受けて、手首がねじ切れて見えないようにする
+                const XMVECTOR elbow = g[ik.lower].r[3];
+                const XMVECTOR fa = XMVector3Normalize(XMVectorSubtract(g[ik.end].r[3], elbow));
+                auto perp = [&](FXMVECTOR v) { return XMVectorSubtract(v, XMVectorScale(fa, XMVectorGetX(XMVector3Dot(v, fa)))); };
+                RotateSubtree(g, ik.lower, elbow, perp(knuckle(s)), perp(axis), m_GripWeight * 0.5f);
+            }
+            RotateSubtree(g, ik.end, g[ik.end].r[3], knuckle(s), axis, m_GripWeight);
+        }
+    }
 }
 
 // root 以下のノードを、pivot を中心に from 方向が to 方向へ向くよう回転させる（global は IK 用の作業行列）
@@ -682,6 +725,7 @@ void SkinnedModel::ApplyArmIK(std::vector<XMMATRIX>& g) const
         const XMVECTOR goal = XMVectorAdd(A, XMVectorScale(dir, d));
         RotateSubtree(g, ik.lower, b1, XMVectorSubtract(c1, b1), XMVectorSubtract(goal, elbow), ik.weight);
     }
+    ApplyGripAlign(g);
 }
 
 void SkinnedModel::Update(float dt)
