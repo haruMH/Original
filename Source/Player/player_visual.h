@@ -67,6 +67,13 @@ private:
     float m_IdleTrim = 0.0f;   // 待機クリップ中だけ1に近づく(待機の向きの微調整を急に切り替えないため)
     int   m_FistNodes[4] = { -1, -1, -1, -1 };   // 右手の握り中心を求める指ボーン
     float m_IdleGrip = 0.0f;  // 待機で杖の柄を握る右腕IKの効き(0〜1)
+    float m_TiltScale = 1.0f; // 移動の体の傾きを見た目に反映する割合(立ち止まると0へ)
+    int   m_NeckNode = -1;
+    int   m_FootNodes[2] = { -1, -1 };   // 左足・右足(走りの位相を取る)
+    int   m_LeftFistNodes[4] = { -1, -1, -1, -1 };   // 左手の握り中心を求める指ボーン
+    float m_RunCarry = 0.0f;  // 両手の構え方: 0=ジャンプ等の構え 1=走りの抱え持ち
+    float m_ArmSwing = 0.0f;  // 走りの位相(-1〜1。+は右足が前)
+    DirectX::XMFLOAT3 m_LeftWristRot = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);   // 左手首の回転補正(なまらせた値)
     float m_HipsYawComp = DirectX::XM_PIDIV2;  // 走り・杖構え時に腰へ足すyaw補正。腰の静止回転が-90度の骨(witch_girl.glb系)用。静止回転が単位のモデルは0
     float   m_ProcAnimTime = 0.0f;
 
