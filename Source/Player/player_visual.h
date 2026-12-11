@@ -65,7 +65,9 @@ private:
     DirectX::XMFLOAT3 m_ProcCurRot[PB_COUNT] = {};
     DirectX::XMFLOAT3 m_ProcCurHipsOffset = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
     float m_IdleTrim = 0.0f;   // 待機クリップ中だけ1に近づく(待機の向きの微調整を急に切り替えないため)
-    float m_HipsYawComp = DirectX::XM_PIDIV2;   // 走り・杖構え時に腰へ足すyaw補正。腰の静止回転が-90度の骨(witch_girl.glb系)用。静止回転が単位のモデルは0
+    int   m_FistNodes[4] = { -1, -1, -1, -1 };   // 右手の握り中心を求める指ボーン
+    float m_IdleGrip = 0.0f;  // 待機で杖の柄を握る右腕IKの効き(0〜1)
+    float m_HipsYawComp = DirectX::XM_PIDIV2;  // 走り・杖構え時に腰へ足すyaw補正。腰の静止回転が-90度の骨(witch_girl.glb系)用。静止回転が単位のモデルは0
     float   m_ProcAnimTime = 0.0f;
 
 public:

@@ -380,8 +380,7 @@ namespace Constants
         const float DAMPING_RATIO = 0.35f;    // 減衰(大きいほど揺れが早く収まる)
         const float MAX_ACCEL     = 40.0f;    // 体の加速度の上限[m/s^2]。急な動きやワープで髪が暴れないように
         const float GRAVITY       = 9.8f;     // 髪が垂れ下がる重力[m/s^2]
-        const float IDLE_YAW_TRIM_DEG = 10.0f;      // 髪入りモデルの待機(idleクリップ)だけ左へ回す角度。待機で右を向いて見えるときに調整(0で無効)
-        const float STAFF_GRIP_OFFSET_Y = -0.045f;  // 髪入りモデルの杖の握り位置: 中指付け根ボーンから手首側へずらす量(モデル空間。手のひらの中心)
+        const float IDLE_YAW_TRIM_DEG = -20.0f;     // 髪入りモデルの待機(idleクリップ)だけ体を回す角度。正で右、負で左(0で無効)。肩越しカメラの初期位置で門の中央を向く値
         const bool  USE_HAIR_MODEL = true;    // true: 髪ボーン入りの witch_girl_hair.glb をプレイヤーに使う(無ければ majo_anime01.glb)。false で従来モデルに戻す
     }
 

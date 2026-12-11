@@ -54,6 +54,13 @@ namespace {
     const DirectX::XMFLOAT3 RUN_L_POLE(-0.75f, -0.60f, -0.30f); // 左肘の向き
     const float RUN_STAFF_TOP_ABOVE_GRIP = 0.78f;   // 右手から杖の先端(宝石)までの長さ[m]
 
+    const float STAFF_SHAFT_X = 0.0124f;    // 杖モデルの柄の中心軸のX(モデル空間。原点からのずれ)
+
+    // --- 待機(髪入りモデル): 立てた杖の柄(地面から約1.0m。頭飾りの下)を右手で握る ---
+    const DirectX::XMFLOAT3 IDLE_R_HAND(1.30f, -1.00f, 0.85f);      // 右手首: 腰の高さの斜め前
+    const DirectX::XMFLOAT3 IDLE_R_POLE(0.10f, -1.00f, -0.60f);     // 右肘の向き(真下・後ろ)
+    const DirectX::XMFLOAT3 IDLE_R_WRIST(-0.72f, -0.02f, 0.53f);    // 手首の回転補正[rad]。拳の握りを鉛直にする
+
     // --- ガード(杖を体の前で斜め横に構えて魔力障壁を張る)の両手IK目標 ---
     const DirectX::XMFLOAT3 GUARD_R_HAND( 0.75f,  0.25f,  1.45f);
     const DirectX::XMFLOAT3 GUARD_L_HAND(-0.75f, -0.35f,  1.45f);
@@ -133,6 +140,9 @@ void PlayerVisual::Init()
             m_LeftHandNode = m_Model.FindNode(k);
             if (m_LeftHandNode >= 0) break;
         }
+        const char* fistNames[4] = { "mixamorig:RightHandIndex1", "mixamorig:RightHandIndex3",
+                                     "mixamorig:RightHandPinky1", "mixamorig:RightHandPinky3" };
+        for (int i = 0; i < 4; ++i) m_FistNodes[i] = m_Model.FindNode(fistNames[i]);
         LOG_INFO("[PlayerVisual] Staff loaded! RightHandNode=%d LeftHandNode=%d\n", m_RightHandNode, m_LeftHandNode);
     } else {
         LOG_INFO("[PlayerVisual] Failed to load staff: %s\n", staffPath.c_str());
@@ -432,6 +442,7 @@ void PlayerVisual::Update()
             // クリップあり時: 待機中のみ右腕を外へ伸ばし、走行・ジャンプ・着地・ガードは両手IKで杖を構えつつプロシージャルに躍動感を出す
             XMFLOAT3 targetRot[PB_COUNT] = {};
             XMFLOAT3 targetHips(0.0f, 0.0f, 0.0f);
+            bool idleGrip = false;
             PlayerMovement* mv = m_Owner->GetMovementModule();
             const bool airborne = mv && mv->IsJumping();
             const float vy = mv ? mv->GetVelocityY() : 0.0f;
@@ -514,8 +525,13 @@ void PlayerVisual::Update()
                 targetRot[PB_R_LEG].x   +=  0.65f * landCurve;
                 targetHips.y = -0.14f * landCurve;
             } else if (clip == m_ClipIdle && st == PlayerState::IDLE) {
-                targetRot[PB_R_ARM]     = XMFLOAT3(-0.22f, 0.0f,  0.38f);
-                targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f, -0.25f);
+                if (m_Model.HasHairSway()) {
+                    idleGrip = true;                    // 右腕は下のIKで柄を握る
+                    targetRot[PB_R_HAND] = IDLE_R_WRIST;
+                } else {
+                    targetRot[PB_R_ARM]     = XMFLOAT3(-0.22f, 0.0f,  0.38f);
+                    targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f, -0.25f);
+                }
                 targetRot[PB_L_ARM]     = XMFLOAT3( 0.0f,  0.0f, -0.25f);
             } else if (isRunning) {
                 targetRot[PB_SPINE] = XMFLOAT3( RUN_LEAN, 0.0f, 0.0f);
@@ -580,8 +596,14 @@ void PlayerVisual::Update()
                 rHand.y += handOffsetY;
                 lHand.y += handOffsetY;
             }
+            // 右腕は待機の握りと走り等の構えを rb で受け渡す
+            m_IdleGrip += ((idleGrip ? 1.0f : 0.0f) - m_IdleGrip) * 0.12f;
+            const float rWeight = rb + (1.0f - rb) * m_IdleGrip;
+            const float runRate = (rWeight > 0.001f) ? rb / rWeight : 1.0f;
+            XMStoreFloat3(&rHand, XMVectorLerp(XMLoadFloat3(&IDLE_R_HAND), XMLoadFloat3(&rHand), runRate));
+            XMStoreFloat3(&rPole, XMVectorLerp(XMLoadFloat3(&IDLE_R_POLE), XMLoadFloat3(&rPole), runRate));
             m_Model.SetArmIK(0, m_ProcNodes[PB_R_ARM], m_ProcNodes[PB_R_FOREARM], m_ProcNodes[PB_R_HAND],
-                             rHand, rPole, rb);
+                             rHand, rPole, rWeight);
             m_Model.SetArmIK(1, m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_L_FOREARM], m_LeftWristNode,
                              lHand, lPole, rb);
 
@@ -816,7 +838,7 @@ XMMATRIX PlayerVisual::ComputeModelWorld() const
     return XMMatrixTranslation(0.0f, modelCenterY, 0.0f)        // 体の中心（または足元）を原点へ
          * XMMatrixScaling(sc, sc, sc)
          * XMMatrixRotationY(XM_PI)
-         * XMMatrixRotationY(-XMConvertToRadians(Constants::HairSway::IDLE_YAW_TRIM_DEG) * (m_Model.HasHairSway() ? m_IdleTrim : 0.0f))
+         * XMMatrixRotationY(XMConvertToRadians(Constants::HairSway::IDLE_YAW_TRIM_DEG) * (m_Model.HasHairSway() ? m_IdleTrim : 0.0f))
          * XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z)
          * XMMatrixTranslation(pos.x, worldY, pos.z);
 }
@@ -847,9 +869,11 @@ void PlayerVisual::DrawModel(int pass)
         XMMATRIX handMat = (m_RightHandNode >= 0)
             ? m_Model.GetNodeMatrix(m_RightHandNode)
             : XMMatrixTranslation(0.45f / (std::max)(sc, 0.0001f), -0.05f / (std::max)(sc, 0.0001f), 0.08f / (std::max)(sc, 0.0001f));
-        // 髪入りモデルは、手のひらの中心(中指付け根ボーンの手首側)を杖の握りにする
-        if (m_RightHandNode >= 0 && m_Model.HasHairSway()) {
-            handMat = XMMatrixTranslation(0.0f, Constants::HairSway::STAFF_GRIP_OFFSET_Y, 0.0f) * handMat;
+        // 髪入りモデルは、握り拳の中心(人差し指・小指の付け根と第二関節の平均)を杖の軸が通る点にする
+        if (m_Model.HasHairSway() && m_FistNodes[0] >= 0 && m_FistNodes[1] >= 0 && m_FistNodes[2] >= 0 && m_FistNodes[3] >= 0) {
+            XMVECTOR sum = XMVectorZero();
+            for (int node : m_FistNodes) sum = XMVectorAdd(sum, m_Model.GetNodeMatrix(node).r[3]);
+            handMat.r[3] = XMVectorScale(sum, 0.25f);
         }
         XMVECTOR rPos = (handMat * modelWorld).r[3];
         const XMFLOAT3 rot = m_Owner->GetRotation();
@@ -889,7 +913,7 @@ void PlayerVisual::DrawModel(int pass)
 
         XMVECTOR pos = XMVectorLerp(idlePos, runPos, m_StaffRunBlend);
         XMVECTOR q   = XMQuaternionSlerp(idleQuat, runQuat, m_StaffRunBlend);
-        XMMATRIX staffWorld = XMMatrixTranslation(0.0f, -m_StaffModel.GetBindCenterY(), 0.0f)
+        XMMATRIX staffWorld = XMMatrixTranslation(-STAFF_SHAFT_X, -m_StaffModel.GetBindCenterY(), 0.0f)
                             * XMMatrixScaling(staffWorldSc * 0.52f, staffWorldSc, staffWorldSc * 0.52f)
                             * XMMatrixRotationQuaternion(q)
                             * XMMatrixTranslationFromVector(pos);
