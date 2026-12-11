@@ -1,0 +1,1186 @@
+{
+ "source": "witch_girl_mixamo.glb",
+ "params": {
+  "sectors": 24,
+  "bones_per_chain": 5,
+  "min_extent": 10.0,
+  "root_z_max": 88.0,
+  "band": 3.0,
+  "center_xy": [
+   0.08469104766845703,
+   -0.3204944133758545
+  ]
+ },
+ "bones": [
+  {
+   "name": "hair_00_0",
+   "node": 67,
+   "joint": 65,
+   "parent_node": 35,
+   "sector": 0,
+   "level": 0,
+   "mesh_pos": [
+    -6.2955,
+    -1.2883,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_00_1",
+   "node": 68,
+   "joint": 66,
+   "parent_node": 67,
+   "sector": 0,
+   "level": 1,
+   "mesh_pos": [
+    -6.2322,
+    -1.2625,
+    87.2797
+   ]
+  },
+  {
+   "name": "hair_00_2",
+   "node": 69,
+   "joint": 67,
+   "parent_node": 68,
+   "sector": 0,
+   "level": 2,
+   "mesh_pos": [
+    -6.1959,
+    -1.2486,
+    86.5593
+   ]
+  },
+  {
+   "name": "hair_00_3",
+   "node": 70,
+   "joint": 68,
+   "parent_node": 69,
+   "sector": 0,
+   "level": 3,
+   "mesh_pos": [
+    -5.9837,
+    -1.3165,
+    85.839
+   ]
+  },
+  {
+   "name": "hair_00_4",
+   "node": 71,
+   "joint": 69,
+   "parent_node": 70,
+   "sector": 0,
+   "level": 4,
+   "mesh_pos": [
+    -5.7814,
+    -1.3333,
+    85.1187
+   ]
+  },
+  {
+   "name": "hair_01_0",
+   "node": 72,
+   "joint": 70,
+   "parent_node": 35,
+   "sector": 1,
+   "level": 0,
+   "mesh_pos": [
+    -5.007,
+    -2.668,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_01_1",
+   "node": 73,
+   "joint": 71,
+   "parent_node": 72,
+   "sector": 1,
+   "level": 1,
+   "mesh_pos": [
+    -4.7974,
+    -2.4701,
+    86.9634
+   ]
+  },
+  {
+   "name": "hair_01_2",
+   "node": 74,
+   "joint": 72,
+   "parent_node": 73,
+   "sector": 1,
+   "level": 2,
+   "mesh_pos": [
+    -4.6328,
+    -2.3641,
+    85.9268
+   ]
+  },
+  {
+   "name": "hair_01_3",
+   "node": 75,
+   "joint": 73,
+   "parent_node": 74,
+   "sector": 1,
+   "level": 3,
+   "mesh_pos": [
+    -4.5676,
+    -2.2787,
+    84.8902
+   ]
+  },
+  {
+   "name": "hair_01_4",
+   "node": 76,
+   "joint": 74,
+   "parent_node": 75,
+   "sector": 1,
+   "level": 4,
+   "mesh_pos": [
+    -4.5738,
+    -2.2847,
+    83.8536
+   ]
+  },
+  {
+   "name": "hair_02_0",
+   "node": 77,
+   "joint": 75,
+   "parent_node": 35,
+   "sector": 2,
+   "level": 0,
+   "mesh_pos": [
+    -4.4706,
+    -3.6498,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_02_1",
+   "node": 78,
+   "joint": 76,
+   "parent_node": 77,
+   "sector": 2,
+   "level": 1,
+   "mesh_pos": [
+    -4.2074,
+    -3.4612,
+    86.743
+   ]
+  },
+  {
+   "name": "hair_02_2",
+   "node": 79,
+   "joint": 77,
+   "parent_node": 78,
+   "sector": 2,
+   "level": 2,
+   "mesh_pos": [
+    -3.904,
+    -3.2663,
+    85.486
+   ]
+  },
+  {
+   "name": "hair_02_3",
+   "node": 80,
+   "joint": 78,
+   "parent_node": 79,
+   "sector": 2,
+   "level": 3,
+   "mesh_pos": [
+    -3.8274,
+    -3.1034,
+    84.229
+   ]
+  },
+  {
+   "name": "hair_02_4",
+   "node": 81,
+   "joint": 79,
+   "parent_node": 80,
+   "sector": 2,
+   "level": 4,
+   "mesh_pos": [
+    -3.7601,
+    -3.08,
+    82.9719
+   ]
+  },
+  {
+   "name": "hair_09_0",
+   "node": 82,
+   "joint": 80,
+   "parent_node": 35,
+   "sector": 9,
+   "level": 0,
+   "mesh_pos": [
+    4.5961,
+    -3.6209,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_09_1",
+   "node": 83,
+   "joint": 81,
+   "parent_node": 82,
+   "sector": 9,
+   "level": 1,
+   "mesh_pos": [
+    4.3326,
+    -3.3986,
+    86.7114
+   ]
+  },
+  {
+   "name": "hair_09_2",
+   "node": 84,
+   "joint": 82,
+   "parent_node": 83,
+   "sector": 9,
+   "level": 2,
+   "mesh_pos": [
+    3.8915,
+    -3.0459,
+    85.4228
+   ]
+  },
+  {
+   "name": "hair_09_3",
+   "node": 85,
+   "joint": 83,
+   "parent_node": 84,
+   "sector": 9,
+   "level": 3,
+   "mesh_pos": [
+    3.8597,
+    -3.0194,
+    84.1341
+   ]
+  },
+  {
+   "name": "hair_09_4",
+   "node": 86,
+   "joint": 84,
+   "parent_node": 85,
+   "sector": 9,
+   "level": 4,
+   "mesh_pos": [
+    3.8289,
+    -2.9899,
+    82.8455
+   ]
+  },
+  {
+   "name": "hair_10_0",
+   "node": 87,
+   "joint": 85,
+   "parent_node": 35,
+   "sector": 10,
+   "level": 0,
+   "mesh_pos": [
+    5.2299,
+    -2.5578,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_10_1",
+   "node": 88,
+   "joint": 86,
+   "parent_node": 87,
+   "sector": 10,
+   "level": 1,
+   "mesh_pos": [
+    5.1014,
+    -2.453,
+    86.9941
+   ]
+  },
+  {
+   "name": "hair_10_2",
+   "node": 89,
+   "joint": 87,
+   "parent_node": 88,
+   "sector": 10,
+   "level": 2,
+   "mesh_pos": [
+    4.9124,
+    -2.2936,
+    85.9882
+   ]
+  },
+  {
+   "name": "hair_10_3",
+   "node": 90,
+   "joint": 88,
+   "parent_node": 89,
+   "sector": 10,
+   "level": 3,
+   "mesh_pos": [
+    4.8653,
+    -2.2524,
+    84.9823
+   ]
+  },
+  {
+   "name": "hair_10_4",
+   "node": 91,
+   "joint": 89,
+   "parent_node": 90,
+   "sector": 10,
+   "level": 4,
+   "mesh_pos": [
+    4.7851,
+    -2.2454,
+    83.9763
+   ]
+  },
+  {
+   "name": "hair_11_0",
+   "node": 92,
+   "joint": 90,
+   "parent_node": 35,
+   "sector": 11,
+   "level": 0,
+   "mesh_pos": [
+    6.3004,
+    -1.2312,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_11_1",
+   "node": 93,
+   "joint": 91,
+   "parent_node": 92,
+   "sector": 11,
+   "level": 1,
+   "mesh_pos": [
+    6.2265,
+    -1.2247,
+    87.2694
+   ]
+  },
+  {
+   "name": "hair_11_2",
+   "node": 94,
+   "joint": 92,
+   "parent_node": 93,
+   "sector": 11,
+   "level": 2,
+   "mesh_pos": [
+    6.1474,
+    -1.2203,
+    86.5389
+   ]
+  },
+  {
+   "name": "hair_11_3",
+   "node": 95,
+   "joint": 93,
+   "parent_node": 94,
+   "sector": 11,
+   "level": 3,
+   "mesh_pos": [
+    6.0153,
+    -1.2801,
+    85.8083
+   ]
+  },
+  {
+   "name": "hair_11_4",
+   "node": 96,
+   "joint": 94,
+   "parent_node": 95,
+   "sector": 11,
+   "level": 4,
+   "mesh_pos": [
+    5.7941,
+    -1.3073,
+    85.0778
+   ]
+  },
+  {
+   "name": "hair_12_0",
+   "node": 97,
+   "joint": 95,
+   "parent_node": 35,
+   "sector": 12,
+   "level": 0,
+   "mesh_pos": [
+    6.3359,
+    0.6436,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_12_1",
+   "node": 98,
+   "joint": 96,
+   "parent_node": 97,
+   "sector": 12,
+   "level": 1,
+   "mesh_pos": [
+    6.5036,
+    0.7012,
+    86.8655
+   ]
+  },
+  {
+   "name": "hair_12_2",
+   "node": 99,
+   "joint": 97,
+   "parent_node": 98,
+   "sector": 12,
+   "level": 2,
+   "mesh_pos": [
+    6.6988,
+    0.7494,
+    85.7311
+   ]
+  },
+  {
+   "name": "hair_12_3",
+   "node": 100,
+   "joint": 98,
+   "parent_node": 99,
+   "sector": 12,
+   "level": 3,
+   "mesh_pos": [
+    6.8188,
+    0.8126,
+    84.5966
+   ]
+  },
+  {
+   "name": "hair_12_4",
+   "node": 101,
+   "joint": 99,
+   "parent_node": 100,
+   "sector": 12,
+   "level": 4,
+   "mesh_pos": [
+    6.965,
+    0.8912,
+    83.4622
+   ]
+  },
+  {
+   "name": "hair_13_0",
+   "node": 102,
+   "joint": 100,
+   "parent_node": 35,
+   "sector": 13,
+   "level": 0,
+   "mesh_pos": [
+    7.1775,
+    2.5715,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_13_1",
+   "node": 103,
+   "joint": 101,
+   "parent_node": 102,
+   "sector": 13,
+   "level": 1,
+   "mesh_pos": [
+    7.4532,
+    2.7855,
+    86.3224
+   ]
+  },
+  {
+   "name": "hair_13_2",
+   "node": 104,
+   "joint": 102,
+   "parent_node": 103,
+   "sector": 13,
+   "level": 2,
+   "mesh_pos": [
+    7.6854,
+    2.9178,
+    84.6449
+   ]
+  },
+  {
+   "name": "hair_13_3",
+   "node": 105,
+   "joint": 103,
+   "parent_node": 104,
+   "sector": 13,
+   "level": 3,
+   "mesh_pos": [
+    7.8059,
+    3.0392,
+    82.9673
+   ]
+  },
+  {
+   "name": "hair_13_4",
+   "node": 106,
+   "joint": 104,
+   "parent_node": 105,
+   "sector": 13,
+   "level": 4,
+   "mesh_pos": [
+    8.1204,
+    3.3626,
+    81.2898
+   ]
+  },
+  {
+   "name": "hair_14_0",
+   "node": 107,
+   "joint": 105,
+   "parent_node": 35,
+   "sector": 14,
+   "level": 0,
+   "mesh_pos": [
+    6.1185,
+    3.9995,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_14_1",
+   "node": 108,
+   "joint": 106,
+   "parent_node": 107,
+   "sector": 14,
+   "level": 1,
+   "mesh_pos": [
+    6.5751,
+    4.3429,
+    85.0518
+   ]
+  },
+  {
+   "name": "hair_14_2",
+   "node": 109,
+   "joint": 107,
+   "parent_node": 108,
+   "sector": 14,
+   "level": 2,
+   "mesh_pos": [
+    6.9977,
+    4.7786,
+    82.1035
+   ]
+  },
+  {
+   "name": "hair_14_3",
+   "node": 110,
+   "joint": 108,
+   "parent_node": 109,
+   "sector": 14,
+   "level": 3,
+   "mesh_pos": [
+    7.0835,
+    5.2747,
+    79.1553
+   ]
+  },
+  {
+   "name": "hair_14_4",
+   "node": 111,
+   "joint": 109,
+   "parent_node": 110,
+   "sector": 14,
+   "level": 4,
+   "mesh_pos": [
+    7.1196,
+    6.2407,
+    76.207
+   ]
+  },
+  {
+   "name": "hair_15_0",
+   "node": 112,
+   "joint": 110,
+   "parent_node": 35,
+   "sector": 15,
+   "level": 0,
+   "mesh_pos": [
+    4.1251,
+    4.6863,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_15_1",
+   "node": 113,
+   "joint": 111,
+   "parent_node": 112,
+   "sector": 15,
+   "level": 1,
+   "mesh_pos": [
+    5.1277,
+    5.6232,
+    84.3231
+   ]
+  },
+  {
+   "name": "hair_15_2",
+   "node": 114,
+   "joint": 112,
+   "parent_node": 113,
+   "sector": 15,
+   "level": 2,
+   "mesh_pos": [
+    6.7244,
+    7.8301,
+    80.6462
+   ]
+  },
+  {
+   "name": "hair_15_3",
+   "node": 115,
+   "joint": 113,
+   "parent_node": 114,
+   "sector": 15,
+   "level": 3,
+   "mesh_pos": [
+    6.3561,
+    7.8651,
+    76.9693
+   ]
+  },
+  {
+   "name": "hair_15_4",
+   "node": 116,
+   "joint": 114,
+   "parent_node": 115,
+   "sector": 15,
+   "level": 4,
+   "mesh_pos": [
+    5.5534,
+    7.4309,
+    73.2924
+   ]
+  },
+  {
+   "name": "hair_16_0",
+   "node": 117,
+   "joint": 115,
+   "parent_node": 35,
+   "sector": 16,
+   "level": 0,
+   "mesh_pos": [
+    2.9635,
+    6.0793,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_16_1",
+   "node": 118,
+   "joint": 116,
+   "parent_node": 117,
+   "sector": 16,
+   "level": 1,
+   "mesh_pos": [
+    3.1004,
+    6.7603,
+    83.2715
+   ]
+  },
+  {
+   "name": "hair_16_2",
+   "node": 119,
+   "joint": 117,
+   "parent_node": 118,
+   "sector": 16,
+   "level": 2,
+   "mesh_pos": [
+    3.8587,
+    8.9611,
+    78.543
+   ]
+  },
+  {
+   "name": "hair_16_3",
+   "node": 120,
+   "joint": 118,
+   "parent_node": 119,
+   "sector": 16,
+   "level": 3,
+   "mesh_pos": [
+    3.4383,
+    8.2548,
+    73.8146
+   ]
+  },
+  {
+   "name": "hair_16_4",
+   "node": 121,
+   "joint": 119,
+   "parent_node": 120,
+   "sector": 16,
+   "level": 4,
+   "mesh_pos": [
+    2.8058,
+    7.8002,
+    69.0861
+   ]
+  },
+  {
+   "name": "hair_17_0",
+   "node": 122,
+   "joint": 120,
+   "parent_node": 35,
+   "sector": 17,
+   "level": 0,
+   "mesh_pos": [
+    0.9643,
+    6.7298,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_17_1",
+   "node": 123,
+   "joint": 121,
+   "parent_node": 122,
+   "sector": 17,
+   "level": 1,
+   "mesh_pos": [
+    0.8606,
+    6.8842,
+    83.0437
+   ]
+  },
+  {
+   "name": "hair_17_2",
+   "node": 124,
+   "joint": 122,
+   "parent_node": 123,
+   "sector": 17,
+   "level": 2,
+   "mesh_pos": [
+    1.5237,
+    8.9821,
+    78.0873
+   ]
+  },
+  {
+   "name": "hair_17_3",
+   "node": 125,
+   "joint": 123,
+   "parent_node": 124,
+   "sector": 17,
+   "level": 3,
+   "mesh_pos": [
+    1.1906,
+    7.8673,
+    73.131
+   ]
+  },
+  {
+   "name": "hair_17_4",
+   "node": 126,
+   "joint": 124,
+   "parent_node": 125,
+   "sector": 17,
+   "level": 4,
+   "mesh_pos": [
+    1.3716,
+    7.7355,
+    68.1747
+   ]
+  },
+  {
+   "name": "hair_18_0",
+   "node": 127,
+   "joint": 125,
+   "parent_node": 35,
+   "sector": 18,
+   "level": 0,
+   "mesh_pos": [
+    -0.7581,
+    6.5583,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_18_1",
+   "node": 128,
+   "joint": 126,
+   "parent_node": 127,
+   "sector": 18,
+   "level": 1,
+   "mesh_pos": [
+    -1.3221,
+    8.4524,
+    83.1715
+   ]
+  },
+  {
+   "name": "hair_18_2",
+   "node": 129,
+   "joint": 127,
+   "parent_node": 128,
+   "sector": 18,
+   "level": 2,
+   "mesh_pos": [
+    -1.251,
+    9.9613,
+    78.3429
+   ]
+  },
+  {
+   "name": "hair_18_3",
+   "node": 130,
+   "joint": 128,
+   "parent_node": 129,
+   "sector": 18,
+   "level": 3,
+   "mesh_pos": [
+    -1.2171,
+    8.2608,
+    73.5144
+   ]
+  },
+  {
+   "name": "hair_18_4",
+   "node": 131,
+   "joint": 129,
+   "parent_node": 130,
+   "sector": 18,
+   "level": 4,
+   "mesh_pos": [
+    -0.9968,
+    7.7485,
+    68.6858
+   ]
+  },
+  {
+   "name": "hair_19_0",
+   "node": 132,
+   "joint": 130,
+   "parent_node": 35,
+   "sector": 19,
+   "level": 0,
+   "mesh_pos": [
+    -2.9372,
+    7.4451,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_19_1",
+   "node": 133,
+   "joint": 131,
+   "parent_node": 132,
+   "sector": 19,
+   "level": 1,
+   "mesh_pos": [
+    -3.3515,
+    7.8019,
+    83.1505
+   ]
+  },
+  {
+   "name": "hair_19_2",
+   "node": 134,
+   "joint": 132,
+   "parent_node": 133,
+   "sector": 19,
+   "level": 2,
+   "mesh_pos": [
+    -3.651,
+    8.4112,
+    78.301
+   ]
+  },
+  {
+   "name": "hair_19_3",
+   "node": 135,
+   "joint": 133,
+   "parent_node": 134,
+   "sector": 19,
+   "level": 3,
+   "mesh_pos": [
+    -3.2004,
+    8.1051,
+    73.4515
+   ]
+  },
+  {
+   "name": "hair_19_4",
+   "node": 136,
+   "joint": 134,
+   "parent_node": 135,
+   "sector": 19,
+   "level": 4,
+   "mesh_pos": [
+    -2.7508,
+    8.217,
+    68.602
+   ]
+  },
+  {
+   "name": "hair_20_0",
+   "node": 137,
+   "joint": 135,
+   "parent_node": 35,
+   "sector": 20,
+   "level": 0,
+   "mesh_pos": [
+    -3.8884,
+    4.9455,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_20_1",
+   "node": 138,
+   "joint": 136,
+   "parent_node": 137,
+   "sector": 20,
+   "level": 1,
+   "mesh_pos": [
+    -5.0113,
+    5.8129,
+    84.2947
+   ]
+  },
+  {
+   "name": "hair_20_2",
+   "node": 139,
+   "joint": 137,
+   "parent_node": 138,
+   "sector": 20,
+   "level": 2,
+   "mesh_pos": [
+    -6.5758,
+    7.8816,
+    80.5893
+   ]
+  },
+  {
+   "name": "hair_20_3",
+   "node": 140,
+   "joint": 138,
+   "parent_node": 139,
+   "sector": 20,
+   "level": 3,
+   "mesh_pos": [
+    -6.2922,
+    7.8816,
+    76.884
+   ]
+  },
+  {
+   "name": "hair_20_4",
+   "node": 141,
+   "joint": 139,
+   "parent_node": 140,
+   "sector": 20,
+   "level": 4,
+   "mesh_pos": [
+    -5.3426,
+    7.2924,
+    73.1787
+   ]
+  },
+  {
+   "name": "hair_21_0",
+   "node": 142,
+   "joint": 140,
+   "parent_node": 35,
+   "sector": 21,
+   "level": 0,
+   "mesh_pos": [
+    -5.9899,
+    4.1535,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_21_1",
+   "node": 143,
+   "joint": 141,
+   "parent_node": 142,
+   "sector": 21,
+   "level": 1,
+   "mesh_pos": [
+    -6.8317,
+    4.6345,
+    85.0048
+   ]
+  },
+  {
+   "name": "hair_21_2",
+   "node": 144,
+   "joint": 142,
+   "parent_node": 143,
+   "sector": 21,
+   "level": 2,
+   "mesh_pos": [
+    -7.134,
+    4.9337,
+    82.0096
+   ]
+  },
+  {
+   "name": "hair_21_3",
+   "node": 145,
+   "joint": 143,
+   "parent_node": 144,
+   "sector": 21,
+   "level": 3,
+   "mesh_pos": [
+    -6.9085,
+    5.3715,
+    79.0145
+   ]
+  },
+  {
+   "name": "hair_21_4",
+   "node": 146,
+   "joint": 144,
+   "parent_node": 145,
+   "sector": 21,
+   "level": 4,
+   "mesh_pos": [
+    -6.9804,
+    6.1462,
+    76.0193
+   ]
+  },
+  {
+   "name": "hair_22_0",
+   "node": 147,
+   "joint": 145,
+   "parent_node": 35,
+   "sector": 22,
+   "level": 0,
+   "mesh_pos": [
+    -6.9836,
+    2.6052,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_22_1",
+   "node": 148,
+   "joint": 146,
+   "parent_node": 147,
+   "sector": 22,
+   "level": 1,
+   "mesh_pos": [
+    -7.2027,
+    2.7302,
+    86.3008
+   ]
+  },
+  {
+   "name": "hair_22_2",
+   "node": 149,
+   "joint": 147,
+   "parent_node": 148,
+   "sector": 22,
+   "level": 2,
+   "mesh_pos": [
+    -7.452,
+    2.8682,
+    84.6016
+   ]
+  },
+  {
+   "name": "hair_22_3",
+   "node": 150,
+   "joint": 148,
+   "parent_node": 149,
+   "sector": 22,
+   "level": 3,
+   "mesh_pos": [
+    -7.6207,
+    3.0472,
+    82.9024
+   ]
+  },
+  {
+   "name": "hair_22_4",
+   "node": 151,
+   "joint": 149,
+   "parent_node": 150,
+   "sector": 22,
+   "level": 4,
+   "mesh_pos": [
+    -7.8324,
+    3.1709,
+    81.2032
+   ]
+  },
+  {
+   "name": "hair_23_0",
+   "node": 152,
+   "joint": 150,
+   "parent_node": 35,
+   "sector": 23,
+   "level": 0,
+   "mesh_pos": [
+    -6.4008,
+    0.7437,
+    88.0
+   ]
+  },
+  {
+   "name": "hair_23_1",
+   "node": 153,
+   "joint": 151,
+   "parent_node": 152,
+   "sector": 23,
+   "level": 1,
+   "mesh_pos": [
+    -6.499,
+    0.7728,
+    86.8333
+   ]
+  },
+  {
+   "name": "hair_23_2",
+   "node": 154,
+   "joint": 152,
+   "parent_node": 153,
+   "sector": 23,
+   "level": 2,
+   "mesh_pos": [
+    -6.7511,
+    0.84,
+    85.6666
+   ]
+  },
+  {
+   "name": "hair_23_3",
+   "node": 155,
+   "joint": 153,
+   "parent_node": 154,
+   "sector": 23,
+   "level": 3,
+   "mesh_pos": [
+    -6.7883,
+    0.8613,
+    84.4999
+   ]
+  },
+  {
+   "name": "hair_23_4",
+   "node": 156,
+   "joint": 154,
+   "parent_node": 155,
+   "sector": 23,
+   "level": 4,
+   "mesh_pos": [
+    -6.9515,
+    0.9014,
+    83.3331
+   ]
+  }
+ ]
+}

@@ -7,6 +7,10 @@
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#include <chrono>
+#include <wrl/client.h>
+
+using Microsoft::WRL::ComPtr;
 
 
 // 静的メンバ変数の実体
@@ -21,6 +25,9 @@ float SoundManager::m_BgmVolume = 0.2f;
 float SoundManager::m_CurrentBgmMultiplier = 1.0f;
 float SoundManager::m_SeVolume = 1.0f;
 std::vector<SoundManager::PooledVoice> SoundManager::m_SeVoicePool;
+std::thread SoundManager::m_StreamThread;
+std::atomic<bool> SoundManager::m_StreamStop{false};
+std::vector<BYTE> SoundManager::m_StreamBuffers[SoundManager::STREAM_BUFFER_COUNT];
 
 // ─────────────────────────────────────────────
 // 初期化
@@ -115,103 +122,160 @@ void SoundManager::Update() {
   }
 }
 
-// ─────────────────────────────────────────────
-// Media Foundation を使用したオーディオファイルの PCM デコード読み込み
-// （WAV / MP3 両対応）
-// ─────────────────────────────────────────────
-std::unique_ptr<AudioData>
-SoundManager::LoadAudioFile(const std::string &filePath) {
+// PCM 出力に設定した SourceReader を開き、波形フォーマットを返す
+static bool OpenPcmReader(const std::string &filePath,
+                          ComPtr<IMFSourceReader> &reader,
+                          WAVEFORMATEX &format) {
   // ワイド文字列への変換
   int wlen = MultiByteToWideChar(CP_ACP, 0, filePath.c_str(), -1, nullptr, 0);
   if (wlen <= 0)
-    return nullptr;
+    return false;
   std::wstring wpath(wlen, L'\0');
   MultiByteToWideChar(CP_ACP, 0, filePath.c_str(), -1, &wpath[0], wlen);
 
-  IMFSourceReader *pReader = nullptr;
-  HRESULT hr = MFCreateSourceReaderFromURL(wpath.c_str(), nullptr, &pReader);
+  HRESULT hr = MFCreateSourceReaderFromURL(wpath.c_str(), nullptr, &reader);
   if (FAILED(hr)) {
     LOG_INFO("[SoundManager] ファイルオープン失敗: %s (hr=0x%08X)\n",
              filePath.c_str(), hr);
-    return nullptr;
+    return false;
   }
 
   // PCM 形式を指定してストリーム出力をリクエスト
-  IMFMediaType *pPartialType = nullptr;
-  MFCreateMediaType(&pPartialType);
-  pPartialType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
-  pPartialType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
-  hr = pReader->SetCurrentMediaType(
-      static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), nullptr,
-      pPartialType);
-  pPartialType->Release();
-
+  const DWORD stream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
+  ComPtr<IMFMediaType> partialType;
+  hr = MFCreateMediaType(&partialType);
+  if (SUCCEEDED(hr))
+    hr = partialType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+  if (SUCCEEDED(hr))
+    hr = partialType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
+  if (SUCCEEDED(hr))
+    hr = reader->SetCurrentMediaType(stream, nullptr, partialType.Get());
   if (FAILED(hr)) {
     LOG_INFO("[SoundManager] PCM 形式の設定失敗: %s\n", filePath.c_str());
-    pReader->Release();
-    return nullptr;
+    return false;
   }
 
   // デコードされたオーディオフォーマット情報の取得
-  IMFMediaType *pUncompressedType = nullptr;
-  pReader->GetCurrentMediaType(
-      static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM),
-      &pUncompressedType);
-
+  ComPtr<IMFMediaType> uncompressedType;
   WAVEFORMATEX *pWaveFormat = nullptr;
   UINT32 formatSize = 0;
-  hr = MFCreateWaveFormatExFromMFMediaType(pUncompressedType, &pWaveFormat,
-                                           &formatSize);
-  pUncompressedType->Release();
-
+  hr = reader->GetCurrentMediaType(stream, &uncompressedType);
+  if (SUCCEEDED(hr))
+    hr = MFCreateWaveFormatExFromMFMediaType(uncompressedType.Get(),
+                                             &pWaveFormat, &formatSize);
   if (FAILED(hr) || !pWaveFormat) {
     LOG_INFO("[SoundManager] WAVEFORMATEX の取得失敗: %s\n", filePath.c_str());
-    pReader->Release();
-    return nullptr;
+    return false;
   }
-
-  auto audio = std::make_unique<AudioData>();
-  memcpy(&audio->format, pWaveFormat, sizeof(WAVEFORMATEX));
+  memcpy(&format, pWaveFormat, sizeof(WAVEFORMATEX));
   CoTaskMemFree(pWaveFormat);
+  return true;
+}
 
-  // サンプルデータの連続読み出し
-  while (true) {
-    IMFSample *pSample = nullptr;
-    DWORD flags = 0;
-    hr = pReader->ReadSample(
-        static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), 0, nullptr,
-        &flags, nullptr, &pSample);
-    if (FAILED(hr) || (flags & MF_SOURCE_READERF_ENDOFSTREAM)) {
-      if (pSample)
-        pSample->Release();
-      break;
-    }
+// 次のサンプルを dst の末尾へ追加する。終端またはエラーで false
+static bool AppendNextSample(IMFSourceReader *reader, std::vector<BYTE> &dst) {
+  ComPtr<IMFSample> sample;
+  DWORD flags = 0;
+  HRESULT hr = reader->ReadSample(
+      static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), 0, nullptr,
+      &flags, nullptr, &sample);
+  if (FAILED(hr) || (flags & MF_SOURCE_READERF_ENDOFSTREAM))
+    return false;
 
-    if (pSample) {
-      IMFMediaBuffer *pBuffer = nullptr;
-      hr = pSample->ConvertToContiguousBuffer(&pBuffer);
-      if (SUCCEEDED(hr)) {
-        BYTE *pAudioBytes = nullptr;
-        DWORD currentLength = 0;
-        hr = pBuffer->Lock(&pAudioBytes, nullptr, &currentLength);
-        if (SUCCEEDED(hr)) {
-          size_t curSize = audio->buffer.size();
-          audio->buffer.resize(curSize + currentLength);
-          memcpy(audio->buffer.data() + curSize, pAudioBytes, currentLength);
-          pBuffer->Unlock();
-        }
-        pBuffer->Release();
-      }
-      pSample->Release();
+  if (sample) {
+    ComPtr<IMFMediaBuffer> buffer;
+    BYTE *bytes = nullptr;
+    DWORD length = 0;
+    if (SUCCEEDED(sample->ConvertToContiguousBuffer(&buffer)) &&
+        SUCCEEDED(buffer->Lock(&bytes, nullptr, &length))) {
+      dst.insert(dst.end(), bytes, bytes + length);
+      buffer->Unlock();
     }
   }
+  return true;
+}
 
-  pReader->Release();
+// ─────────────────────────────────────────────
+// Media Foundation を使用したオーディオファイルの読み込み
+// WAV は全展開、MP3（BGM）はパスと形式だけ持ち、再生時に少しずつ展開する
+// ─────────────────────────────────────────────
+std::unique_ptr<AudioData>
+SoundManager::LoadAudioFile(const std::string &filePath) {
+  ComPtr<IMFSourceReader> reader;
+  auto audio = std::make_unique<AudioData>();
+  if (!OpenPcmReader(filePath, reader, audio->format))
+    return nullptr;
+
+  const size_t dot = filePath.find_last_of('.');
+  if (dot != std::string::npos && _stricmp(filePath.c_str() + dot, ".mp3") == 0) {
+    audio->streamPath = filePath;
+    return audio;
+  }
+
+  while (AppendNextSample(reader.Get(), audio->buffer)) {
+  }
+
   LOG_INFO("[SoundManager] ロード成功: %s (%zu bytes, %u Hz, %u ch)\n",
            filePath.c_str(), audio->buffer.size(), audio->format.nSamplesPerSec,
            audio->format.nChannels);
 
   return audio;
+}
+
+// ─────────────────────────────────────────────
+// BGM ストリーミング（専用スレッド）
+// ─────────────────────────────────────────────
+void SoundManager::StreamBGM(std::string filePath, bool loop,
+                             IXAudio2SourceVoice *voice) {
+  const HRESULT coHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+  {
+    ComPtr<IMFSourceReader> reader;
+    WAVEFORMATEX format = {};
+    bool end = !OpenPcmReader(filePath, reader, format);
+    int index = 0;
+
+    while (!end && !m_StreamStop.load()) {
+      XAUDIO2_VOICE_STATE state;
+      voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
+      // 予約は最大 (面数-1) まで。残り1面が書き込み先になる
+      if (state.BuffersQueued >= STREAM_BUFFER_COUNT - 1) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        continue;
+      }
+
+      std::vector<BYTE> &chunk = m_StreamBuffers[index];
+      chunk.clear();
+      bool rewound = false;
+      while (chunk.size() < STREAM_CHUNK_BYTES) {
+        if (AppendNextSample(reader.Get(), chunk)) {
+          rewound = false;
+          continue;
+        }
+        // 終端: ループなら先頭へ戻して続きを詰める
+        PROPVARIANT pos = {};
+        pos.vt = VT_I8;
+        pos.hVal.QuadPart = 0;
+        if (!loop || rewound ||
+            FAILED(reader->SetCurrentPosition(GUID_NULL, pos))) {
+          end = true;
+          break;
+        }
+        rewound = true;
+      }
+      if (chunk.empty())
+        break;
+
+      XAUDIO2_BUFFER xBuffer = {0};
+      xBuffer.AudioBytes = static_cast<UINT32>(chunk.size());
+      xBuffer.pAudioData = chunk.data();
+      xBuffer.Flags = end ? XAUDIO2_END_OF_STREAM : 0;
+      if (FAILED(voice->SubmitSourceBuffer(&xBuffer)))
+        break;
+      index = (index + 1) % STREAM_BUFFER_COUNT;
+    }
+  }
+  if (SUCCEEDED(coHr))
+    CoUninitialize();
 }
 
 const std::vector<SoundManager::SoundEntry>& SoundManager::GetDefaultSoundList() {
@@ -318,6 +382,18 @@ void SoundManager::PlayBGM(SoundID id, bool loop, float volumeMultiplier) {
   m_CurrentBgmMultiplier = (std::max)(0.0f, volumeMultiplier) * trackBoost;
   m_BgmVoice->SetVolume(m_BgmVolume * m_CurrentBgmMultiplier);
 
+  if (!audio->streamPath.empty()) {
+    for (auto &chunk : m_StreamBuffers)
+      chunk.reserve(STREAM_CHUNK_BYTES * 2);
+    m_StreamStop.store(false);
+    m_BgmVoice->Start(0);
+    m_StreamThread = std::thread(&SoundManager::StreamBGM, audio->streamPath,
+                                 loop, m_BgmVoice);
+    LOG_INFO("[SoundManager] BGM 再生開始: %d (Boost=%.1f)\n",
+             static_cast<int>(id), trackBoost);
+    return;
+  }
+
   XAUDIO2_BUFFER xBuffer = {0};
   xBuffer.AudioBytes = static_cast<UINT32>(audio->buffer.size());
   xBuffer.pAudioData = audio->buffer.data();
@@ -338,6 +414,11 @@ void SoundManager::PlayBGM(SoundID id, bool loop, float volumeMultiplier) {
 // BGM 停止
 // ─────────────────────────────────────────────
 void SoundManager::StopBGM() {
+  // ボイスを壊す前に供給スレッドを止める
+  m_StreamStop.store(true);
+  if (m_StreamThread.joinable())
+    m_StreamThread.join();
+
   if (m_BgmVoice) {
     m_BgmVoice->Stop();
     m_BgmVoice->DestroyVoice();

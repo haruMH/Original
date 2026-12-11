@@ -123,6 +123,7 @@ void SkinnedModel::Release()
     m_Loaded = false;
     m_NodeNames.clear();
     m_Nodes.clear(); m_Order.clear(); m_JointNode.clear(); m_InvBind.clear(); m_Clips.clear(); m_Prims.clear(); m_Bones.clear();
+    m_Hair.Clear(); m_HairWorldSet = false;
     m_ProcRot.clear(); m_ProcTrans.clear(); m_ClipWeight.clear(); m_ProcModelYaw = 0.0f; m_HasProcOffsets = false;
     for (auto& ik : m_ArmIK) ik = ArmIK();
     m_IKHips = m_IKLArm = m_IKRArm = -1;
@@ -329,6 +330,15 @@ bool SkinnedModel::Load(const std::string& path)
     m_HasProcOffsets = false;
     m_Loaded = true;
     BuildBones(m_Rest);
+
+    // 髪の揺れ: "hair_<束>_<段>" のノードがあれば有効にする(無いモデルでは何も起きない)
+    {
+        std::vector<int> parents(m_Nodes.size());
+        for (size_t i = 0; i < m_Nodes.size(); ++i) parents[i] = m_Nodes[i].parent;
+        if (m_Hair.Init(m_NodeNames, parents, m_Rest.t, m_Rest.r, m_Rest.s, m_Order, m_MeshNode)) {
+            LOG_INFO("[SkinnedModel] hair sway: %d bones\n", (int)m_Hair.Bones().size());
+        }
+    }
     return true;
 }
 
@@ -710,6 +720,12 @@ void SkinnedModel::Update(float dt)
         if (w < 0.999f) {
             XMStoreFloat4(&cur.r[i], XMQuaternionSlerp(XMLoadFloat4(&m_Rest.r[i]), XMLoadFloat4(&cur.r[i]), w));
         }
+    }
+    // 髪の揺れ(前フレームのボーン位置から物理を進め、髪ボーンのローカル回転を上書きする)
+    if (!m_Hair.Empty()) {
+        const XMMATRIX w = m_HairWorldSet ? XMLoadFloat4x4(&m_HairWorld) : XMMatrixIdentity();
+        m_Hair.Step(dt, w, m_NodeGlobals);
+        for (const HairSway::Bone& b : m_Hair.Bones()) cur.r[b.node] = b.rot;
     }
     BuildBones(cur);
 }

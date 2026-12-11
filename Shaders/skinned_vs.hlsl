@@ -1,4 +1,4 @@
-// スキンメッシュ用の頂点シェーダー。ボーン行列(最大96本)で頂点を動かす。出力は標準の vertexShader と同じなので pixelShader がそのまま使える。
+// スキンメッシュ用の頂点シェーダー。ボーン行列(最大160本)で頂点を動かす。出力は標準の vertexShader と同じなので pixelShader がそのまま使える。
 // Params.x > 0 のときはアウトライン用: 法線方向に Params.x(モデル空間のm)だけ膨らませる
 cbuffer WorldBuffer      : register(b0) { matrix World; }
 cbuffer ViewBuffer       : register(b1) { matrix View; }
@@ -6,7 +6,7 @@ cbuffer ProjectionBuffer : register(b2) { matrix Projection; }
 cbuffer ShadowVPBuffer   : register(b5) { matrix LightVP; }
 cbuffer BoneBuffer       : register(b8)
 {
-    float4x4 Bones[96];
+    float4x4 Bones[160];
     float4   Params;      // x: アウトラインの太さ
 }
 

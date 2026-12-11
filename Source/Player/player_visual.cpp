@@ -70,17 +70,21 @@ namespace {
 void PlayerVisual::Init()
 {
     // スキンモデルがあれば読む（実行場所が違っても探せるよう、数階層上も試す）
+    // 髪の揺れ用ボーン入りの witch_girl_hair.glb を優先し(Constants::HairSway::USE_HAIR_MODEL)、無ければ従来の majo_anime01.glb
     const char* candidates[] = {
+        "Assets/model/character/witch_girl_hair.glb", "../Assets/model/character/witch_girl_hair.glb", "../../Assets/model/character/witch_girl_hair.glb",
         "Assets/model/character/majo_anime01.glb", "../Assets/model/character/majo_anime01.glb", "../../Assets/model/character/majo_anime01.glb"
     };
     std::string dir;
-    for (const char* path : candidates) {
+    for (int ci = 0; ci < 6; ++ci) {
+        if (ci < 3 && !Constants::HairSway::USE_HAIR_MODEL) continue;
+        const char* path = candidates[ci];
         FILE* f = fopen(path, "rb");
         if (!f) continue;
         fclose(f);
         if (m_Model.Load(path)) {
             m_ModelOk = true;
-            dir = std::string(path).substr(0, std::string(path).size() - strlen("majo_anime01.glb"));
+            dir = std::string(path).substr(0, std::string(path).find_last_of('/') + 1);
             break;
         }
     }
@@ -147,6 +151,14 @@ void PlayerVisual::Init()
     m_LeftWristNode = m_Model.FindNode("mixamorig:LeftHand");
     m_Model.SetIKFrame(m_ProcNodes[PB_HIPS], m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_R_ARM]);
     m_Model.SetProceduralModelYaw(XM_PI);
+
+    // 腰の補正yawは「腰の静止回転がY軸まわり-90度」の骨の規約用。静止回転が単位のモデル(witch_girl_hair.glb)では足さない
+    {
+        const XMFLOAT4 hr = m_Model.GetNodeRestRotation(m_ProcNodes[PB_HIPS]);
+        const bool restIsIdentity = (std::fabs(hr.x) + std::fabs(hr.y) + std::fabs(hr.z)) < 0.05f;
+        m_HipsYawComp = restIsIdentity ? 0.0f : XM_PIDIV2;
+        LOG_INFO("[PlayerVisual] hips rest identity=%d, yaw comp=%.2f\n", restIsIdentity ? 1 : 0, m_HipsYawComp);
+    }
 }
 
 // =================================================================
@@ -314,6 +326,7 @@ void PlayerVisual::Update()
         if (clip == m_ClipThrow) startTime = 0.3f;   // 投げの頭の0.3秒は飛ばす
         m_Model.SetHoldTime(hold);
         m_Model.Play(clip, loop, fade, speed, startTime);
+        m_IdleTrim += (((clip == m_ClipIdle) ? 1.0f : 0.0f) - m_IdleTrim) * 0.12f;
 
         // クリップが無いモデル（witch_girl.glb 等）はプロシージャルにポーズ・アニメを付ける
         if (m_Model.GetClipCount() == 0) {
@@ -578,7 +591,7 @@ void PlayerVisual::Update()
                 m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;
                 m_ProcCurRot[i].z += (targetRot[i].z - m_ProcCurRot[i].z) * blend;
                 XMFLOAT3 rotOut = m_ProcCurRot[i];
-                if (i == PB_HIPS) rotOut.y += XM_PIDIV2 * (1.0f - RUN_W_HIPS) * rb;
+                if (i == PB_HIPS) rotOut.y += m_HipsYawComp * (1.0f - RUN_W_HIPS) * rb;
                 m_Model.SetNodeRotationOffset(m_ProcNodes[i], rotOut);
             }
             m_ProcCurHipsOffset.x += (targetHips.x - m_ProcCurHipsOffset.x) * blend;
@@ -587,6 +600,7 @@ void PlayerVisual::Update()
             m_Model.SetNodeTranslationOffset(m_ProcNodes[PB_HIPS], m_ProcCurHipsOffset);
         }
 
+        m_Model.SetHairWorld(ComputeModelWorld());   // 髪の揺れ(体の加速度を求めるため)
         m_Model.Update(1.0f / 60.0f);
     }
 
@@ -802,6 +816,7 @@ XMMATRIX PlayerVisual::ComputeModelWorld() const
     return XMMatrixTranslation(0.0f, modelCenterY, 0.0f)        // 体の中心（または足元）を原点へ
          * XMMatrixScaling(sc, sc, sc)
          * XMMatrixRotationY(XM_PI)
+         * XMMatrixRotationY(-XMConvertToRadians(Constants::HairSway::IDLE_YAW_TRIM_DEG) * (m_Model.HasHairSway() ? m_IdleTrim : 0.0f))
          * XMMatrixRotationRollPitchYaw(rot.x, rot.y, rot.z)
          * XMMatrixTranslation(pos.x, worldY, pos.z);
 }
@@ -832,12 +847,23 @@ void PlayerVisual::DrawModel(int pass)
         XMMATRIX handMat = (m_RightHandNode >= 0)
             ? m_Model.GetNodeMatrix(m_RightHandNode)
             : XMMatrixTranslation(0.45f / (std::max)(sc, 0.0001f), -0.05f / (std::max)(sc, 0.0001f), 0.08f / (std::max)(sc, 0.0001f));
+        // 髪入りモデルは、手のひらの中心(中指付け根ボーンの手首側)を杖の握りにする
+        if (m_RightHandNode >= 0 && m_Model.HasHairSway()) {
+            handMat = XMMatrixTranslation(0.0f, Constants::HairSway::STAFF_GRIP_OFFSET_Y, 0.0f) * handMat;
+        }
         XMVECTOR rPos = (handMat * modelWorld).r[3];
         const XMFLOAT3 rot = m_Owner->GetRotation();
 
         // 待機時（縦持ち）の目標姿勢
         XMVECTOR idleQuat = XMQuaternionRotationRollPitchYaw(0.0f, rot.y, 0.0f);
         XMVECTOR idlePos  = XMVectorAdd(rPos, XMVectorSet(0.0f, -staffHeight * 0.12f, 0.0f, 0.0f));
+        // 待機で手が高い位置にあるモデル(腕を上げて杖を立てて持つ待機アニメ)は、杖の石突きを地面につけ、手の位置を握りにする
+        {
+            const float footY = m_Owner->GetPosition().y - 0.5f * base.y;
+            if (XMVectorGetY(rPos) - footY > staffHeight * 0.55f) {
+                idlePos = XMVectorSet(XMVectorGetX(rPos), footY + staffHeight * 0.5f, XMVectorGetZ(rPos), 0.0f);
+            }
+        }
 
         // 走り時（両手斜め持ち: 左手→右手方向を杖の+Y=宝石側にして右肩上へ抜く）
         XMVECTOR runQuat = idleQuat;

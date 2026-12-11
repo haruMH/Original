@@ -4,6 +4,7 @@
 #include <wrl/client.h>
 #include <string>
 #include <vector>
+#include "hair_sway.h"
 
 // =================================================================
 // スキンメッシュ(骨アニメーション)モデル
@@ -35,6 +36,10 @@ public:
     bool IsFinished() const { return !m_Loop && m_Cur >= 0 && m_Time >= m_Clips[m_Cur].duration; }
     void Update(float dt);                   // 時間を進めてボーン行列を更新する
 
+    // 髪の揺れ(スプリングボーン): "hair_<束>_<段>" という名前のノードがあれば自動で動く。world はモデル空間→ワールド(毎フレーム Update の前に渡す)
+    void SetHairWorld(const DirectX::XMMATRIX& world) { DirectX::XMStoreFloat4x4(&m_HairWorld, world); m_HairWorldSet = true; }
+    bool HasHairSway() const { return !m_Hair.Empty(); }
+
     // 立っている姿勢(バインドポーズ)の高さ[m]
     float GetBindHeight() const { return m_MaxY - m_MinY; }
     float GetBindCenterY() const { return (m_MaxY + m_MinY) * 0.5f; }
@@ -45,6 +50,8 @@ public:
 
     // アタッチ用: ノード名検索とモデル空間でのグローバル行列取得
     int FindNode(const char* keyword) const;
+    // 静止姿勢のローカル回転(左手系変換後)。腰の静止回転が単位かどうか(骨の向きの規約)を調べるのに使う
+    DirectX::XMFLOAT4 GetNodeRestRotation(int nodeIdx) const { return (nodeIdx >= 0 && nodeIdx < (int)m_Rest.r.size()) ? m_Rest.r[nodeIdx] : DirectX::XMFLOAT4(0, 0, 0, 1); }
     DirectX::XMMATRIX GetNodeMatrix(int nodeIdx) const;
 
     // プロシージャルポーズ用: ボーンへのローカル回転(ラジアン)・移動オフセット
@@ -130,9 +137,14 @@ private:
     float m_FadeLeft = 0.0f, m_FadeTotal = 0.0f;
 
     // ボーン行列(転置済み。HLSL にそのまま送る)
-    static const int MAX_BONES = 96;
+    static const int MAX_BONES = 160;   // 髪ボーン(hair_*)入りのモデルは155本ほど使う
     std::vector<DirectX::XMFLOAT4X4> m_Bones;
     std::vector<DirectX::XMFLOAT4X4> m_NodeGlobals;
+
+    // 髪の揺れ
+    HairSway m_Hair;
+    DirectX::XMFLOAT4X4 m_HairWorld{};
+    bool m_HairWorldSet = false;
 
     // プロシージャルオフセット
     std::vector<DirectX::XMFLOAT3> m_ProcRot;

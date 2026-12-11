@@ -5,6 +5,8 @@
 #include <vector>
 #include <memory>
 #include <mutex>
+#include <atomic>
+#include <thread>
 #include <xaudio2.h>
 
 #pragma comment(lib, "xaudio2.lib")
@@ -44,7 +46,8 @@ enum class SoundID
 struct AudioData
 {
     WAVEFORMATEX        format;       // 音声フォーマット情報
-    std::vector<BYTE>   buffer;       // PCM 波形データ
+    std::vector<BYTE>   buffer;       // PCM 波形データ（ストリーミング時は空）
+    std::string         streamPath;   // 空でなければ再生しながら展開する
 };
 
 // =================================================================
@@ -76,6 +79,14 @@ private:
         bool                 inUse = false;
     };
     static std::vector<PooledVoice> m_SeVoicePool;
+
+    // BGM ストリーミング再生
+    static constexpr int    STREAM_BUFFER_COUNT = 4;
+    static constexpr size_t STREAM_CHUNK_BYTES  = 64 * 1024;
+    static std::thread        m_StreamThread;
+    static std::atomic<bool>  m_StreamStop;
+    static std::vector<BYTE>  m_StreamBuffers[STREAM_BUFFER_COUNT];
+    static void StreamBGM(std::string filePath, bool loop, IXAudio2SourceVoice* voice);
 
     // ファイルパスから波形データをデコード・ロードする内部関数（WAV / MP3 自動判定）
     static std::unique_ptr<AudioData> LoadAudioFile(const std::string& filePath);
