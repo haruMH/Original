@@ -9,6 +9,8 @@
 #include "manager.h"
 #include "sound_manager.h"
 #include "field.h"
+#include "world_look.h"
+#include "ambient_effect.h"
 #include "beach.h"
 #include "town_backdrop.h"
 #include "enemy.h"
@@ -21,6 +23,7 @@
 #include "score_popup.h"
 #include "save_system.h"
 #include "player_controller.h"
+#include "option_ui.h"
 #include "imgui/imgui.h"
 #include <cmath>
 
@@ -362,7 +365,9 @@ void TitleScene::Init()
 
     // 1. 砂浜と海の背景（海は +z 側。プレイヤーは海に向かって立つ）
     Manager::AddGameObject<Beach>();
-    Manager::AddGameObject<Skybox>();
+    Manager::AddGameObject<Skybox>()->SetSkyType(SkyType::Day);
+    WorldLook::SetHold(true);   // タイトルは昼のまま。6〜9キーを押したときだけ時間を変える
+    AmbientEffect::SetEnabled(true);   // 夜(9キー)は蛍が舞う。昼は描かれない
     BuildHarbor();
 
     // 3. 中央に佇むプレイヤーキャラクター
@@ -392,6 +397,8 @@ void TitleScene::Uninit()
     TitleStageFx::Stop();
     SpellDemo::Release();
     ImpactFx::Release();
+    WorldLook::SetHold(false);
+    WorldLook::SetTarget(0, true);   // タイトルで変えた時間を次の場面へ持ち越さない
     SplashSystem::Uninit();
     // タイトル終了時にカメラのカットシーン固定を解除
     if (g_Camera) {
@@ -409,6 +416,9 @@ void TitleScene::Update()
     if (m_OrbitAngle > DirectX::XM_2PI) {
         m_OrbitAngle -= DirectX::XM_2PI;
     }
+
+    // 空と海の波を動かす(6〜9キーの時間切り替えもこの中)
+    if (Skybox* sky = Manager::GetGameObject<Skybox>()) sky->Update();
 
     // 敵・水しぶき・投げの演出を進める（オブジェクトの更新は各シーンの担当。プレイヤーは下で別に扱う）
     const bool decideKey = Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE) || PlayerController::IsGrabOrThrowAction();
@@ -438,7 +448,8 @@ void TitleScene::Update()
     if (TitleThrow::IsActive()) return;
 
     // 魔女か掴んだ敵をクリックすると、溜めて投げる（ボタンの上のクリックは決定なので除く）
-    if (!m_ShowNewGameConfirm && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::GetIO().WantCaptureMouse) {
+    // クリックは Input で見る(ImGui の IsMouseClicked は描画側の情報なので、更新との周期のずれで取りこぼす)
+    if (!m_ShowNewGameConfirm && Input::GetKeyTrigger(VK_LBUTTON) && !ImGui::GetIO().WantCaptureMouse) {
         const ImVec2 ds = ImGui::GetIO().DisplaySize, mp = ImGui::GetIO().MousePos;
         if (ds.x > 1.0f && ds.y > 1.0f) TitleThrow::TryThrow(mp.x / ds.x, mp.y / ds.y);
     }
@@ -497,14 +508,14 @@ void TitleScene::Draw()
     // 集中線・星の軌跡・ロゴ（メニューより先に積む）
     ImpactFx::Draw();   // 投げた後の尾と着弾の演出(集中線やロゴより奥)
     TitleStageFx::Draw();
-    SpellDemo::Draw();   // 投げる前の詠唱の見本
+    if (!OptionUI::IsOpen()) SpellDemo::Draw();   // 投げる前の詠唱の見本(手前に描くので設定中は出さない)
     if (TitleThrow::IsActive()) return;   // 演出中はメニューを隠す
 
     // 「クリックで投げる」の案内。魔女や敵にカーソルが乗ると強調する
     {
         float hx = 0.0f, hy = 0.0f;
         const float ma = TitleLogo::GetMenuAlpha();
-        if (ma > 0.001f && !m_ShowNewGameConfirm && TitleThrow::GetHint(hx, hy)) {
+        if (ma > 0.001f && !m_ShowNewGameConfirm && !OptionUI::IsOpen() && TitleThrow::GetHint(hx, hy)) {
             const bool hover = TitleThrow::IsOverTarget(io.MousePos.x / screenW, io.MousePos.y / screenH);
             if (hover) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             const float u = (std::max)(0.6f, (std::min)(1.0f, screenH / 900.0f));

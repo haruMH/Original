@@ -16,6 +16,8 @@ public:
     static void SetTarget(int skyType, bool instant);
     // 朝焼けへ早送りする（キー用）
     static void GoToDawn();
+    // true の間は時間が自然には進まない(キーでの切り替えと、雲や波の動きは続く)
+    static void SetHold(bool hold);
 
     static float GetTime();            // 0〜1
     static float GetElapsedSeconds();  // 雲などのアニメーション用(連続)

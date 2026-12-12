@@ -1,6 +1,7 @@
 ﻿#include "title_stage_fx.h"
 #include "title_logo.h"
 #include "renderer.h"
+#include "option_ui.h"
 #include "imgui/imgui.h"
 #include <cmath>
 #include <algorithm>
@@ -228,7 +229,8 @@ void TitleStageFx::Draw()
 
     DrawSpeedLines(dl, sw, sh);
 
-    ImDrawList* fg = ImGui::GetForegroundDrawList();
+    // 暗幕と星形ワイプは手前に描く。設定画面を開いている間は、設定の後ろへ回す
+    ImDrawList* fg = OptionUI::IsOpen() ? dl : ImGui::GetForegroundDrawList();
 
     // 画面の四隅を暗くする（溜めの緊張感）
     if (s_Vignette > 0.01f) {
@@ -243,7 +245,8 @@ void TitleStageFx::Draw()
 
     // ---- 星の軌跡（黒の太線 → 色線）----
     const float drawn = (float)EDGES * std::clamp(s_Time / DRAW_TIME, 0.0f, 1.0f);
-    if (drawn > 0.0f && TitleLogo::GetCompact() < 0.15f) {   // ロゴを寄せている間は星枠を消す
+    const bool showStar = TitleLogo::GetCompact() < 0.15f;   // ロゴを寄せている間は星枠・光の玉・粒を消す
+    if (drawn > 0.0f && showStar) {
         ImVec2 pts[EDGES * SEG + 1];
         const int n = (std::min)((int)(drawn * SEG), EDGES * SEG);
         for (int i = 0; i <= n; ++i) {
@@ -266,7 +269,7 @@ void TitleStageFx::Draw()
     int index = 0;
     for (const Particle& p : s_Particles) {
         ++index;
-        if (p.life <= 0.0f) continue;
+        if (!showStar || p.life <= 0.0f) continue;
         const float k = p.life / p.maxLife;
         const float r = (2.0f + 5.0f * k) * unit;
         const ImU32 col = (index % 2) ? IM_COL32(255, 240, 150, (int)(255 * k)) : IM_COL32(160, 245, 255, (int)(255 * k));
@@ -275,7 +278,7 @@ void TitleStageFx::Draw()
     }
 
     // ---- 光の玉と、拍に合わせて広がるリング ----
-    if (s_Time > 0.0f) {
+    if (showStar && s_Time > 0.0f) {
         const ImVec2 o = PathPoint(fmodf(s_Orb, (float)EDGES), sw, sh);
         const float beat = fmodf(s_Time, 0.6f) / 0.6f;
         dl->AddCircle(o, (14.0f + 30.0f * beat) * unit, IM_COL32(255, 255, 255, (int)(220 * (1.0f - beat))), 32, 3.0f * unit);

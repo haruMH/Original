@@ -37,6 +37,7 @@ namespace {
     float  g_ForwardTarget = -1.0f;   // 早送り先(負なら通常進行)
     float  g_Elapsed = 0.0f;
     bool   g_Initialized = false;
+    bool   g_Hold = false;            // 時間を自然に進めない
 
     void BuildPresets()
     {
@@ -201,6 +202,11 @@ void WorldLook::GoToDawn()
     g_ForwardTarget = 0.0f;
 }
 
+void WorldLook::SetHold(bool hold)
+{
+    g_Hold = hold;
+}
+
 void WorldLook::Update()
 {
     EnsureInit();
@@ -215,7 +221,7 @@ void WorldLook::Update()
         } else {
             g_Time += kFastForwardStep;
         }
-    } else {
+    } else if (!g_Hold) {
         g_Time += 1.0f / kDayFrames;
     }
     if (g_Time >= 1.0f) g_Time -= 1.0f;
