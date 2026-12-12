@@ -40,6 +40,10 @@ private:
     int     m_ForcedClip = -1;          // 表示専用シーン(ゲームオーバー等)が指定したクリップ
     bool    m_ForcedLoop = true;
     int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム
+    bool    m_DisplayGrab = false;      // 表示専用シーン用: 掴み構えの姿勢を出す
+    float   m_DisplayThrowK = 0.0f;
+    float   m_DisplayArmW = 0.0f;
+    int     m_DisplayThrowTimer = 0;    // 表示専用シーン用: 投げ(振り抜き)の残りフレーム
     int     m_LandTimer = 0;            // 着地のモーションを出す残りフレーム
     int     m_ParryTimer = 0;           // パリィ成功時の弾き返しモーション残りフレーム
     int     m_CastFinishTimer = 0;      // 詠唱完了時の突き出しフィニッシュ残りフレーム
@@ -86,6 +90,9 @@ public:
     bool CaptureGhost(std::vector<DirectX::XMFLOAT4X4>& bones, DirectX::XMFLOAT4X4& world) const;
     // 表示専用シーン用: クリップを名前(の一部)で固定する。見つからなければ何もしない。keyword=nullptr で解除
     void SetDisplayClip(const char* keyword, bool loop);
+    // 表示専用シーン用: 本編と同じ掴み構え → 投げのモーションを出す
+    void StartDisplayGrab();
+    void PlayDisplayThrow();
     DirectX::XMMATRIX ComputeModelWorld() const;
     // スキンモデルの描画。pass: 0=通常 1=シャドウ 2=アウトライン（Manager が各パスから呼ぶ）
     void DrawModel(int pass);

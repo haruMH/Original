@@ -7,6 +7,7 @@
 #include "beach.h"
 #include "renderer.h"
 #include "loading_scene.h"
+#include "player.h"
 #include <cmath>
 #include <algorithm>
 
@@ -18,7 +19,7 @@ namespace {
     const float WATER_Y      = -0.985f;   // 水面の高さ(beach.cpp と同じ)
 
     // 決定からの時間割
-    const float CHARGE_TIME  = 0.45f;     // 溜め
+    const float CHARGE_TIME  = 0.9f;      // 溜め
     const float FLY_TIME     = 0.55f;     // 発射〜着弾
     const int   HITSTOP_FRAMES = 6;       // 着弾の瞬間に止める
     const float AFTER_TIME   = 0.85f;     // 着弾後、ワイプを始めるまで
@@ -150,8 +151,8 @@ namespace {
                 const float s = (m_PopT < 0.0f) ? 0.001f : 0.32f * EaseOutBack((std::min)(1.0f, m_PopT / POP_TIME));
                 SetScale(XMFLOAT3(s, s, s));
             }
-            const XMFLOAT3 goal(m_Anchor.x + 0.12f * sinf(m_Time * 1.7f) + 0.05f * m_Charge * sinf(m_Time * 83.0f),
-                                m_Anchor.y + 0.10f * sinf(m_Time * 2.9f) + 0.05f * m_Charge * cosf(m_Time * 97.0f),
+            const XMFLOAT3 goal(m_Anchor.x + 0.12f * sinf(m_Time * 1.7f) + 0.14f * m_Charge * m_Charge * sinf(m_Time * 83.0f),
+                                m_Anchor.y + 0.10f * sinf(m_Time * 2.9f) + 0.14f * m_Charge * m_Charge * cosf(m_Time * 97.0f),
                                 m_Anchor.z);
             m_Vel.x += ((goal.x - m_Position.x) * STIFFNESS - m_Vel.x * DAMPING) * DT;
             m_Vel.y += ((goal.y - m_Position.y) * STIFFNESS - m_Vel.y * DAMPING) * DT;
@@ -160,12 +161,12 @@ namespace {
             m_Position.y += m_Vel.y * DT;
             m_Position.z += m_Vel.z * DT;
             m_Rotation.x = m_Vel.y * 0.35f;
-            m_Rotation.y += 0.02f + 0.25f * m_Charge;
+            m_Rotation.y += 0.02f + 0.55f * m_Charge * m_Charge;
             m_Rotation.z = -m_Vel.x * 0.35f;
         }
         XMFLOAT3 GetEmissive() const override
         {
-            const float k = (0.8f + 0.2f * sinf(m_Time * 6.0f)) * (1.0f + 1.4f * m_Charge) + m_Boost;
+            const float k = (0.8f + 0.2f * sinf(m_Time * 6.0f)) * (1.0f + 2.6f * m_Charge) * (1.0f + 0.35f * m_Charge * sinf(m_Time * 38.0f)) + m_Boost;   // 溜まるほど明滅
             return XMFLOAT3(0.1f * k, 0.9f * k, 1.0f * k);   // 水色の魔力の光
         }
     private:
@@ -582,6 +583,7 @@ bool TitleThrow::TryThrow(float mx, float my)
     s_PhaseT = 0.0f;
     s_Shake = 0.0f;
     s_CamInit = false;
+    if (Player* witch = Manager::GetGameObject<Player>()) witch->StartDisplayGrab();
     return true;
 }
 
@@ -640,7 +642,16 @@ void TitleThrow::Update(bool skip)
     case Phase::CHARGE: {
         const float u = std::clamp(s_PhaseT / CHARGE_TIME, 0.0f, 1.0f);
         s_Grabbed->SetCharge(u);
-        const float sc = 0.32f + 0.12f * u;
+        // 溜めの節目(3回)で脈打つ
+        const float BEATS[3] = { 0.30f, 0.62f, 0.90f };
+        const float prevU = (s_PhaseT - DT) / CHARGE_TIME;
+        float pop = 0.0f;
+        int beat = -1;
+        for (int i = 0; i < 3; ++i) {
+            if (u >= BEATS[i]) pop = (std::max)(0.0f, 1.0f - (u - BEATS[i]) * CHARGE_TIME / 0.16f) * (0.06f + 0.02f * (float)i);
+            if (prevU < BEATS[i] && u >= BEATS[i]) beat = i;
+        }
+        const float sc = 0.32f + 0.20f * u + pop;
         s_Grabbed->SetScale(XMFLOAT3(sc, sc, sc));
         UpdateObjects();
 
@@ -651,14 +662,44 @@ void TitleThrow::Update(bool skip)
             const float r = 0.75f * (1.0f - 0.45f * u);
             Bit(XMFLOAT3(gp.x + cosf(a) * r, gp.y + sinf(a) * r, gp.z - 0.05f), XMFLOAT3(0, 0, 0), 0.07f, 0.14f, COL_MAGIC);
         }
-        for (int i = 0; i < 2; ++i) {
+        // 逆回りの傾いた外輪
+        for (int i = 0; i < 3; ++i) {
+            const float a = -s_T * 9.0f + 2.094f * (float)i;
+            const float r = 1.15f * (1.0f - 0.40f * u);
+            Bit(XMFLOAT3(gp.x + cosf(a) * r, gp.y + sinf(a) * r * 0.35f, gp.z + sinf(a) * r * 0.8f),
+                XMFLOAT3(0, 0, 0), 0.05f + 0.05f * u, 0.18f, COL_SPARK);
+        }
+        // 集まってくる光(溜まるほど増える)
+        const int inflow = 2 + (int)(4.0f * u);
+        for (int i = 0; i < inflow; ++i) {
             XMFLOAT3 d(RandS(), RandS(), RandS());
             const float l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z) + 0.001f;
             d = XMFLOAT3(d.x / l, d.y / l, d.z / l);
-            Bit(XMFLOAT3(gp.x + d.x * 1.6f, gp.y + d.y * 1.6f, gp.z + d.z * 1.6f),
-                XMFLOAT3(-d.x * 5.7f, -d.y * 5.7f, -d.z * 5.7f), 0.07f, 0.28f, COL_MAGIC);
+            Bit(XMFLOAT3(gp.x + d.x * 2.0f, gp.y + d.y * 2.0f, gp.z + d.z * 2.0f),
+                XMFLOAT3(-d.x * 7.1f, -d.y * 7.1f, -d.z * 7.1f), 0.08f, 0.28f, COL_MAGIC);
         }
-        TitleStageFx::SetVignette(u * 0.8f);
+        // 後半は稲妻がほとばしる(外へ伸びる折れ線)
+        if (u > 0.4f && ((int)(s_PhaseT / DT) % 4) == 0) {
+            const float a = XM_PI * RandS();
+            XMFLOAT3 p = gp;
+            for (int k = 0; k < 6; ++k) {
+                p.x += cosf(a) * 0.16f + 0.09f * RandS();
+                p.y += sinf(a) * 0.16f + 0.09f * RandS();
+                Bit(p, XMFLOAT3(0, 0, 0), 0.08f - 0.008f * (float)k, 0.09f, COL_SPARK);
+            }
+        }
+        // 節目で光の輪が弾ける
+        if (beat >= 0) {
+            const float spd = 3.0f + 1.2f * (float)beat;
+            for (int i = 0; i < 24; ++i) {
+                const float a = XM_2PI * (float)i / 24.0f;
+                Bit(gp, XMFLOAT3(cosf(a) * spd, sinf(a) * spd, 0.0f), 0.11f + 0.02f * (float)beat, 0.30f,
+                    (beat == 2) ? COL_SPARK : COL_MAGIC, 0.0f, 0.93f);
+            }
+            s_Shake = (std::max)(s_Shake, 0.25f + 0.15f * (float)beat);
+        }
+        s_Shake = (std::max)(s_Shake, 0.22f * u * u);
+        TitleStageFx::SetVignette(u * 0.85f);
         TitleStageFx::SetRush(0.0f);
 
         if (s_PhaseT >= CHARGE_TIME) {
@@ -671,6 +712,9 @@ void TitleThrow::Update(bool skip)
             s_P2 = XMFLOAT3(0.8f, 3.2f, 5.0f);
             s_Pos = gp;
             s_Grabbed->SetDriven(true);
+            PopBurst(gp);   // 発射の閃光
+            s_Shake = (std::max)(s_Shake, 0.7f);
+            if (Player* witch = Manager::GetGameObject<Player>()) witch->PlayDisplayThrow();
         }
         break;
     }

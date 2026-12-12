@@ -174,6 +174,16 @@ void Player::SetDisplayClip(const char* keyword, bool loop)
     if (m_Visual) m_Visual->SetDisplayClip(keyword, loop);
 }
 
+void Player::StartDisplayGrab()
+{
+    if (m_Visual) m_Visual->StartDisplayGrab();
+}
+
+void Player::PlayDisplayThrow()
+{
+    if (m_Visual) m_Visual->PlayDisplayThrow();
+}
+
 bool Player::CaptureModelGhost(std::vector<DirectX::XMFLOAT4X4>& bones, DirectX::XMFLOAT4X4& world) const
 {
     return m_Visual && m_Visual->CaptureGhost(bones, world);

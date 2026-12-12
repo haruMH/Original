@@ -178,7 +178,7 @@ namespace {
 namespace {
     const float QUAY_TOP = 0.0f;                                    // 岸壁の上面の高さ
     const DirectX::XMFLOAT3 WITCH_POS(-2.2f, QUAY_TOP + 0.5f, -3.0f);
-    const float WITCH_YAW = 0.7f;                                   // 少し右(掴んだ敵の方)を向く
+    const float WITCH_YAW = 0.35f;                                  // 待機の向き補正(-20度)と合わせて海の正面を向く
 
     // 決定: 星形ワイプで画面を覆い、終わったら action（シーン遷移）を呼ぶ
     void RequestStart(void (*action)()) { TitleThrow::Leave(action); }
@@ -193,6 +193,36 @@ namespace {
             m_RenderComponent.outline = false;
         }
     };
+
+    // (x0,z0)→(x1,z1) に切り石を並べる(軸に平行な線のみ)。輪郭線を残して境目をはっきりさせる
+    void StoneRow(float x0, float z0, float x1, float z1, float top, float width, float height)
+    {
+        const float dx = x1 - x0, dz = z1 - z0;
+        const float len = fabsf(dx) + fabsf(dz);
+        const int n = (std::max)(1, (int)(len / 0.9f + 0.5f));
+        const float step = len / (float)n;
+        const bool alongX = fabsf(dx) > fabsf(dz);
+        for (int i = 0; i < n; ++i) {
+            const float t = ((float)i + 0.5f) / (float)n;
+            const float jitter = 0.025f * (float)((i * 7) % 3 - 1);   // 石ごとのわずかな高低
+            Wall* w = Manager::AddGameObject<Wall>();
+            w->SetPosition(DirectX::XMFLOAT3(x0 + dx * t, top + jitter - height * 0.5f, z0 + dz * t));
+            w->SetScale(alongX ? DirectX::XMFLOAT3(step - 0.04f, height, width)
+                               : DirectX::XMFLOAT3(width, height, step - 0.04f));
+            w->SetTexture("cobble.png");
+            w->SetEmissive(DirectX::XMFLOAT3(0.30f, 0.24f, 0.17f));
+        }
+    }
+
+    // 家の足元を囲む石の土台。hx,hz=家の半幅(ワールドのx,z)、top=家の床の高さ
+    void Foundation(float cx, float cz, float hx, float hz, float top)
+    {
+        const float o = 0.15f, y = top + 0.14f, h = 1.0f, w = 0.45f;
+        StoneRow(cx - hx - o, cz - hz - o, cx + hx + o, cz - hz - o, y, w, h);
+        StoneRow(cx - hx - o, cz + hz + o, cx + hx + o, cz + hz + o, y, w, h);
+        StoneRow(cx - hx - o, cz - hz, cx - hx - o, cz + hz, y, w, h);
+        StoneRow(cx + hx + o, cz - hz, cx + hx + o, cz + hz, y, w, h);
+    }
 
     // 港町: 石畳の岸壁、左右の家、掴んだ敵、波打ち際の群れ
     void BuildHarbor()
@@ -209,9 +239,24 @@ namespace {
         }
 
         const float L = DirectX::XM_PIDIV2, R = -DirectX::XM_PIDIV2;
-        TownBackdrop::House(-10.0f,  1.0f, -0.5f, false, L, 3, 3, 4 | 2, 2);
-        TownBackdrop::House( -9.0f,  8.0f, -0.8f, true,  L, 2, 2, 32, 3);
-        TownBackdrop::House( 12.0f,  4.0f, -0.6f, true,  R, 2, 3, 4 | 1);
+        // 家は地面に埋まらない高さに置き、足元を土台で囲む
+        TownBackdrop::House(-10.0f,  1.0f,  0.10f, false, L, 3, 3, 4 | 2, 2);
+        TownBackdrop::House( -9.0f,  8.0f, -0.50f, true,  L, 2, 2, 32, 3);
+        TownBackdrop::House( 12.0f,  4.0f, -0.30f, true,  R, 2, 3, 4 | 1);
+        Foundation(-10.0f, 1.0f, 3.0f, 3.0f,  0.10f);
+        Foundation( -9.0f, 8.0f, 2.0f, 2.0f, -0.50f);
+        Foundation( 12.0f, 4.0f, 3.0f, 2.0f, -0.30f);
+
+        // 石畳と砂浜の境目: 縁石と、一段低い石段
+        // すき間・段差・輪郭線のない一続きの縁石。1枚おきに明るさを変えて石の区切りを見せる
+        for (int i = 0; i < 20; ++i) {
+            Wall* w = Manager::AddGameObject<TitleQuayBlock>();
+            w->SetPosition(DirectX::XMFLOAT3(-9.5f + (float)i, QUAY_TOP + 0.05f - 0.4f, 1.15f));
+            w->SetScale(DirectX::XMFLOAT3(1.0f, 0.8f, 0.4f));
+            w->SetTexture("cobble.png");
+            const float e = (i % 2) ? 0.42f : 0.36f;
+            w->SetEmissive(DirectX::XMFLOAT3(e, e * 0.85f, e * 0.62f));
+        }
 
         TitleThrow::Build(DirectX::XMFLOAT3(-1.45f, 2.0f, -3.1f), WITCH_POS);   // 掴んだ敵・群れ・水しぶきの粒
     }
@@ -328,7 +373,7 @@ void TitleScene::Init()
     }
 
     // 登場アニメーション付きのロゴを開始
-    TitleLogo::Start("TOON SLASHER");
+    TitleLogo::Start("SPELL BEAT");
     TitleStageFx::Start();
 
     // 4. カメラの初期位置

@@ -93,6 +93,13 @@ namespace {
     // --- 魔法詠唱(杖を体の前でやや斜め上に両手で構えて集中)の両手IK目標 ---
     const DirectX::XMFLOAT3 CAST_R_HAND( 0.35f,  0.45f,  1.50f);
     const DirectX::XMFLOAT3 CAST_L_HAND(-0.45f, -0.25f,  1.35f);
+    // タイトルの投げ: 右手を頭上へ上げる(UP) → 前へ振り出す(FRONT)
+    const DirectX::XMFLOAT3 THROW_R_UP(   1.10f,  1.35f,  0.25f);
+    const DirectX::XMFLOAT3 THROW_R_FRONT(0.55f,  0.15f,  1.90f);
+    const DirectX::XMFLOAT3 THROW_UP_POLE(0.90f, -0.40f, -0.20f);     // 上げたときの右肘の向き(外・下)
+    const float THROW_STAFF_PITCH_UP    = -0.25f;   // 杖の傾き[rad]。正で先端が前
+    const float THROW_STAFF_PITCH_FRONT =  1.25f;
+    const int DISPLAY_THROW_FRAMES = 44;                              // 本編の投げと同じ長さ
     const DirectX::XMFLOAT3 CAST_R_POLE( 0.65f, -0.55f, -0.25f);
     const DirectX::XMFLOAT3 CAST_L_POLE(-0.65f, -0.55f, -0.25f);
 }
@@ -224,6 +231,21 @@ void PlayerVisual::TriggerParryMotion()
     m_StretchVel = 0.04f;
 }
 
+void PlayerVisual::StartDisplayGrab()
+{
+    m_DisplayGrab = true;
+    m_DisplayThrowTimer = 0;
+    m_StretchVel -= 0.10f;   // 本編の掴みと同じ潰れ
+}
+
+void PlayerVisual::PlayDisplayThrow()
+{
+    m_DisplayGrab = false;
+    m_DisplayThrowTimer = DISPLAY_THROW_FRAMES;
+    m_Stretch = -0.22f;
+    m_StretchVel = 0.05f;
+}
+
 void PlayerVisual::TriggerCastFinishMotion()
 {
     m_CastFinishTimer = 22;
@@ -311,6 +333,7 @@ void PlayerVisual::Update()
             }
             m_PrevPlayerState = (int)st;
             if (m_ThrowTimer > 0) m_ThrowTimer--;
+            if (m_DisplayThrowTimer > 0) m_DisplayThrowTimer--;
             if (m_LandTimer > 0) m_LandTimer--;
             if (m_ParryTimer > 0) m_ParryTimer--;
             if (m_CastFinishTimer > 0) m_CastFinishTimer--;
@@ -484,6 +507,14 @@ void PlayerVisual::Update()
             const bool casting = (st == PlayerState::CASTING);
             const bool castFinishing = (m_CastFinishTimer > 0 && st == PlayerState::IDLE);
             const bool isRunning = !airborne && !guarding && !parrying && !casting && !castFinishing && st == PlayerState::IDLE && (m_MoveSpeed > MODEL_MOVE_THRESHOLD || m_Owner->IsDashing());
+            // タイトルの投げ(モデルに掴み・投げのクリップが無いので姿勢を作る)
+            const bool displayAct = m_DisplayGrab || m_DisplayThrowTimer > 0;
+            if (m_DisplayGrab) m_DisplayThrowK = 0.0f;   // 0=右手を上げる 1=前へ振り出す
+            if (m_DisplayThrowTimer > 0) {
+                const float t = (std::min)(1.0f, (float)(DISPLAY_THROW_FRAMES - m_DisplayThrowTimer) / 8.0f);
+                m_DisplayThrowK = t * t * (3.0f - 2.0f * t);
+            }
+            m_DisplayArmW += ((displayAct ? 1.0f : 0.0f) - m_DisplayArmW) * 0.22f;
             const bool holdStaffRun = casting || castFinishing || ((st == PlayerState::IDLE) && (guarding || parrying || airborne || m_LandTimer > 0 || isRunning));
             const float step = (1.0f / 60.0f) / ((guarding || parrying) ? 0.10f : ((casting || castFinishing) ? 0.12f : (holdStaffRun ? 0.20f : 0.28f)));
             // 走りの右手提げと両手構えの切替。待機から入るときは即座に決め、待機へ戻る間は直前の持ち方を保つ
@@ -505,7 +536,15 @@ void PlayerVisual::Update()
             float castBeat = 0.0f;
             float castFin = 0.0f;
 
-            if (casting) {
+            if (displayAct) {
+                // 右腕だけを動かす(左腕と脚は待機のまま)。腕は下のIK
+                idleGrip = true;
+                const float twist = -0.18f + 0.40f * m_DisplayThrowK;
+                targetRot[PB_R_HAND] = IDLE_R_WRIST;
+                targetRot[PB_L_ARM]  = XMFLOAT3(0.0f, 0.0f, -0.25f);
+                targetRot[PB_SPINE]  = XMFLOAT3(-0.06f + 0.20f * m_DisplayThrowK, twist, 0.0f);
+                targetRot[PB_HEAD]   = XMFLOAT3(0.0f, -0.6f * twist, 0.0f);
+            } else if (casting) {
                 castSway = sinf(m_CastAnimTime * 4.5f);
                 castBob  = sinf(m_CastAnimTime * 9.0f);
                 castBeat = (m_CastBeatTimer > 0) ? sinf(((float)m_CastBeatTimer / 12.0f) * XM_PI) : 0.0f;
@@ -585,7 +624,7 @@ void PlayerVisual::Update()
 
             // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中・ガード時は脚をプロシージャルポーズへ譲る）
             auto lerpW = [&](float holdW, float runW) { return 1.0f + (holdW + (runW - holdW) * carry - 1.0f) * rb; };
-            const bool overrideLegs = casting || castFinishing || ((guarding || parrying || airborne) && st == PlayerState::IDLE);
+            const bool overrideLegs = casting ||castFinishing || ((guarding || parrying || airborne) && st == PlayerState::IDLE);
             const float upLegHoldW = overrideLegs ? (HOLD_W_UPLEG * 0.20f) : HOLD_W_UPLEG;
             const float legHoldW   = overrideLegs ? (HOLD_W_LEG * 0.20f)   : HOLD_W_LEG;
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_HIPS],       lerpW(HOLD_W_HIPS,  RUN_W_HIPS));
@@ -672,6 +711,12 @@ void PlayerVisual::Update()
             const float runRate = (rWeight > 0.001f) ? rb / rWeight : 1.0f;
             XMStoreFloat3(&rHand, XMVectorLerp(XMLoadFloat3(&IDLE_R_HAND), XMLoadFloat3(&rHand), runRate));
             XMStoreFloat3(&rPole, XMVectorLerp(XMLoadFloat3(&IDLE_R_POLE), XMLoadFloat3(&rPole), runRate));
+            if (m_DisplayArmW > 0.001f) {
+                const XMVECTOR hand = XMVectorLerp(XMLoadFloat3(&THROW_R_UP), XMLoadFloat3(&THROW_R_FRONT), m_DisplayThrowK);
+                const XMVECTOR pole = XMVectorLerp(XMLoadFloat3(&THROW_UP_POLE), XMLoadFloat3(&CAST_R_POLE), m_DisplayThrowK);
+                XMStoreFloat3(&rHand, XMVectorLerp(XMLoadFloat3(&rHand), hand, m_DisplayArmW));
+                XMStoreFloat3(&rPole, XMVectorLerp(XMLoadFloat3(&rPole), pole, m_DisplayArmW));
+            }
             m_Model.SetArmIK(0, m_ProcNodes[PB_R_ARM], m_ProcNodes[PB_R_FOREARM], m_ProcNodes[PB_R_HAND],
                              rHand, rPole, rWeight);
             m_Model.SetArmIK(1, m_ProcNodes[PB_L_ARM], m_ProcNodes[PB_L_FOREARM], m_LeftWristNode,
@@ -679,7 +724,7 @@ void PlayerVisual::Update()
             // 走りでは両拳の指の並びを杖の軸に沿わせる(持ち替え途中は両手が交差するので効かせない)
             m_Model.SetGripAlign(m_FistNodes, m_LeftFistNodes, (std::max)(0.0f, (carry - 0.6f) / 0.4f) * rb);
 
-            const float blend = (guarding || parrying || casting || castFinishing) ? 0.26f : ((airborne || m_LandTimer > 0) ? 0.22f : 0.10f);
+            const float blend = (displayAct || guarding || parrying || casting || castFinishing) ? 0.26f : ((airborne || m_LandTimer > 0) ? 0.22f : 0.10f);
             for (int i = 0; i < PB_COUNT; ++i) {
                 m_ProcCurRot[i].x += (targetRot[i].x - m_ProcCurRot[i].x) * blend;
                 m_ProcCurRot[i].y += (targetRot[i].y - m_ProcCurRot[i].y) * blend;
@@ -1010,7 +1055,14 @@ void PlayerVisual::DrawModel(int pass)
         const float topAboveGrip = HOLD_STAFF_TOP_ABOVE_GRIP + (RUN_STAFF_TOP_ABOVE_GRIP - HOLD_STAFF_TOP_ABOVE_GRIP) * m_RunCarry;
         const float offset = idleOffset + (topAboveGrip - staffHeight * 0.5f - idleOffset) * m_StaffRunBlend;
         XMVECTOR q   = XMQuaternionSlerp(idleQuat, holdQuat, m_StaffRunBlend);
-        XMVECTOR pos = XMVectorAdd(rPos, XMVectorScale(XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), q), offset));
+        // タイトルの投げ中は杖を地面に立てず、右手に握ったまま傾ける
+        float gripOffset = offset;
+        if (m_DisplayArmW > 0.001f) {
+            const float pitch = THROW_STAFF_PITCH_UP + (THROW_STAFF_PITCH_FRONT - THROW_STAFF_PITCH_UP) * m_DisplayThrowK;
+            q = XMQuaternionSlerp(q, XMQuaternionRotationRollPitchYaw(pitch, rot.y, 0.0f), m_DisplayArmW);
+            gripOffset += (HOLD_STAFF_TOP_ABOVE_GRIP - staffHeight * 0.5f - offset) * m_DisplayArmW;
+        }
+        XMVECTOR pos = XMVectorAdd(rPos, XMVectorScale(XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), q), gripOffset));
         XMMATRIX staffWorld = XMMatrixTranslation(-STAFF_SHAFT_X, -m_StaffModel.GetBindCenterY(), 0.0f)
                             * XMMatrixScaling(staffWorldSc * 0.52f, staffWorldSc, staffWorldSc * 0.52f)
                             * XMMatrixRotationQuaternion(q)

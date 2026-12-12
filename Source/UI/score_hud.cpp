@@ -580,11 +580,11 @@ Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> ScoreHUD::CreateTitleTexture(ID
 
         SetTextColor(hdc, RGB(6, 8, 14));
         RECT rcShadow = { 0, 44, W + 4, 114 };
-        DrawTextW(hdc, L"TOON SLASHER", -1, &rcShadow, DT_CENTER | DT_SINGLELINE);
+        DrawTextW(hdc, L"SPELL BEAT", -1, &rcShadow, DT_CENTER | DT_SINGLELINE);
 
         SetTextColor(hdc, RGB(245, 255, 255));
         RECT rcTitle = { 0, 40, W, 110 };
-        DrawTextW(hdc, L"TOON SLASHER", -1, &rcTitle, DT_CENTER | DT_SINGLELINE);
+        DrawTextW(hdc, L"SPELL BEAT", -1, &rcTitle, DT_CENTER | DT_SINGLELINE);
 
         HPEN sepPen = CreatePen(PS_SOLID, 1, RGB(0, 220, 255));
         SelectObject(hdc, sepPen);

@@ -15,7 +15,7 @@ extern "C" {
 }
 
 const char* CLASS_NAME = "AppClass";
-const char* WINDOW_NAME = "TOON SLASHER";
+const char* WINDOW_NAME = "SPELL BEAT";
 
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
