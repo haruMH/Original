@@ -382,7 +382,7 @@ void Manager::Draw(float alpha)
         1.0f, 90.0f);
     Renderer::SetShadowVPMatrix(lightView * lightProj);
     Renderer::SetViewMatrix(lightView);
-    Renderer::SetProjectionMatrix(cameraProj); // カメラのプロジェクション行列を再設定
+    Renderer::SetProjectionMatrix(lightProj);   // 影は光源の投影で書く(読み出し側の LightVP と揃える)
 
     // === 1. シャドウマップ描画パス ===
     Renderer::BeginShadowPass();

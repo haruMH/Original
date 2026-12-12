@@ -717,6 +717,9 @@ void Renderer::BeginShadowPass() {
     m_DeviceContext->OMSetRenderTargets(0, NULL, m_ShadowMapDSV.Get());
     m_DeviceContext->ClearDepthStencilView(m_ShadowMapDSV.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
     m_DeviceContext->RSSetViewports(1, &m_ShadowViewport);
+    // 前フレームの描画設定が残ると深度が書かれないことがあるので、明示する
+    m_DeviceContext->OMSetDepthStencilState(m_DepthStateEnable.Get(), 0);
+    m_DeviceContext->RSSetState(m_RasterizerStateCullBack.Get());
 }
 
 void Renderer::EndShadowPass() {
