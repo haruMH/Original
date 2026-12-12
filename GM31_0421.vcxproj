@@ -235,6 +235,8 @@
     <ClCompile Include="Source\UI\ui_theme.cpp" />
     <ClCompile Include="Source\UI\title_logo.cpp" />
     <ClCompile Include="Source\UI\title_stage_fx.cpp" />
+    <ClCompile Include="Source\UI\spell_demo.cpp" />
+    <ClCompile Include="Source\UI\impact_fx.cpp" />
     <ClCompile Include="Source\UI\result_banner.cpp" />
     <!-- Audio -->
     <ClCompile Include="Source\Audio\sound_manager.cpp" />
@@ -330,6 +332,11 @@
     <ClInclude Include="Source\UI\ui_theme.h" />
     <ClInclude Include="Source\UI\title_logo.h" />
     <ClInclude Include="Source\UI\title_stage_fx.h" />
+    <ClInclude Include="Source\UI\spell_demo.h" />
+    <ClInclude Include="Source\UI\spell_fx_params.h" />
+    <ClInclude Include="Source\UI\impact_fx.h" />
+    <ClInclude Include="Source\UI\impact_fx_params.h" />
+    <ClInclude Include="Source\UI\fullscreen_fx.h" />
     <ClInclude Include="Source\UI\result_banner.h" />
     <!-- Audio -->
     <ClInclude Include="Source\Audio\sound_manager.h" />
@@ -485,6 +492,16 @@
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
     </FXCompile>
     <FXCompile Include="Shaders\title_logo_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\impact_fx_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\spell_fx_ps.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>

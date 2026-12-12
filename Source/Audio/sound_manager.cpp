@@ -285,6 +285,7 @@ const std::vector<SoundManager::SoundEntry>& SoundManager::GetDefaultSoundList()
     {SoundID::BGM_BOSS_STAGE, "BGM_Boss.mp3"},
     {SoundID::BGM_LOSE, "BGM_Lose.mp3"},
     {SoundID::BGM_CLEAR, "BGM_Title.mp3"},
+    {SoundID::BGM_TITLE_SCREEN, "BGM_Title_UltraRacing.mp3"},
     {SoundID::SE_DECIDE, "決定ボタンを押す44.wav"},
     {SoundID::SE_HIT_ENEMY, "SE_HIT_ENEMY.wav"},
     {SoundID::SE_PARRY, "SE_PARRY.wav"},

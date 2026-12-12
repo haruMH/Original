@@ -85,3 +85,8 @@
 ### 読み込みの高速化(feature/hybrid-cpu。コミット済み)
 - 起動ロード約2.2→0.55秒: OBJテクスチャをモデル間で共有＋OBJ解析を from_chars 化(obj_model.cpp、頂点データは100モデルで一致確認)＋読み込みスレッド上限4→8(loading_scene.cpp)。
 - BGM(mp3)はストリーミング再生化(sound_manager の StreamBGM、未コミット・音の確認待ち)で起動時の全展開を廃止。ロード画面の下限は MIN_DISPLAY_SECONDS 0.35秒。短縮効果は未測定。Pコア/Eコアの指定(QoS)は未導入。
+
+### タイトル画面の演出(feature/title-throw-anim。未コミット分あり)
+- 詠唱の見本(Source/UI/spell_demo, Shaders/spell_fx_ps)と着弾演出(Source/UI/impact_fx, Shaders/impact_fx_ps)。色と図形は Shaders/fx_common.hlsli、全画面描画は Source/UI/fullscreen_fx.h を共有。値の計算は *_fx_params.h(エンジン非依存)。
+- ゲーム名は SPELL BEAT(リズム+魔法の3Dアクション。回転は入れない方針)。タイトル曲 BGM_Title_UltraRacing.mp3。
+- 未確認: ゲーム内の着弾の見た目と GPU 負荷。音符と曲の拍は未同期。本編の詠唱は旧い見た目のまま。

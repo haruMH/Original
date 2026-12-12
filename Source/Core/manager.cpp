@@ -771,7 +771,7 @@ void Manager::ExecuteChangeScene(Scene nextScene)
     {
     case Scene::TITLE:
         m_ActiveScene = new TitleScene();
-        SoundManager::PlayBGM(SoundID::BGM_TITLE);
+        SoundManager::PlayBGM(SoundID::BGM_TITLE_SCREEN);
         break;
     case Scene::TUTORIAL:
         m_ActiveScene = new TutorialScene();

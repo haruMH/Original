@@ -24,6 +24,8 @@ namespace {
 
     bool   g_Active = false;
     float  g_Time   = 0.0f;
+    bool   g_Compact = false;
+    float  g_CompactT = 0.0f;
 
     ComPtr<ID3D11VertexShader>       g_VS;
     ComPtr<ID3D11PixelShader>        g_PS;
@@ -213,6 +215,8 @@ void TitleLogo::Start(const char* text)
     dsd.DepthFunc = D3D11_COMPARISON_ALWAYS;
     device->CreateDepthStencilState(&dsd, g_DepthOff.ReleaseAndGetAddressOf());
 
+    g_Compact = false;
+    g_CompactT = 0.0f;
     g_Time = -0.5f;    // 起動直後は少し間を置く
     g_Active = true;
 }
@@ -232,7 +236,11 @@ void TitleLogo::Update()
 {
     if (!g_Active) return;
     g_Time += 1.0f / 60.0f;
+    g_CompactT += ((g_Compact ? 1.0f : 0.0f) - g_CompactT) * 0.18f;
 }
+
+void TitleLogo::SetCompact(bool compact) { g_Compact = compact; }
+float TitleLogo::GetCompact() { return g_CompactT; }
 
 void TitleLogo::Skip()
 {
@@ -265,6 +273,14 @@ void TitleLogo::Draw()
     float h = w * (float)MASK_H / (float)MASK_W;
     float x = sw * 0.73f - w * 0.5f;
     float y = sh * 0.34f - h * 0.5f;
+
+    // 投げる間は右上に小さく
+    const float k = g_CompactT;
+    const float smallW = w * 0.38f, smallH = h * 0.38f;
+    x += (sw - smallW - sw * 0.012f - x) * k;
+    y += (sh * 0.012f - y) * k;
+    w += (smallW - w) * k;
+    h += (smallH - h) * k;
 
     LogoCB cb = {};
     cb.p0[0] = g_Time; cb.p0[1] = 1.0f;

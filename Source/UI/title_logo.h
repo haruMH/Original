@@ -12,6 +12,8 @@ public:
     static void Stop();                    // 終了・リソース解放（タイトル画面の Uninit で呼ぶ）
     static void Update();                  // 毎フレーム
     static void Draw();                    // Renderer::End から呼ぶ。非稼働時は何もしない
+    static void SetCompact(bool compact);  // true=右上に小さく寄せる(投げの演出中)
+    static float GetCompact();             // 寄せた度合い 0〜1
     static void Skip();                    // 演出を飛ばして完成状態にする
 
     static bool  IsMenuReady();            // メニューを操作可能にしてよいか

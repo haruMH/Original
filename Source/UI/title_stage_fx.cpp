@@ -24,8 +24,6 @@ namespace {
     float    s_Time = 0.0f;
     float    s_Rush = 0.0f;               // 集中線の強さ
     float    s_Vignette = 0.0f;           // 四隅の暗さ
-    float    s_ImpactT = -1.0f;           // 着弾からの経過秒（負=なし）
-    float    s_ImpactX = 0.5f, s_ImpactY = 0.5f;
     float    s_Wipe = 0.0f;               // 星形ワイプの進み
     float    s_WipeX = 0.5f, s_WipeY = 0.5f;
     float    s_Orb  = 0.0f;               // 星の周上の位置（辺単位 0〜EDGES）
@@ -159,7 +157,7 @@ namespace {
 void TitleStageFx::Start()
 {
     s_Time = -0.5f;
-    s_Rush = 0.0f; s_Vignette = 0.0f; s_ImpactT = -1.0f; s_Wipe = 0.0f;
+    s_Rush = 0.0f; s_Vignette = 0.0f; s_Wipe = 0.0f;
     s_Orb  = 0.0f;
     s_Next = 0;
     for (Particle& p : s_Particles) p.life = 0.0f;
@@ -176,7 +174,6 @@ void TitleStageFx::Stop()
 
 void TitleStageFx::SetRush(float k) { s_Rush = k; }
 void TitleStageFx::SetVignette(float k) { s_Vignette = k; }
-void TitleStageFx::Impact(float nx, float ny) { s_ImpactT = 0.0f; s_ImpactX = nx; s_ImpactY = ny; }
 void TitleStageFx::SetWipe(float u, float nx, float ny) { s_Wipe = u; s_WipeX = nx; s_WipeY = ny; }
 
 void TitleStageFx::Skip()
@@ -187,7 +184,6 @@ void TitleStageFx::Skip()
 void TitleStageFx::Update(int selectedIndex)
 {
     s_Time += DT;
-    if (s_ImpactT >= 0.0f) s_ImpactT += DT;
     const float sw = (float)Renderer::GetScreenWidth();
     const float sh = (float)Renderer::GetScreenHeight();
 
@@ -245,44 +241,9 @@ void TitleStageFx::Draw()
         fg->AddRectFilledMultiColor(ImVec2(0.0f, sh - bh), ImVec2(sw, sh), clear, clear, dark, dark);
     }
 
-    // 着弾: 白い閃光 → とげとげの火花 → 広がる衝撃リング
-    if (s_ImpactT >= 0.0f) {
-        const float t = s_ImpactT;
-        const ImVec2 c(s_ImpactX * sw, s_ImpactY * sh);
-        if (t < 0.22f) {
-            const float f = 1.0f - t / 0.22f;
-            fg->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(sw, sh), IM_COL32(255, 255, 255, (int)(255.0f * f * f)));
-        }
-        if (t < 0.34f) {
-            const float k = std::clamp(t / 0.06f, 0.0f, 1.0f);
-            const float fade = 1.0f - std::clamp((t - 0.12f) / 0.22f, 0.0f, 1.0f);
-            const int spikes = 14;
-            for (int i = 0; i < spikes; ++i) {
-                const float a = 6.2832f * (float)i / (float)spikes + 0.2f;
-                const float len = sh * ((i % 2) ? 0.15f : 0.32f) * k;
-                const float w = 0.11f;
-                const ImVec2 tip(c.x + cosf(a) * len, c.y + sinf(a) * len);
-                const ImVec2 l(c.x + cosf(a - w) * len * 0.16f, c.y + sinf(a - w) * len * 0.16f);
-                const ImVec2 r(c.x + cosf(a + w) * len * 0.16f, c.y + sinf(a + w) * len * 0.16f);
-                const ImVec2 tip2(c.x + cosf(a) * len * 1.12f, c.y + sinf(a) * len * 1.12f);
-                fg->AddTriangleFilled(tip2, ImVec2(l.x - 3.0f * unit, l.y), ImVec2(r.x + 3.0f * unit, r.y), IM_COL32(21, 16, 31, (int)(235.0f * fade)));
-                fg->AddTriangleFilled(tip, l, r, IM_COL32(255, 255, 255, (int)(255.0f * fade)));
-            }
-        }
-        if (t < 0.5f) {
-            const float p = t / 0.5f;
-            const float e = 1.0f - (1.0f - p) * (1.0f - p) * (1.0f - p);
-            const float radius = sh * (0.04f + 0.55f * e);
-            const float thick = (26.0f * (1.0f - p) + 2.0f) * unit;
-            const int a = (int)(255.0f * (1.0f - p));
-            fg->AddCircle(c, radius, IM_COL32(255, 255, 255, a), 48, thick);
-            fg->AddCircle(c, radius * 0.82f, IM_COL32(53, 230, 242, a), 48, thick * 0.5f);
-        }
-    }
-
     // ---- 星の軌跡（黒の太線 → 色線）----
     const float drawn = (float)EDGES * std::clamp(s_Time / DRAW_TIME, 0.0f, 1.0f);
-    if (drawn > 0.0f) {
+    if (drawn > 0.0f && TitleLogo::GetCompact() < 0.15f) {   // ロゴを寄せている間は星枠を消す
         ImVec2 pts[EDGES * SEG + 1];
         const int n = (std::min)((int)(drawn * SEG), EDGES * SEG);
         for (int i = 0; i <= n; ++i) {

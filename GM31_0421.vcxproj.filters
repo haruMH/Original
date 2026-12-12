@@ -187,6 +187,12 @@
     <ClCompile Include="Source\UI\title_logo.cpp">
       <Filter>Source\UI</Filter>
     </ClCompile>
+    <ClCompile Include="Source\UI\spell_demo.cpp">
+      <Filter>Source\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\impact_fx.cpp">
+      <Filter>Source\UI</Filter>
+    </ClCompile>
     <ClCompile Include="Source\UI\title_stage_fx.cpp">
       <Filter>Source\UI</Filter>
     </ClCompile>
@@ -520,6 +526,21 @@
     <ClInclude Include="Source\UI\ui_theme.h">
       <Filter>Source\UI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\spell_demo.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\spell_fx_params.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\impact_fx.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\impact_fx_params.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\fullscreen_fx.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\title_logo.h">
       <Filter>Source\UI</Filter>
     </ClInclude>
@@ -568,6 +589,12 @@
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\title_logo_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\spell_fx_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\impact_fx_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\title_wipe_ps.hlsl">

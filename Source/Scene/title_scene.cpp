@@ -3,6 +3,8 @@
 #include "title_logo.h"
 #include "title_stage_fx.h"
 #include "title_throw.h"
+#include "spell_demo.h"
+#include "impact_fx.h"
 #include "splash_system.h"
 #include "manager.h"
 #include "sound_manager.h"
@@ -388,6 +390,8 @@ void TitleScene::Uninit()
     Input::SetLockAllowed(true);
     TitleLogo::Stop();
     TitleStageFx::Stop();
+    SpellDemo::Release();
+    ImpactFx::Release();
     SplashSystem::Uninit();
     // タイトル終了時にカメラのカットシーン固定を解除
     if (g_Camera) {
@@ -491,7 +495,9 @@ void TitleScene::Draw()
     float screenH = io.DisplaySize.y;
 
     // 集中線・星の軌跡・ロゴ（メニューより先に積む）
+    ImpactFx::Draw();   // 投げた後の尾と着弾の演出(集中線やロゴより奥)
     TitleStageFx::Draw();
+    SpellDemo::Draw();   // 投げる前の詠唱の見本
     if (TitleThrow::IsActive()) return;   // 演出中はメニューを隠す
 
     // 「クリックで投げる」の案内。魔女や敵にカーソルが乗ると強調する
@@ -502,7 +508,7 @@ void TitleScene::Draw()
             const bool hover = TitleThrow::IsOverTarget(io.MousePos.x / screenW, io.MousePos.y / screenH);
             if (hover) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             const float u = (std::max)(0.6f, (std::min)(1.0f, screenH / 900.0f));
-            const char* label = (const char*)u8"魔女をクリックで投げる";
+            const char* label = (const char*)u8"魔女をクリックで詠唱";
             ImFont* font = ImGui::GetFont();
             const float fs = ImGui::GetFontSize() * 1.15f * u;
             const ImVec2 ts = font->CalcTextSizeA(fs, 10000.0f, 0.0f, label);

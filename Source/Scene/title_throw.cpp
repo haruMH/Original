@@ -8,6 +8,9 @@
 #include "renderer.h"
 #include "loading_scene.h"
 #include "player.h"
+#include "spell_demo.h"
+#include "impact_fx.h"
+#include "title_logo.h"
 #include <cmath>
 #include <algorithm>
 
@@ -19,9 +22,9 @@ namespace {
     const float WATER_Y      = -0.985f;   // 水面の高さ(beach.cpp と同じ)
 
     // 決定からの時間割
-    const float CHARGE_TIME  = 0.9f;      // 溜め
+    const float CHARGE_TIME  = 2.6f;      // 溜め(この間に詠唱の見本を演奏し、魔法陣が敵へ吸い込まれる)
     const float FLY_TIME     = 0.55f;     // 発射〜着弾
-    const int   HITSTOP_FRAMES = 6;       // 着弾の瞬間に止める
+    const int   HITSTOP_FRAMES = 10;      // 着弾の瞬間に止める(この間に紋が打ち込まれる)
     const float AFTER_TIME   = 0.85f;     // 着弾後、ワイプを始めるまで
     const float WIPE_TIME    = 2.0f;      // 星形ワイプの長さ(秒)。小さいほど速い。星の広がり・回転・きらめき・層のずれ全部がこの秒数に合わせて伸び縮みする
     const float RESET_TIME   = 0.8f;      // 群れと掴んだ敵が戻ってくるまで
@@ -270,7 +273,6 @@ namespace {
     bool     s_Leaving = false;   // メニューで決定して星形ワイプ中
     float    s_LeaveT = 0.0f;
     XMFLOAT3 s_Witch{};           // 魔女の足元（クリック判定用）
-    float    s_ImpactX = 0.5f, s_ImpactY = 0.5f;   // 着弾点の画面上の位置(0〜1)
 
     // 光の粒を1つ出す(古いものから上書きする)
     void Bit(const XMFLOAT3& p, const XMFLOAT3& v, float size, float life, const XMFLOAT3& col,
@@ -282,14 +284,13 @@ namespace {
     }
 
     const XMFLOAT3 COL_MAGIC (0.25f, 1.2f, 1.5f);
-    const XMFLOAT3 COL_WATER (0.9f, 1.3f, 1.4f);
-    const XMFLOAT3 COL_SPARK (1.6f, 1.6f, 1.4f);
 
-    // 着水: 専用の水しぶき演出(水柱・王冠・しずく・霧・波紋)を出す。重いほど大きく
+    // 着水: 専用の水しぶき演出(水柱・王冠・しずく・霧・波紋)と光の輪を出す。重いほど大きく
     void Splash(float x, float z, float mass)
     {
         const float power = std::clamp(0.7f + 1.5f * mass, 0.8f, 2.2f);
         SplashSystem::Spawn(x, z, power);
+        ImpactFx::Spark(XMFLOAT3(x, WATER_Y + 0.05f, z), 0.25f * power, true);
         s_Shake = (std::max)(s_Shake, 0.10f * power);
     }
 
@@ -408,11 +409,8 @@ namespace {
                     c.v.x += J * invC * n.x; c.v.y += J * invC * n.y; c.v.z += J * invC * n.z;
                     a.w.y += RandS() * 3.0f; c.w.y += RandS() * 3.0f;
                     a.glow = 1.0f; c.glow = 1.0f;   // 魔力が伝わって光る
-                    // 衝突点の火花
-                    const XMFLOAT3 hit(a.p.x + n.x * a.r, a.p.y + n.y * a.r, a.p.z + n.z * a.r);
-                    for (int k = 0; k < 3; ++k) {
-                        Bit(hit, XMFLOAT3(RandS() * 4.0f, 1.0f + 3.0f * Rand01(), RandS() * 4.0f), 0.12f, 0.3f, COL_SPARK, 8.0f);
-                    }
+                    // 強くぶつかった所に火花
+                    if (vn > 2.0f) ImpactFx::Spark(XMFLOAT3(a.p.x + n.x * a.r, a.p.y + n.y * a.r, a.p.z + n.z * a.r), 0.28f, false);
                 }
             }
         }
@@ -470,16 +468,8 @@ namespace {
             e->SetDriven(true);
         }
 
-        // 火花の放射
-        for (int i = 0; i < 44; ++i) {
-            const float a = XM_2PI * Rand01();
-            const float e = RandS() * 0.8f;
-            const float sp = 5.0f + 8.0f * Rand01();
-            Bit(s_Impact, XMFLOAT3(cosf(a) * cosf(e) * sp, sinf(e) * sp + 3.0f, sinf(a) * cosf(e) * sp),
-                0.12f + 0.16f * Rand01(), 0.45f + 0.25f * Rand01(), (i % 2) ? COL_SPARK : COL_MAGIC, 7.0f, 0.985f);
-        }
-        Project(s_Impact, s_ImpactX, s_ImpactY);
-        TitleStageFx::Impact(s_ImpactX, s_ImpactY);
+        // 閃光・衝撃波・地面の魔法陣はシェーダーが描く
+        ImpactFx::Impact(s_Impact, HITSTOP_FRAMES * DT, Beach::GroundY(s_Impact.x, s_Impact.z), -0.065f);
     }
 
     // 星形ワイプが終わった（またはスキップされた）: 行き先の処理を呼ぶ
@@ -510,6 +500,7 @@ namespace {
     // みんな海に沈んだら、群れと掴んだ敵を戻す
     void BeginReset()
     {
+        TitleLogo::SetCompact(false);
         s_Phase = Phase::RESET;
         s_PhaseT = 0.0f;
         for (int i = 0; i < HORDE_N; ++i) s_Horde[i]->Respawn(0.06f * (float)i);
@@ -531,6 +522,8 @@ void TitleThrow::Build(const XMFLOAT3& anchor, const XMFLOAT3& witchPos)
     SplashSystem::Init();
     SplashSystem::Clear();
     s_Action = nullptr;
+    SpellDemo::Stop();
+    ImpactFx::Reset();
     delete s_Preload;
     s_Preload = nullptr;
     s_BitNext = 0;
@@ -583,6 +576,8 @@ bool TitleThrow::TryThrow(float mx, float my)
     s_PhaseT = 0.0f;
     s_Shake = 0.0f;
     s_CamInit = false;
+    SpellDemo::Start();
+    TitleLogo::SetCompact(true);    // 投げる間はロゴを右上へ
     if (Player* witch = Manager::GetGameObject<Player>()) witch->StartDisplayGrab();
     return true;
 }
@@ -618,6 +613,7 @@ void TitleThrow::Update(bool skip)
 {
     if (!s_Grabbed) return;
     SplashSystem::Update();
+    ImpactFx::Update();
 
     // メニューで決定して出ていくとき: 星形ワイプ（演出が動いていても、そのまま重ねる）
     if (s_Leaving) {
@@ -643,7 +639,9 @@ void TitleThrow::Update(bool skip)
         const float u = std::clamp(s_PhaseT / CHARGE_TIME, 0.0f, 1.0f);
         s_Grabbed->SetCharge(u);
         // 溜めの節目(3回)で脈打つ
-        const float BEATS[3] = { 0.30f, 0.62f, 0.90f };
+        SpellDemo::Update(skip);
+        const float BEATS[3] = { SpellDemo::NoteTime(0) / CHARGE_TIME, SpellDemo::NoteTime(1) / CHARGE_TIME,
+                                 SpellDemo::NoteTime(2) / CHARGE_TIME };   // 詠唱の角の時刻に合わせる
         const float prevU = (s_PhaseT - DT) / CHARGE_TIME;
         float pop = 0.0f;
         int beat = -1;
@@ -655,51 +653,14 @@ void TitleThrow::Update(bool skip)
         s_Grabbed->SetScale(XMFLOAT3(sc, sc, sc));
         UpdateObjects();
 
-        // 魔法陣のように回るリングと、集まってくる光
+        // 光は魔法陣のシェーダーが描く。敵の画面位置を渡す
         const XMFLOAT3 gp = s_Grabbed->GetPosition();
-        for (int i = 0; i < 3; ++i) {
-            const float a = s_T * 14.0f + 2.094f * (float)i;
-            const float r = 0.75f * (1.0f - 0.45f * u);
-            Bit(XMFLOAT3(gp.x + cosf(a) * r, gp.y + sinf(a) * r, gp.z - 0.05f), XMFLOAT3(0, 0, 0), 0.07f, 0.14f, COL_MAGIC);
-        }
-        // 逆回りの傾いた外輪
-        for (int i = 0; i < 3; ++i) {
-            const float a = -s_T * 9.0f + 2.094f * (float)i;
-            const float r = 1.15f * (1.0f - 0.40f * u);
-            Bit(XMFLOAT3(gp.x + cosf(a) * r, gp.y + sinf(a) * r * 0.35f, gp.z + sinf(a) * r * 0.8f),
-                XMFLOAT3(0, 0, 0), 0.05f + 0.05f * u, 0.18f, COL_SPARK);
-        }
-        // 集まってくる光(溜まるほど増える)
-        const int inflow = 2 + (int)(4.0f * u);
-        for (int i = 0; i < inflow; ++i) {
-            XMFLOAT3 d(RandS(), RandS(), RandS());
-            const float l = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z) + 0.001f;
-            d = XMFLOAT3(d.x / l, d.y / l, d.z / l);
-            Bit(XMFLOAT3(gp.x + d.x * 2.0f, gp.y + d.y * 2.0f, gp.z + d.z * 2.0f),
-                XMFLOAT3(-d.x * 7.1f, -d.y * 7.1f, -d.z * 7.1f), 0.08f, 0.28f, COL_MAGIC);
-        }
-        // 後半は稲妻がほとばしる(外へ伸びる折れ線)
-        if (u > 0.4f && ((int)(s_PhaseT / DT) % 4) == 0) {
-            const float a = XM_PI * RandS();
-            XMFLOAT3 p = gp;
-            for (int k = 0; k < 6; ++k) {
-                p.x += cosf(a) * 0.16f + 0.09f * RandS();
-                p.y += sinf(a) * 0.16f + 0.09f * RandS();
-                Bit(p, XMFLOAT3(0, 0, 0), 0.08f - 0.008f * (float)k, 0.09f, COL_SPARK);
-            }
-        }
-        // 節目で光の輪が弾ける
-        if (beat >= 0) {
-            const float spd = 3.0f + 1.2f * (float)beat;
-            for (int i = 0; i < 24; ++i) {
-                const float a = XM_2PI * (float)i / 24.0f;
-                Bit(gp, XMFLOAT3(cosf(a) * spd, sinf(a) * spd, 0.0f), 0.11f + 0.02f * (float)beat, 0.30f,
-                    (beat == 2) ? COL_SPARK : COL_MAGIC, 0.0f, 0.93f);
-            }
-            s_Shake = (std::max)(s_Shake, 0.25f + 0.15f * (float)beat);
-        }
+        float ax, ay;
+        Project(gp, ax, ay);
+        SpellDemo::SetAnchor(ax, ay);
+        if (beat >= 0) s_Shake = (std::max)(s_Shake, 0.20f + 0.12f * (float)beat);   // 角の成功に合わせて揺らす
         s_Shake = (std::max)(s_Shake, 0.22f * u * u);
-        TitleStageFx::SetVignette(u * 0.85f);
+        TitleStageFx::SetVignette(u * 0.35f);
         TitleStageFx::SetRush(0.0f);
 
         if (s_PhaseT >= CHARGE_TIME) {
@@ -712,13 +673,15 @@ void TitleThrow::Update(bool skip)
             s_P2 = XMFLOAT3(0.8f, 3.2f, 5.0f);
             s_Pos = gp;
             s_Grabbed->SetDriven(true);
-            PopBurst(gp);   // 発射の閃光
+            SpellDemo::Cast();   // 発射の閃光
+            ImpactFx::Launch();
             s_Shake = (std::max)(s_Shake, 0.7f);
             if (Player* witch = Manager::GetGameObject<Player>()) witch->PlayDisplayThrow();
         }
         break;
     }
     case Phase::FLY: {
+        SpellDemo::Update(false);   // 発射の閃光を最後まで進める
         const float u = std::clamp(s_PhaseT / FLY_TIME, 0.0f, 1.0f);
         const XMFLOAT3 prev = s_Pos;
         s_Pos = Bezier(u);
@@ -733,14 +696,7 @@ void TitleThrow::Update(bool skip)
         s_Grabbed->SetCharge(1.0f);
         for (TitleHordeEnemy* h : s_Horde) h->Update();
 
-        // 光の尾と残像
-        for (int i = 0; i < 3; ++i) {
-            Bit(XMFLOAT3(s_Pos.x + 0.15f * RandS(), s_Pos.y + 0.15f * RandS(), s_Pos.z + 0.15f * RandS()),
-                XMFLOAT3(RandS() * 0.8f, RandS() * 0.8f, RandS() * 0.8f), 0.2f * sc / 0.5f, 0.35f, COL_MAGIC);
-        }
-        if (((int)(s_PhaseT / DT) & 1) == 0) {
-            Bit(s_Pos, XMFLOAT3(0, 0, 0), sc, 0.16f, XMFLOAT3(0.1f, 0.7f, 0.9f));
-        }
+        ImpactFx::Track(0, s_Pos, sc * 0.62f, true);   // 彗星の尾
         TitleStageFx::SetRush((std::min)(1.0f, u * 4.0f));
         TitleStageFx::SetVignette(0.8f - 0.3f * u);
         TickBits();
@@ -754,7 +710,7 @@ void TitleThrow::Update(bool skip)
             s_Phase = Phase::AFTER;
             s_PhaseT = 0.0f;
         }
-        TitleStageFx::SetRush(1.0f);
+        TitleStageFx::SetRush(0.0f);   // 集中線は着弾の演出側で描く
         break;
     }
     case Phase::AFTER: {
@@ -766,15 +722,11 @@ void TitleThrow::Update(bool skip)
             if (cb.gone) continue;
             allGone = false;
         }
-        for (Body& b : s_Body) {
-            if (b.gone) continue;
-            if (s_Since > 1.6f && !b.inSea) {
-                b.inSea = true;   // 砂浜に残ったものも沈めて片付ける
-            } else if (!b.inSea && s_Since <= 1.0f) {
-                Bit(b.p, XMFLOAT3(RandS() * 0.5f, RandS() * 0.5f, RandS() * 0.5f), 0.14f, 0.25f, COL_MAGIC);   // 魔力の尾
-            }
+        for (int i = 0; i < BODIES; ++i) {
+            Body& b = s_Body[i];
+            if (!b.gone && s_Since > 1.6f) b.inSea = true;   // 砂浜に残ったものも沈めて片付ける
+            ImpactFx::Track(i, b.p, b.baseScale * 0.45f, !b.inSea && !b.gone);   // 吹き飛ぶ敵の尾
         }
-        TitleStageFx::SetRush((std::max)(0.0f, 0.8f * (1.0f - s_Since / 0.4f)));
         TitleStageFx::SetVignette((std::max)(0.0f, 0.5f - s_Since));
 
         if (allGone && s_Since > 0.5f) BeginReset();

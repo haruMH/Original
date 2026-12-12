@@ -23,6 +23,7 @@ enum class SoundID
     BGM_TITLE,        // タイトルBGM
     BGM_CLEAR,        // クリアBGM
     BGM_LOSE,         // 敗北/ゲームオーバーBGM
+    BGM_TITLE_SCREEN, // タイトル画面専用(BGM_TITLEは拠点で使用)
 
     // SE (戦闘・アクション)
     SE_GRAB,          // 敵を掴む
