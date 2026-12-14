@@ -387,8 +387,12 @@ namespace Constants
     // 拠点(HUB)の配置
     namespace Hub
     {
-        const float FORGE_STATUE_HEIGHT  = 2.8f;    // 鍛冶場の像の高さ[m](大きさはこれに合わせて等倍で伸縮)
-        const float FORGE_STATUE_YAW_DEG = 0.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
+        const float FORGE_STATUE_HEIGHT  = 5.0f;    // 鍛冶場の像の高さ[m](大きさはこれに合わせて等倍で伸縮)
+        const float FORGE_STATUE_YAW_DEG = 180.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
+        // 像の石柱部分の当たり判定。像の高さに対する比率なので、大きさを変えても追従する
+        const float FORGE_PILLAR_WIDTH_RATIO  = 0.41f;    // 幅
+        const float FORGE_PILLAR_DEPTH_RATIO  = 0.30f;    // 奥行
+        const float FORGE_PILLAR_OFFSET_RATIO = 0.25f;    // 台座の中心から石柱の中心までの距離
     }
 
     // デバッグ・テスト用パラメータ
