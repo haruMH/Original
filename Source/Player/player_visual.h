@@ -39,7 +39,6 @@ private:
     int     m_ClipIdle = -1, m_ClipRun = -1, m_ClipDash = -1, m_ClipGrab = -1, m_ClipSpin = -1, m_ClipHit = -1, m_ClipThrow = -1, m_ClipCast = -1;
     int     m_ForcedClip = -1;          // 表示専用シーン(ゲームオーバー等)が指定したクリップ
     bool    m_ForcedLoop = true;
-    int     m_ThrowTimer = 0;           // 投げた直後に投げのモーションを出す残りフレーム
     bool    m_DisplayGrab = false;      // 表示専用シーン用: 掴み構えの姿勢を出す
     float   m_DisplayThrowK = 0.0f;
     float   m_DisplayArmW = 0.0f;

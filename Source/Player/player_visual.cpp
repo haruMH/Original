@@ -249,7 +249,7 @@ void PlayerVisual::PlayDisplayThrow()
 void PlayerVisual::TriggerCastFinishMotion()
 {
     m_CastFinishTimer = 22;
-    m_ThrowTimer = 0;
+    m_DisplayThrowTimer = 0;
     m_Stretch = 0.16f;
     m_StretchVel = 0.05f;
 }
@@ -327,13 +327,14 @@ void PlayerVisual::Update()
             }
             m_WasAirborne = airborne;
 
-            // 掴み・回転をやめた瞬間は、投げのモーションを少し見せる
-            if (m_PrevPlayerState == (int)PlayerState::SPINNING || m_PrevPlayerState == (int)PlayerState::GRABBED) {
-                if (st == PlayerState::IDLE) m_ThrowTimer = 44;   // Throw は1.37秒のうち頭の0.3秒を飛ばし、1.5倍速で約0.71秒(43フレーム)なので最後まで見せる
-            }
+            // 掴み・回転をやめた瞬間は、タイトルと同じ投げのモーションを出す
+            const bool wasHolding = m_PrevPlayerState == (int)PlayerState::SPINNING || m_PrevPlayerState == (int)PlayerState::GRABBED;
+            if (wasHolding && st == PlayerState::IDLE) m_DisplayThrowTimer = DISPLAY_THROW_FRAMES;
             m_PrevPlayerState = (int)st;
-            if (m_ThrowTimer > 0) m_ThrowTimer--;
             if (m_DisplayThrowTimer > 0) m_DisplayThrowTimer--;
+            // 掴み直し・詠唱・ガード・被弾では投げの残りを打ち切る
+            const bool hurt = m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen();
+            if (st != PlayerState::IDLE || m_Owner->IsGuardActive() || hurt) m_DisplayThrowTimer = 0;
             if (m_LandTimer > 0) m_LandTimer--;
             if (m_ParryTimer > 0) m_ParryTimer--;
             if (m_CastFinishTimer > 0) m_CastFinishTimer--;
@@ -359,12 +360,6 @@ void PlayerVisual::Update()
 
             if (m_Owner->GetDamageTimer() > 0 && !m_Owner->IsDisplayFrozen()) { clip = m_ClipHit; loop = false; }
             else if (st == PlayerState::CASTING || m_CastFinishTimer > 0) { clip = m_ClipIdle; loop = true; }
-            else if ((st == PlayerState::SPINNING || st == PlayerState::GRABBED) && m_ClipGrab >= 0) {
-                clip = m_ClipGrab; loop = false; hold = GRAB_HOLD_TIME;   // 掴む動きを0.3秒の姿勢で止め、回転中も同じ姿勢
-            }
-            else if (st == PlayerState::SPINNING) { clip = m_ClipSpin; speed = 1.0f + 0.25f * stage; }
-            else if (st == PlayerState::GRABBED)  { clip = m_ClipGrab; loop = false; }
-            else if (m_ThrowTimer > 0 && m_ClipThrow >= 0) { clip = m_ClipThrow; loop = false; speed = 1.5f; }
             else if (guarding || m_ParryTimer > 0) { clip = m_ClipIdle; loop = true; }
             else if (airborne && m_ClipJumpIdle >= 0) {
                 clip = m_ClipJumpIdle; loop = true;
@@ -385,7 +380,6 @@ void PlayerVisual::Update()
         if ((m_Owner->IsGuardActive() && st == PlayerState::IDLE) || m_ParryTimer > 0) fade = 0.10f;
         else if (st == PlayerState::CASTING || m_CastFinishTimer > 0) fade = 0.12f;
         else if (m_Owner->GetMovementModule() && m_Owner->GetMovementModule()->IsJumping()) fade = 0.12f;
-        if (clip == m_ClipThrow) startTime = 0.3f;   // 投げの頭の0.3秒は飛ばす
         m_Model.SetHoldTime(hold);
         m_Model.Play(clip, loop, fade, speed, startTime);
         m_IdleTrim += (((clip == m_ClipIdle) ? 1.0f : 0.0f) - m_IdleTrim) * 0.12f;
@@ -507,15 +501,16 @@ void PlayerVisual::Update()
             const bool casting = (st == PlayerState::CASTING);
             const bool castFinishing = (m_CastFinishTimer > 0 && st == PlayerState::IDLE);
             const bool isRunning = !airborne && !guarding && !parrying && !casting && !castFinishing && st == PlayerState::IDLE && (m_MoveSpeed > MODEL_MOVE_THRESHOLD || m_Owner->IsDashing());
-            // タイトルの投げ(モデルに掴み・投げのクリップが無いので姿勢を作る)
-            const bool displayAct = m_DisplayGrab || m_DisplayThrowTimer > 0;
-            if (m_DisplayGrab) m_DisplayThrowK = 0.0f;   // 0=右手を上げる 1=前へ振り出す
+            // 掴み・投げ(タイトルと本編で共通。モデルに専用クリップが無いので姿勢を作る)
+            const bool grabbing = m_DisplayGrab || st == PlayerState::GRABBED || st == PlayerState::SPINNING;
+            const bool displayAct = grabbing || m_DisplayThrowTimer > 0;
+            if (grabbing) m_DisplayThrowK = 0.0f;   // 0=右手を上げる 1=前へ振り出す
             if (m_DisplayThrowTimer > 0) {
                 const float t = (std::min)(1.0f, (float)(DISPLAY_THROW_FRAMES - m_DisplayThrowTimer) / 8.0f);
                 m_DisplayThrowK = t * t * (3.0f - 2.0f * t);
             }
             m_DisplayArmW += ((displayAct ? 1.0f : 0.0f) - m_DisplayArmW) * 0.22f;
-            const bool holdStaffRun = casting || castFinishing || ((st == PlayerState::IDLE) && (guarding || parrying || airborne || m_LandTimer > 0 || isRunning));
+            const bool holdStaffRun = !displayAct && (casting || castFinishing || ((st == PlayerState::IDLE) && (guarding || parrying || airborne || m_LandTimer > 0 || isRunning)));
             const float step = (1.0f / 60.0f) / ((guarding || parrying) ? 0.10f : ((casting || castFinishing) ? 0.12f : (holdStaffRun ? 0.20f : 0.28f)));
             // 走りの右手提げと両手構えの切替。待機から入るときは即座に決め、待機へ戻る間は直前の持ち方を保つ
             if (holdStaffRun) {
@@ -537,7 +532,7 @@ void PlayerVisual::Update()
             float castFin = 0.0f;
 
             if (displayAct) {
-                // 右腕だけを動かす(左腕と脚は待機のまま)。腕は下のIK
+                // 右腕と胴だけを動かす(脚は再生中のクリップのまま)。腕は下のIK
                 idleGrip = true;
                 const float twist = -0.18f + 0.40f * m_DisplayThrowK;
                 targetRot[PB_R_HAND] = IDLE_R_WRIST;
@@ -1055,7 +1050,7 @@ void PlayerVisual::DrawModel(int pass)
         const float topAboveGrip = HOLD_STAFF_TOP_ABOVE_GRIP + (RUN_STAFF_TOP_ABOVE_GRIP - HOLD_STAFF_TOP_ABOVE_GRIP) * m_RunCarry;
         const float offset = idleOffset + (topAboveGrip - staffHeight * 0.5f - idleOffset) * m_StaffRunBlend;
         XMVECTOR q   = XMQuaternionSlerp(idleQuat, holdQuat, m_StaffRunBlend);
-        // タイトルの投げ中は杖を地面に立てず、右手に握ったまま傾ける
+        // 掴み・投げ中は杖を地面に立てず、右手に握ったまま傾ける
         float gripOffset = offset;
         if (m_DisplayArmW > 0.001f) {
             const float pitch = THROW_STAFF_PITCH_UP + (THROW_STAFF_PITCH_FRONT - THROW_STAFF_PITCH_UP) * m_DisplayThrowK;

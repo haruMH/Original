@@ -91,3 +91,6 @@
 - 詠唱の見本(Source/UI/spell_demo, Shaders/spell_fx_ps)と着弾演出(Source/UI/impact_fx, Shaders/impact_fx_ps)。色と図形は Shaders/fx_common.hlsli、全画面描画は Source/UI/fullscreen_fx.h を共有。値の計算は *_fx_params.h(エンジン非依存)。
 - ゲーム名は SPELL BEAT(リズム+魔法の3Dアクション。回転は入れない方針)。タイトル曲 BGM_Title_UltraRacing.mp3。
 - 未確認: ゲーム内の着弾の見た目と GPU 負荷。音符と曲の拍は未同期。本編の詠唱は旧い見た目のまま。
+
+### 投げアニメの本編適用(feature/ingame-throw-anim。コミット済み・手触り確認待ち)
+- 掴み/回転中は右手を上げ、放すと前へ振り出す(タイトルと同じ姿勢。player_visual.cpp の DISPLAY_THROW_FRAMES=44)。脚は移動クリップのまま。
