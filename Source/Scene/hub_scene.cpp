@@ -13,6 +13,7 @@
 #include "enemy.h"
 #include "wall.h"
 #include "prop_model.h"
+#include "skinned_prop.h"
 #include "field.h"
 #include "town_backdrop.h"
 #include "collision_system.h"
@@ -84,6 +85,11 @@ void HubScene::Init()
 
 
     // --- (C) 北西エリア：工房・鍛冶屋エリア ---
+    SkinnedProp* buffStatue = Manager::AddGameObject<SkinnedProp>();
+    if (buffStatue && buffStatue->LoadModel("Assets/model/BuffStatue.glb", 0.0f, 2.8f)) {
+        buffStatue->SetPosition(XMFLOAT3(FORGE_POS.x, -0.5f, FORGE_POS.z));
+        buffStatue->SetRotation(XMFLOAT3(0.0f, 0.0f, 0.0f));
+    }
 
     // --- (D) 北東エリア：出撃ゲート・クエスト掲示板エリア ---
 
