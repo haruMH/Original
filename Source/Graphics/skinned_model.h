@@ -162,6 +162,9 @@ private:
     bool  m_Loop = true;
     float m_HoldTime = -1.0f;
     float m_FadeLeft = 0.0f, m_FadeTotal = 0.0f;
+    float m_PrevSpeed = 1.0f;     // 切り替え元クリップの再生速度
+    bool  m_FadeFromPose = false; // 切り替え途中で再び切り替えたときは、m_FadeFrom からつなぐ
+    Pose  m_LastPose, m_FadeFrom;
 
     // ボーン行列(転置済み。HLSL にそのまま送る)
     static const int MAX_BONES = 160;   // 髪ボーン(hair_*)入りのモデルは155本ほど使う

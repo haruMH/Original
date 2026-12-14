@@ -53,14 +53,15 @@ namespace {
     const float RUN_STAFF_TOP_ABOVE_GRIP  = 1.02f;  // 走り: 右手(下側)から杖の先端までの長さ[m]
 
     // --- 走り(右手は腰、左手は胸の前。杖を右腰から左肩の上へ、体の前を斜めに横切らせて小走りする) ---
-    const float RUN_ANIM_SPEED      = 1.55f;    // 通常移動時の run クリップ再生速度(歩幅が小さいので速めのテンポ)
+    const float RUN_ANIM_SPEED      = 1.30f;    // 通常移動時の run クリップ再生速度(下げると足の滑りが目立つ)
     const float RUN_ANIM_SPEED_DASH = 1.75f;    // ダッシュ時
     const float RUN_W_HIPS     = 0.20f;         // クリップの効き。前傾は浅め
     const float RUN_W_SPINE    = 0.20f;
     const float RUN_W_HEAD     = 0.10f;  // 首と頭はほぼ固定して顔の横揺れを防ぐ
     const float RUN_W_SHOULDER = 0.30f;
     const float RUN_W_UPLEG    = 0.90f;  // 太もも
-    const float RUN_W_LEG      = 0.85f;  // 膝(曲げすぎるとしゃがみ歩きに見える)
+    const float RUN_W_LEG      = 0.70f;  // 膝(曲げすぎるとしゃがみ歩きに見える)
+    const float RUN_HIPS_LIFT  = 0.05f;  // 走り中に腰を持ち上げる量。大きすぎると足が浮く
     const float RUN_LEAN       = 0.08f;   // 背骨の前傾[rad]
     const float RUN_HEAD_PITCH = -0.24f;  // 前を見るように頭を起こす[rad]
     const float RUN_FOOT_SPREAD = 0.65f;        // 体の揺れが最大になる両足の前後差[m]
@@ -379,7 +380,7 @@ void PlayerVisual::Update()
             }
         }
         if (clip < 0) clip = m_ClipIdle;
-        float startTime = 0.0f, fade = 0.22f;
+        float startTime = 0.0f, fade = (clip == m_ClipIdle || clip == m_ClipRun) ? 0.30f : 0.22f;   // 立ち⇔走りはゆったりつなぐ
         if ((m_Owner->IsGuardActive() && st == PlayerState::IDLE) || m_ParryTimer > 0) fade = 0.10f;
         else if (st == PlayerState::CASTING || m_CastFinishTimer > 0) fade = 0.12f;
         else if (m_Owner->GetMovementModule() && m_Owner->GetMovementModule()->IsJumping()) fade = 0.12f;
@@ -618,6 +619,7 @@ void PlayerVisual::Update()
                 targetRot[PB_R_UPLEG].x += RUN_THIGH_BACK;
                 targetRot[PB_L_UPLEG].z += RUN_LEG_ADDUCT;
                 targetRot[PB_R_UPLEG].z -= RUN_LEG_ADDUCT;
+                targetHips.y += RUN_HIPS_LIFT;
             }
 
             // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中・ガード時は脚をプロシージャルポーズへ譲る）

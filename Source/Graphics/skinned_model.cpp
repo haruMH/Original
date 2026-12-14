@@ -427,8 +427,11 @@ int SkinnedModel::FindClip(const char* keyword) const
 void SkinnedModel::Play(int clip, bool loop, float fadeSec, float speed, float startTime)
 {
     if (!m_Loaded || clip < 0 || clip >= (int)m_Clips.size()) return;
+    if (clip == m_Cur) { m_Speed = speed; m_Loop = loop; return; }
+    m_FadeFromPose = m_FadeLeft > 0.0f && m_LastPose.r.size() == m_Rest.r.size();
+    if (m_FadeFromPose) m_FadeFrom = m_LastPose;
+    m_PrevSpeed = m_Speed;
     m_Speed = speed;
-    if (clip == m_Cur) { m_Loop = loop; return; }
     m_Prev = m_Cur;
     m_PrevTime = m_Time;
     m_Cur = clip;
@@ -773,18 +776,21 @@ void SkinnedModel::Update(float dt)
 
     if (m_FadeLeft > 0.0f && m_Prev >= 0) {
         const float dur = m_Clips[m_Prev].duration;
-        m_PrevTime += dt * m_Speed;
+        m_PrevTime += dt * m_PrevSpeed;
         if (dur > 1e-4f) m_PrevTime = fmodf(m_PrevTime, dur);
         m_FadeLeft -= dt;
-        const float f = 1.0f - (std::max)(0.0f, m_FadeLeft) / (std::max)(m_FadeTotal, 1e-4f);
+        float f = 1.0f - (std::max)(0.0f, m_FadeLeft) / (std::max)(m_FadeTotal, 1e-4f);
+        f = f * f * (3.0f - 2.0f * f);   // 開始と終わりを緩やかに
         Pose prev;
-        SamplePose(m_Prev, m_PrevTime, prev);
+        if (m_FadeFromPose) prev = m_FadeFrom;
+        else SamplePose(m_Prev, m_PrevTime, prev);
         for (size_t i = 0; i < cur.t.size(); ++i) {
             XMStoreFloat3(&cur.t[i], XMVectorLerp(XMLoadFloat3(&prev.t[i]), XMLoadFloat3(&cur.t[i]), f));
             XMStoreFloat3(&cur.s[i], XMVectorLerp(XMLoadFloat3(&prev.s[i]), XMLoadFloat3(&cur.s[i]), f));
             XMStoreFloat4(&cur.r[i], XMQuaternionSlerp(XMLoadFloat4(&prev.r[i]), XMLoadFloat4(&cur.r[i]), f));
         }
     }
+    m_LastPose = cur;
     // ノードごとのクリップの効き具合（1未満ならバインド姿勢へ寄せる）
     const size_t cnt = (std::min)(cur.r.size(), m_ClipWeight.size());
     for (size_t i = 0; i < cnt; ++i) {
