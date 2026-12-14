@@ -33,6 +33,7 @@ bool SkinnedProp::LoadModel(const std::string& filename, float startTime, float 
     m_Loaded = false;
 
     const std::string prefixes[] = {
+        "",
         "Assets/model/character/",
         "../Assets/model/character/",
         "../../Assets/model/character/"
