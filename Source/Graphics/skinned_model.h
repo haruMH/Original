@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <functional>
 #include <d3d11.h>
 #include <DirectXMath.h>
 #include <wrl/client.h>
@@ -22,6 +23,10 @@ public:
     bool Load(const std::string& path);      // 失敗なら false(何も保持しない)
     // 当たり判定用に、Load の前に有効にすると三角形の頂点(モデル座標)を残す。スキン無しのモデル向け
     void KeepTriangles() { m_KeepTriangles = true; }
+    // 頂点の位置を作り替える(Load の前に設定する)。引数は モデル座標の位置 / モデルの下端 / モデルの高さ。
+    // 全体の大きさの基準(GetBindHeight)は作り替える前の形のまま
+    using VertexEdit = std::function<void(DirectX::XMFLOAT3&, float, float)>;
+    void SetVertexEdit(VertexEdit edit) { m_VertexEdit = std::move(edit); }
     const std::vector<DirectX::XMFLOAT3>& GetTriangles() const { return m_Triangles; }
     // 別ファイルのアニメーションを足す(同じ骨の名前を持つ glTF/GLB。KayKit のようにモデルとアニメが別ファイルの素材用)
     bool LoadAnimations(const std::string& path);
@@ -78,6 +83,10 @@ public:
     void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);
     // 通常パス用のピクセルシェーダーを差し替える（例: "player_ps.cso"）
     bool SetCustomPixelShader(const char* csoFilename);
+    // 輪郭線のピクセルシェーダーを差し替える(指定しなければ共通の黒)
+    bool SetCustomOutlineShader(const char* csoFilename);
+    // 差し替えたシェーダーへ渡す値(通常パスの Material.Dummy に入る)。標準シェーダーのままなら 0 にしておく
+    void SetShaderParam(float value) { m_ShaderParam = value; }
 
 private:
     struct Pose {
@@ -137,6 +146,7 @@ private:
     std::vector<Prim>   m_Prims;
     std::vector<DirectX::XMFLOAT3> m_Triangles;
     bool                m_KeepTriangles = false;
+    VertexEdit          m_VertexEdit;
     float m_MinY = 0.0f, m_MaxY = 1.0f;
 
     // 再生状態
@@ -168,6 +178,8 @@ private:
     ID3D11VertexShader* m_VS = nullptr;
     ID3D11PixelShader*  m_PS = nullptr;
     ID3D11PixelShader*  m_GhostPS = nullptr;
+    ID3D11PixelShader*  m_OutlinePS = nullptr;
+    float               m_ShaderParam = 0.0f;
     ID3D11InputLayout*  m_IL = nullptr;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_BoneCB;
 };

@@ -86,10 +86,14 @@ void HubScene::Init()
 
     // --- (C) 北西エリア：工房・鍛冶屋エリア ---
     SkinnedProp* buffStatue = Manager::AddGameObject<SkinnedProp>();
-    if (buffStatue) buffStatue->KeepTriangles();
+    if (buffStatue) {
+        buffStatue->KeepTriangles();
+        buffStatue->SetStatueFigureScale(Constants::Hub::FORGE_FIGURE_SCALE);
+    }
     if (buffStatue && buffStatue->LoadModel("Assets/model/BuffStatue.glb", 0.0f, Constants::Hub::FORGE_STATUE_HEIGHT)) {
         buffStatue->SetPosition(XMFLOAT3(FORGE_POS.x, -1.0f, FORGE_POS.z));
         buffStatue->SetRotation(XMFLOAT3(0.0f, XMConvertToRadians(Constants::Hub::FORGE_STATUE_YAW_DEG), 0.0f));
+        buffStatue->UseStatueShader();
         buffStatue->BuildMeshCollision(-1.0f);   // 台座に乗れて、石柱とフクロウは形どおりに止まる
     }
 

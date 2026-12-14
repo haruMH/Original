@@ -134,6 +134,8 @@ void SkinnedModel::Release()
     if (m_VS) { m_VS->Release(); m_VS = nullptr; }
     if (m_PS) { m_PS->Release(); m_PS = nullptr; }
     if (m_GhostPS) { m_GhostPS->Release(); m_GhostPS = nullptr; }
+    if (m_OutlinePS) { m_OutlinePS->Release(); m_OutlinePS = nullptr; }
+    m_ShaderParam = 0.0f;
     if (m_IL) { m_IL->Release(); m_IL = nullptr; }
 }
 
@@ -260,6 +262,8 @@ bool SkinnedModel::Load(const std::string& path)
                 }
                 m_MinY = (std::min)(m_MinY, p[1]);
                 m_MaxY = (std::max)(m_MaxY, p[1]);
+                if (m_VertexEdit && aPos->has_min && aPos->has_max)
+                    m_VertexEdit(sv.v.Position, aPos->min[1], aPos->max[1] - aPos->min[1]);
             }
 
             std::vector<unsigned int> idx;
@@ -822,6 +826,17 @@ bool SkinnedModel::SetCustomPixelShader(const char* csoFilename)
     return true;
 }
 
+bool SkinnedModel::SetCustomOutlineShader(const char* csoFilename)
+{
+    if (!csoFilename) return false;
+    ID3D11PixelShader* ps = nullptr;
+    Renderer::CreatePixelShader(&ps, Renderer::ResolveShaderPath(csoFilename).c_str());
+    if (!ps) return false;
+    if (m_OutlinePS) m_OutlinePS->Release();
+    m_OutlinePS = ps;
+    return true;
+}
+
 void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
 {
     if (!m_Loaded || m_Prims.empty()) return;
@@ -847,7 +862,7 @@ void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
     } else if (pass == 1) {
         ctx->PSSetShader(nullptr, nullptr, 0);
     } else {
-        ctx->PSSetShader(Renderer::GetOutlinePixelShader(), nullptr, 0);
+        ctx->PSSetShader(m_OutlinePS ? m_OutlinePS : Renderer::GetOutlinePixelShader(), nullptr, 0);
         ctx->RSSetState(Renderer::GetRasterizerStateCullFront());      // 裏面を描く
         ctx->OMSetDepthStencilState(Renderer::GetDepthStateOutline(), 0);
     }
@@ -861,6 +876,7 @@ void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
             m.Specular = XMFLOAT4(0.15f, 0.15f, 0.15f, 1.0f);
             m.Shininess = 16.0f;
             m.TextureEnable = p.tex ? TRUE : FALSE;
+            m.Dummy = m_ShaderParam;
             Renderer::SetMaterial(m);
             Renderer::SetTexture(p.tex.Get());
         }

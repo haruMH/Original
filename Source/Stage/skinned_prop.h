@@ -24,6 +24,10 @@ public:
     ObjectType GetObjectType() const override { return ObjectType::Prop; }
     bool IsCubeBodyHidden() const override { return true; }
     void DrawSkinnedModel(int pass) override;
+    // 鍛冶場の像用の描画にする。LoadModel の後に呼ぶ
+    void UseStatueShader();
+    // 鍛冶場の像専用: 台座はそのままで、石柱とフクロウだけを伸縮する。LoadModel の前に呼ぶ
+    void SetStatueFigureScale(float scale);
     // 見た目の形から当たり判定を作る。LoadModel と位置・向きの設定の後に呼ぶ
     void BuildMeshCollision(float groundY);
     const MeshCollider* GetMeshCollider() const override { return m_Collider.IsEmpty() ? nullptr : &m_Collider; }
@@ -35,4 +39,7 @@ private:
     MeshCollider m_Collider;
     bool         m_Loaded = false;
     float        m_TargetHeight = 1.6f;
+    float        m_OutlineWidth = 0.02f;   // 輪郭線の太さ[m]
+    float        m_ShaderTime = 0.0f;
+    bool         m_AnimatedShader = false;
 };
