@@ -384,6 +384,13 @@ namespace Constants
         const bool  USE_HAIR_MODEL = true;    // true: 髪ボーン入りの witch_girl_hair.glb をプレイヤーに使う(無ければ majo_anime01.glb)。false で従来モデルに戻す
     }
 
+    // 拠点(HUB)の配置
+    namespace Hub
+    {
+        const float FORGE_STATUE_HEIGHT  = 2.8f;    // 鍛冶場の像の高さ[m](大きさはこれに合わせて等倍で伸縮)
+        const float FORGE_STATUE_YAW_DEG = 0.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
+    }
+
     // デバッグ・テスト用パラメータ
     namespace Debug
     {
