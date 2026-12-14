@@ -202,6 +202,7 @@
     <ClCompile Include="Source\Stage\spatial_grid.cpp" />
     <ClCompile Include="Source\Stage\prop_model.cpp" />
     <ClCompile Include="Source\Stage\skinned_prop.cpp" />
+    <ClCompile Include="Source\Stage\mesh_collider.cpp" />
     <!-- Graphics -->
     <ClCompile Include="Source\Graphics\renderer.cpp" />
     <ClCompile Include="Source\Graphics\render_system.cpp" />
@@ -298,6 +299,7 @@
     <ClInclude Include="Source\Stage\spatial_grid.h" />
     <ClInclude Include="Source\Stage\prop_model.h" />
     <ClInclude Include="Source\Stage\skinned_prop.h" />
+    <ClInclude Include="Source\Stage\mesh_collider.h" />
     <!-- Graphics -->
     <ClInclude Include="Source\Graphics\renderer.h" />
     <ClInclude Include="Source\Graphics\render_system.h" />
@@ -377,6 +379,16 @@
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
     </FXCompile>
     <FXCompile Include="Shaders\instanced_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\statue_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\statue_outline_ps.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>

@@ -1,6 +1,7 @@
 ﻿#define _CRT_SECURE_NO_WARNINGS
 #include "skinned_prop.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 using namespace DirectX;
@@ -19,6 +20,10 @@ void SkinnedProp::Update()
 {
     if (m_Loaded) {
         m_Model.Update(1.0f / 60.0f);
+        if (m_AnimatedShader) {
+            m_ShaderTime += 1.0f / 60.0f;
+            m_Model.SetShaderParam(m_ShaderTime);
+        }
     }
 }
 
@@ -72,18 +77,57 @@ bool SkinnedProp::LoadModel(const std::string& filename, float startTime, float 
     return true;
 }
 
+void SkinnedProp::SetStatueFigureScale(float scale)
+{
+    // 下の値は BuffStatue.glb を実測した「モデルの高さに対する比率」
+    m_Model.SetVertexEdit([scale](XMFLOAT3& p, float minY, float height) {
+        const float x = p.x / height, z = p.z / height, y = (p.y - minY) / height;
+        // 台座の上面より高い所はすべて像。石柱の足元は、台座の縁を巻き込まない範囲で少し低い所から含める
+        const bool footprint = std::fabs(x) < 0.212f && z > 0.094f && x * x + z * z < 0.35f * 0.35f;
+        if (!(y > 0.027f || (footprint && y > 0.015f))) return;
+
+        // 石柱の背面の下端を基準にして、台座の外へはみ出さないようにする
+        const float pivotY = minY + 0.0192f * height;
+        const float pivotZ = 0.398f * height;
+        p.x *= scale;
+        p.y = pivotY + (p.y - pivotY) * scale;
+        p.z = pivotZ + (p.z - pivotZ) * scale;
+    });
+}
+
+void SkinnedProp::UseStatueShader()
+{
+    m_AnimatedShader = m_Model.SetCustomPixelShader("statue_ps.cso");
+    if (m_Model.SetCustomOutlineShader("statue_outline_ps.cso")) m_OutlineWidth = 0.007f;
+}
+
+XMMATRIX SkinnedProp::WorldMatrix() const
+{
+    const float sc = m_TargetHeight / (std::max)(m_Model.GetBindHeight(), 0.01f);
+    const float centerY = m_Position.y + m_TargetHeight * 0.5f;
+
+    return XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)
+         * XMMatrixScaling(sc, sc, sc)
+         * XMMatrixRotationY(XM_PI)
+         * XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z)
+         * XMMatrixTranslation(m_Position.x, centerY, m_Position.z);
+}
+
+void SkinnedProp::BuildMeshCollision(float groundY)
+{
+    const XMMATRIX world = WorldMatrix();
+    std::vector<XMFLOAT3> triangles = m_Model.GetTriangles();
+    for (XMFLOAT3& p : triangles) XMStoreFloat3(&p, XMVector3TransformCoord(XMLoadFloat3(&p), world));
+    m_Collider.Build(triangles, groundY);
+    // 箱の判定は使わない(押し出し処理などが初期値の1m箱を拾わないようにする)
+    if (!m_Collider.IsEmpty()) SetSize(XMFLOAT3(0.0f, 0.0f, 0.0f));
+}
+
 void SkinnedProp::DrawSkinnedModel(int pass)
 {
     if (!m_Loaded || !m_RenderComponent.visible) return;
 
     const float sc = m_TargetHeight / (std::max)(m_Model.GetBindHeight(), 0.01f);
-    const float centerY = m_Position.y + m_TargetHeight * 0.5f;
 
-    const XMMATRIX world = XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)
-                         * XMMatrixScaling(sc, sc, sc)
-                         * XMMatrixRotationY(XM_PI)
-                         * XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z)
-                         * XMMatrixTranslation(m_Position.x, centerY, m_Position.z);
-
-    m_Model.Draw(world, pass, 0.02f / (std::max)(sc, 0.0001f));
+    m_Model.Draw(WorldMatrix(), pass, m_OutlineWidth / (std::max)(sc, 0.0001f));
 }

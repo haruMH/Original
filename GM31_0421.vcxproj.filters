@@ -158,6 +158,9 @@
     <ClCompile Include="Source\Stage\skinned_prop.cpp">
       <Filter>Source\Stage</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Stage\mesh_collider.cpp">
+      <Filter>Source\Stage</Filter>
+    </ClCompile>
     <!-- Graphics -->
     <ClCompile Include="Source\Graphics\world_look.cpp">
       <Filter>Source\Graphics</Filter>
@@ -422,6 +425,9 @@
     <ClInclude Include="Source\Stage\skinned_prop.h">
       <Filter>Source\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Stage\mesh_collider.h">
+      <Filter>Source\Stage</Filter>
+    </ClInclude>
     <!-- Graphics -->
     <ClInclude Include="Source\Graphics\renderer.h">
       <Filter>Source\Graphics</Filter>
@@ -626,6 +632,12 @@
     <ClInclude Include="Source\UI\result_banner.h">
       <Filter>Source\UI</Filter>
     </ClInclude>
+    <FXCompile Include="Shaders\statue_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\statue_outline_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
     <FXCompile Include="Shaders\medieval_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>

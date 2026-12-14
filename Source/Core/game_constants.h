@@ -387,8 +387,15 @@ namespace Constants
     // 拠点(HUB)の配置
     namespace Hub
     {
-        const float FORGE_STATUE_HEIGHT  = 2.8f;    // 鍛冶場の像の高さ[m](大きさはこれに合わせて等倍で伸縮)
-        const float FORGE_STATUE_YAW_DEG = 0.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
+        const float FORGE_STATUE_HEIGHT  = 6.5f;    // 鍛冶場の像の大きさ[m](この高さに合わせて全体を等倍で伸縮。台座の直径はこれの0.8倍)
+        const float FORGE_FIGURE_SCALE   = 0.65f;   // 台座はそのままで、石柱とフクロウだけに掛ける倍率
+        const float FORGE_STATUE_YAW_DEG = 180.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
+        const float FORGE_INTERACT_RADIUS_RATIO = 0.4f;    // Eキーが反応する半径(像の高さに対する比率。0.4で台座の縁まで)
+        // メッシュの当たり判定(像)
+        const float MESH_CELL_SIZE     = 0.05f;    // 判定のマス目の細かさ[m]
+        const float MESH_STEP_HEIGHT   = 0.2f;     // これ以下の高さは段差として上に乗れる[m]
+        const float MESH_BODY_HEIGHT   = 1.8f;     // これより上の形(翼など)は当たらない[m]
+        const float MESH_PLAYER_RADIUS = 0.35f;    // メッシュに対するプレイヤーの半径[m]
     }
 
     // デバッグ・テスト用パラメータ

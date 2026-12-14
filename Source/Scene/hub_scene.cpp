@@ -86,9 +86,15 @@ void HubScene::Init()
 
     // --- (C) 北西エリア：工房・鍛冶屋エリア ---
     SkinnedProp* buffStatue = Manager::AddGameObject<SkinnedProp>();
+    if (buffStatue) {
+        buffStatue->KeepTriangles();
+        buffStatue->SetStatueFigureScale(Constants::Hub::FORGE_FIGURE_SCALE);
+    }
     if (buffStatue && buffStatue->LoadModel("Assets/model/BuffStatue.glb", 0.0f, Constants::Hub::FORGE_STATUE_HEIGHT)) {
-        buffStatue->SetPosition(XMFLOAT3(FORGE_POS.x, -0.5f, FORGE_POS.z));
+        buffStatue->SetPosition(XMFLOAT3(FORGE_POS.x, -1.0f, FORGE_POS.z));
         buffStatue->SetRotation(XMFLOAT3(0.0f, XMConvertToRadians(Constants::Hub::FORGE_STATUE_YAW_DEG), 0.0f));
+        buffStatue->UseStatueShader();
+        buffStatue->BuildMeshCollision(-1.0f);   // 台座に乗れて、石柱とフクロウは形どおりに止まる
     }
 
     // --- (D) 北東エリア：出撃ゲート・クエスト掲示板エリア ---
@@ -210,7 +216,10 @@ void HubScene::UpdateFacilities()
 
     float rSq = INTERACT_RADIUS * INTERACT_RADIUS;
 
-    if (distSqForge < rSq) {
+    // 工房は像の台座の上だけで反応する(像の大きさに追従)
+    const float forgeRadius = Constants::Hub::FORGE_STATUE_HEIGHT * Constants::Hub::FORGE_INTERACT_RADIUS_RATIO;
+
+    if (distSqForge < forgeRadius * forgeRadius) {
         m_NearFacility = 1;
     } else if (distSqGate < rSq) {
         m_NearFacility = 2;

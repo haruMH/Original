@@ -12,12 +12,23 @@
 #include "sound_manager.h"
 #include "dust_system.h"
 #include "progression_manager.h"
+#include "mesh_collider.h"
 #include <algorithm>
 
 using namespace DirectX;
 
 namespace {
     // 傾き（Pitch, Yaw, Roll）およびスケールに応じた、底面の全角が地面（GROUND_Y）に接するプレイヤー中心高さを計算
+    // 足元の床の高さ(像の台座などに乗れる)
+    float FloorHeight(const XMFLOAT3& pos)
+    {
+        float y = -1.0f;   // 地面の高さ
+        for (GameObject* obj : Manager::GetCategoryList(ObjectType::Prop)) {
+            if (const MeshCollider* mesh = obj->GetMeshCollider()) y = mesh->FloorAt(pos.x, pos.z, y);
+        }
+        return y;
+    }
+
     float CalculateGroundCenterY(float pitch, float yaw, float roll, const XMFLOAT3& scale, float groundY = -1.0f)
     {
         // 底面4頂点のローカルオフセット（直方体の下半分）
@@ -259,7 +270,7 @@ void PlayerMovement::Update()
         // ダッシュ中も地上であれば最新スケールに合わせて接地高さを維持
         if (!m_IsJumping && m_VelocityY == 0.0f) {
             XMFLOAT3 rot = m_Owner->GetRotation();
-            float exactGroundY = CalculateGroundCenterY(rot.x, rot.y, rot.z, m_Owner->GetScale(), -1.0f);
+            float exactGroundY = CalculateGroundCenterY(rot.x, rot.y, rot.z, m_Owner->GetScale(), FloorHeight(m_Owner->GetPosition()));
             XMFLOAT3 p = m_Owner->GetPosition();
             p.y = exactGroundY;
             m_Owner->SetPosition(p);
@@ -300,14 +311,16 @@ void PlayerMovement::Update()
     }
 
     // Gravity & Ground checks
-    const float GROUND_Y = -1.0f; // 地面の高さ
+    const float GROUND_Y = FloorHeight(m_Owner->GetPosition());
     XMFLOAT3 curScale = m_Owner->GetScale();
     XMFLOAT3 curRot = m_Owner->GetRotation();
     // 傾き（Pitch, Yaw, Roll）およびスケールに応じた厳密な接地中心高さを計算
     float targetGroundY = CalculateGroundCenterY(m_CurrentPitch, curRot.y, m_CurrentRoll, curScale, GROUND_Y);
 
     XMFLOAT3 curPos = m_Owner->GetPosition();
-    if (curPos.y > targetGroundY || m_VelocityY != 0.0f) {
+    // 台座の縁を降りる程度の段差は、落下扱い(着地演出)にせず吸着させる
+    const bool stepDown = !m_IsJumping && m_VelocityY == 0.0f && curPos.y - targetGroundY <= Constants::Hub::MESH_STEP_HEIGHT;
+    if (m_VelocityY != 0.0f || (curPos.y > targetGroundY && !stepDown)) {
         m_VelocityY -= Constants::Player::GRAVITY;
         curPos.y += m_VelocityY;
         m_Owner->SetPosition(curPos);
@@ -435,7 +448,7 @@ void PlayerMovement::Update()
     // 傾き・スケール更新後の最新姿勢に基づいて、接地中であれば地面の上に即座に再密着させる
     if (!m_IsJumping && m_VelocityY == 0.0f) {
         XMFLOAT3 rot = m_Owner->GetRotation();
-        float exactGroundY = CalculateGroundCenterY(rot.x, rot.y, rot.z, m_Owner->GetScale(), -1.0f);
+        float exactGroundY = CalculateGroundCenterY(rot.x, rot.y, rot.z, m_Owner->GetScale(), FloorHeight(m_Owner->GetPosition()));
         XMFLOAT3 p = m_Owner->GetPosition();
         p.y = exactGroundY;
         m_Owner->SetPosition(p);
