@@ -398,13 +398,28 @@ namespace Constants
         const float MESH_PLAYER_RADIUS = 0.35f;    // メッシュに対するプレイヤーの半径[m]
     }
 
+    // プレイヤーの帽子(長さは[m])
+    namespace Hat
+    {
+        const float WIDTH          = 0.60f;    // つばの幅
+        const float OFFSET_Y       = -0.10f;   // 頭頂からの高さ(負で深くかぶる)
+        const float OFFSET_BACK    = 0.02f;    // 後ろへのずらし
+        const float TILT_BACK_DEG  = 10.0f;    // 後ろへの傾き[度]
+        const float YAW_DEG        = -90.0f;   // 向き[度](-90で先端が背中側)
+        const float BEND_PER_SPEED = 0.6f;     // 移動の速さ(1フレームの移動量)に対するなびきの大きさ
+        const float BEND_MAX       = 0.08f;    // 先端のずれの上限
+        const float FLUTTER        = 0.006f;   // 走行中のはためきの幅
+        const float SPRING         = 0.10f;    // 大きいほど素早く追う
+        const float DAMPING        = 0.82f;    // 小さいほど早く揺れが収まる
+    }
+
     // デバッグ・テスト用パラメータ
     namespace Debug
     {
 #ifdef NDEBUG
         const bool  START_FROM_BOSS         = true;    // リリース時は強制的に通常ステージから開始
         const bool  INVINCIBLE_PLAYER       = false;    // リリース時は無敵化を強制無効
-        const bool  SKIP_TITLE_TO_HUB       = false;    // リリース時はタイトルを経由する
+        const bool  SKIP_TITLE_TO_HUB       = true;    // リリース時はタイトルを経由する
 #else
         const bool  START_FROM_BOSS         = true;   // 通常ステージからスタート（ボス戦直行テスト時はtrue）
         const bool  INVINCIBLE_PLAYER       = false;    // trueにするとプレイヤーが無敵になります（テスト用）

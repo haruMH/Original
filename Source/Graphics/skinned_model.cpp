@@ -551,6 +551,26 @@ int SkinnedModel::FindNode(const char* keyword) const
     return containHit;
 }
 
+XMMATRIX SkinnedModel::GetSkinMatrix(int nodeIdx) const
+{
+    for (size_t j = 0; j < m_JointNode.size() && j < m_Bones.size(); ++j) {
+        if (m_JointNode[j] == nodeIdx) return XMMatrixTranspose(XMLoadFloat4x4(&m_Bones[j]));   // m_Bones は転置して持っている
+    }
+    return XMMatrixIdentity();
+}
+
+bool SkinnedModel::SetCustomVertexShader(const char* csoFilename)
+{
+    if (!csoFilename) return false;
+    std::vector<unsigned char> code;
+    if (!ReadFile(Renderer::ResolveShaderPath(csoFilename), code)) return false;
+    ID3D11VertexShader* vs = nullptr;
+    if (FAILED(Renderer::GetDevice()->CreateVertexShader(code.data(), code.size(), nullptr, &vs))) return false;
+    if (m_VS) m_VS->Release();
+    m_VS = vs;
+    return true;
+}
+
 XMMATRIX SkinnedModel::GetNodeMatrix(int nodeIdx) const
 {
     if (nodeIdx < 0 || nodeIdx >= (int)m_NodeGlobals.size()) return XMMatrixIdentity();
@@ -847,6 +867,9 @@ void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
         std::vector<float> buf(16 * MAX_BONES + 4, 0.0f);
         memcpy(buf.data(), m_Bones.data(), sizeof(float) * 16 * MAX_BONES);
         buf[16 * MAX_BONES] = (pass == 2) ? outlineWidth : 0.0f;
+        buf[16 * MAX_BONES + 1] = m_Bend.x;
+        buf[16 * MAX_BONES + 2] = m_Bend.y;
+        buf[16 * MAX_BONES + 3] = m_Bend.z;
         ctx->UpdateSubresource(m_BoneCB.Get(), 0, nullptr, buf.data(), 0, 0);
         ctx->VSSetConstantBuffers(8, 1, m_BoneCB.GetAddressOf());
     }

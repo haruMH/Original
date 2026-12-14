@@ -108,6 +108,9 @@
     <ClCompile Include="Source\Player\player_visual.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Player\player_hat.cpp">
+      <Filter>Source\Player</Filter>
+    </ClCompile>
     <!-- Enemy -->
     <ClCompile Include="Source\Enemy\enemy.cpp">
       <Filter>Source\Enemy</Filter>
@@ -376,6 +379,9 @@
       <Filter>Source\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\player_visual.h">
+      <Filter>Source\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Player\player_hat.h">
       <Filter>Source\Player</Filter>
     </ClInclude>
     <!-- Enemy -->
@@ -651,6 +657,9 @@
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\skinned_vs.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\hat_vs.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\sea_vs.hlsl">

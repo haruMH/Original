@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <directxmath.h>
 #include "skinned_model.h"
+#include "player_hat.h"
 #include <vector>
 
 class Player;
@@ -31,6 +32,7 @@ private:
     bool    m_ModelOk = false;
     SkinnedModel m_StaffModel;
     bool    m_StaffOk = false;
+    PlayerHat m_Hat;
     int     m_RightHandNode = -1;
     int     m_LeftHandNode = -1;
     int     m_LeftWristNode = -1;       // 腕IKの終端（左手首）

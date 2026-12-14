@@ -154,6 +154,7 @@ void PlayerVisual::Init()
     m_ClipCast  = pick({ "cast_a_spell", "cast", "spell" });
     if (m_ClipIdle < 0 && m_Model.GetClipCount() > 0) m_ClipIdle = 0;
     for (int i = 0; i < m_Model.GetClipCount(); ++i) LOG_INFO("[PlayerVisual] clip %d: %s\n", i, m_Model.GetClipName(i).c_str());
+    m_Hat.Load(dir + "../WizardHat.glb", m_Model);   // 静止姿勢の頭頂を測るので再生前に読む
     m_Model.Play(m_ClipIdle, true, 0.0f);
 
     // 杖モデルの読み込みと右手ボーン検索
@@ -256,6 +257,8 @@ void PlayerVisual::TriggerCastFinishMotion()
 
 void PlayerVisual::Update()
 {
+    m_Hat.Update(m_Owner->GetPosition());
+
     // --- 伸縮演出（見た目のみ。当たり判定・威力には影響しない） ---
     {
         XMFLOAT3 pos = m_Owner->GetPosition();
@@ -980,6 +983,7 @@ void PlayerVisual::DrawModel(int pass)
     (void)base;
     XMMATRIX modelWorld = ComputeModelWorld();
     m_Model.Draw(modelWorld, pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm
+    m_Hat.Draw(m_Model, modelWorld, sc, pass);
 
     // 右手ボーンへ杖をアタッチして描画（ボーン未検出時は右手概算位置へフォールバック）
     if (m_StaffOk) {
