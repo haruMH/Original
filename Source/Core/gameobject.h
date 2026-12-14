@@ -34,6 +34,8 @@ struct HitInfo
     bool setExplosion = false;
 };
 
+class MeshCollider;
+
 class GameObject
 {
 protected:
@@ -72,6 +74,8 @@ public:
     virtual bool IsCubeBodyHidden() const { return false; }
     // スキンモデルの描画(0=通常 1=シャドウ 2=アウトライン)
     virtual void DrawSkinnedModel(int pass) {}
+    // メッシュから作った当たり判定を持つオブジェクトだけが返す(持つ場合は m_Size の箱の代わりに使う)
+    virtual const MeshCollider* GetMeshCollider() const { return nullptr; }
 
     // ゲッターとセッター
     XMFLOAT3 GetPosition() const { return m_Position; }

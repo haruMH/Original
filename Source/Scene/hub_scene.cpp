@@ -86,20 +86,11 @@ void HubScene::Init()
 
     // --- (C) 北西エリア：工房・鍛冶屋エリア ---
     SkinnedProp* buffStatue = Manager::AddGameObject<SkinnedProp>();
+    if (buffStatue) buffStatue->KeepTriangles();
     if (buffStatue && buffStatue->LoadModel("Assets/model/BuffStatue.glb", 0.0f, Constants::Hub::FORGE_STATUE_HEIGHT)) {
         buffStatue->SetPosition(XMFLOAT3(FORGE_POS.x, -1.0f, FORGE_POS.z));
         buffStatue->SetRotation(XMFLOAT3(0.0f, XMConvertToRadians(Constants::Hub::FORGE_STATUE_YAW_DEG), 0.0f));
-        buffStatue->SetSize(XMFLOAT3(0.0f, 0.0f, 0.0f));   // 台座は上に立てるので、判定は下の石柱だけに持たせる
-
-        // 石柱とフクロウの足元の見えない壁(当たり判定は高さを見ないので箱1つで足りる)
-        const float h = Constants::Hub::FORGE_STATUE_HEIGHT;
-        const float yaw = XMConvertToRadians(Constants::Hub::FORGE_STATUE_YAW_DEG + 180.0f);   // モデル描画の半回転込み
-        const float offset = h * Constants::Hub::FORGE_PILLAR_OFFSET_RATIO;
-        Wall* pillar = Manager::AddGameObject<Wall>();
-        pillar->SetPosition(XMFLOAT3(FORGE_POS.x + sinf(yaw) * offset, 0.0f, FORGE_POS.z + cosf(yaw) * offset));
-        pillar->SetScale(XMFLOAT3(h * Constants::Hub::FORGE_PILLAR_WIDTH_RATIO, 2.0f, h * Constants::Hub::FORGE_PILLAR_DEPTH_RATIO));
-        pillar->SetRotation(XMFLOAT3(0.0f, yaw, 0.0f));
-        pillar->SetVisible(false);
+        buffStatue->BuildMeshCollision(-1.0f);   // 台座に乗れて、石柱とフクロウは形どおりに止まる
     }
 
     // --- (D) 北東エリア：出撃ゲート・クエスト掲示板エリア ---

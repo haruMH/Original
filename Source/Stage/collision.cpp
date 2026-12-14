@@ -1,4 +1,6 @@
 ﻿#include "collision.h"
+#include "mesh_collider.h"
+#include "game_constants.h"
 #include "field.h"
 #include "enemy.h"
 #include "player.h"
@@ -113,6 +115,14 @@ bool Collision::CheckAABBCollision(const GameObject* self, const DirectX::XMFLOA
             if (eState == EnemyState::DEFEATED || eState == EnemyState::BLOWN_AWAY || eState == EnemyState::FLYING) {
                 continue;
             }
+        }
+
+        // メッシュの当たり判定を持つものは、箱ではなく形で判定する
+        if (const MeshCollider* mesh = obj->GetMeshCollider()) {
+            const float radius = (self->GetObjectType() == ObjectType::Player)
+                ? Constants::Hub::MESH_PLAYER_RADIUS : self->GetSize().x * self->GetScale().x * 0.5f;
+            if (mesh->Blocks(curPos, nextPos, radius)) return true;
+            continue;
         }
 
         if (CheckAABB(self, nextPos, obj)) {

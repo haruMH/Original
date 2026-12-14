@@ -72,18 +72,33 @@ bool SkinnedProp::LoadModel(const std::string& filename, float startTime, float 
     return true;
 }
 
+XMMATRIX SkinnedProp::WorldMatrix() const
+{
+    const float sc = m_TargetHeight / (std::max)(m_Model.GetBindHeight(), 0.01f);
+    const float centerY = m_Position.y + m_TargetHeight * 0.5f;
+
+    return XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)
+         * XMMatrixScaling(sc, sc, sc)
+         * XMMatrixRotationY(XM_PI)
+         * XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z)
+         * XMMatrixTranslation(m_Position.x, centerY, m_Position.z);
+}
+
+void SkinnedProp::BuildMeshCollision(float groundY)
+{
+    const XMMATRIX world = WorldMatrix();
+    std::vector<XMFLOAT3> triangles = m_Model.GetTriangles();
+    for (XMFLOAT3& p : triangles) XMStoreFloat3(&p, XMVector3TransformCoord(XMLoadFloat3(&p), world));
+    m_Collider.Build(triangles, groundY);
+    // 箱の判定は使わない(押し出し処理などが初期値の1m箱を拾わないようにする)
+    if (!m_Collider.IsEmpty()) SetSize(XMFLOAT3(0.0f, 0.0f, 0.0f));
+}
+
 void SkinnedProp::DrawSkinnedModel(int pass)
 {
     if (!m_Loaded || !m_RenderComponent.visible) return;
 
     const float sc = m_TargetHeight / (std::max)(m_Model.GetBindHeight(), 0.01f);
-    const float centerY = m_Position.y + m_TargetHeight * 0.5f;
 
-    const XMMATRIX world = XMMatrixTranslation(0.0f, -m_Model.GetBindCenterY(), 0.0f)
-                         * XMMatrixScaling(sc, sc, sc)
-                         * XMMatrixRotationY(XM_PI)
-                         * XMMatrixRotationRollPitchYaw(m_Rotation.x, m_Rotation.y, m_Rotation.z)
-                         * XMMatrixTranslation(m_Position.x, centerY, m_Position.z);
-
-    m_Model.Draw(world, pass, 0.02f / (std::max)(sc, 0.0001f));
+    m_Model.Draw(WorldMatrix(), pass, 0.02f / (std::max)(sc, 0.0001f));
 }

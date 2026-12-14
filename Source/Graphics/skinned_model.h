@@ -20,6 +20,9 @@ public:
     SkinnedModel& operator=(const SkinnedModel&) = delete;
 
     bool Load(const std::string& path);      // 失敗なら false(何も保持しない)
+    // 当たり判定用に、Load の前に有効にすると三角形の頂点(モデル座標)を残す。スキン無しのモデル向け
+    void KeepTriangles() { m_KeepTriangles = true; }
+    const std::vector<DirectX::XMFLOAT3>& GetTriangles() const { return m_Triangles; }
     // 別ファイルのアニメーションを足す(同じ骨の名前を持つ glTF/GLB。KayKit のようにモデルとアニメが別ファイルの素材用)
     bool LoadAnimations(const std::string& path);
     void Release();
@@ -132,6 +135,8 @@ private:
     int                 m_MeshNode = -1;
     std::vector<Clip>   m_Clips;
     std::vector<Prim>   m_Prims;
+    std::vector<DirectX::XMFLOAT3> m_Triangles;
+    bool                m_KeepTriangles = false;
     float m_MinY = 0.0f, m_MaxY = 1.0f;
 
     // 再生状態

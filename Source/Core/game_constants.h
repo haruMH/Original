@@ -389,10 +389,11 @@ namespace Constants
     {
         const float FORGE_STATUE_HEIGHT  = 5.0f;    // 鍛冶場の像の高さ[m](大きさはこれに合わせて等倍で伸縮)
         const float FORGE_STATUE_YAW_DEG = 180.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
-        // 像の石柱部分の当たり判定。像の高さに対する比率なので、大きさを変えても追従する
-        const float FORGE_PILLAR_WIDTH_RATIO  = 0.41f;    // 幅
-        const float FORGE_PILLAR_DEPTH_RATIO  = 0.30f;    // 奥行
-        const float FORGE_PILLAR_OFFSET_RATIO = 0.25f;    // 台座の中心から石柱の中心までの距離
+        // メッシュの当たり判定(像)
+        const float MESH_CELL_SIZE     = 0.05f;    // 判定のマス目の細かさ[m]
+        const float MESH_STEP_HEIGHT   = 0.2f;     // これ以下の高さは段差として上に乗れる[m]
+        const float MESH_BODY_HEIGHT   = 1.8f;     // これより上の形(翼など)は当たらない[m]
+        const float MESH_PLAYER_RADIUS = 0.35f;    // メッシュに対するプレイヤーの半径[m]
     }
 
     // デバッグ・テスト用パラメータ

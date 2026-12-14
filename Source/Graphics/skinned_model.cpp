@@ -120,6 +120,7 @@ SkinnedModel::~SkinnedModel() { Release(); }
 
 void SkinnedModel::Release()
 {
+    m_Triangles.clear();
     m_Loaded = false;
     m_NodeNames.clear();
     m_Nodes.clear(); m_Order.clear(); m_JointNode.clear(); m_InvBind.clear(); m_Clips.clear(); m_Prims.clear(); m_Bones.clear();
@@ -284,6 +285,9 @@ bool SkinnedModel::Load(const std::string& path)
             sd.pSysMem = idx.data();
             if (FAILED(dev->CreateBuffer(&bd, &sd, &out.ib))) continue;
             out.indexCount = (UINT)idx.size();
+            if (m_KeepTriangles) {
+                for (unsigned int i : idx) m_Triangles.push_back(verts[i].v.Position);
+            }
             out.tex = tex;
             m_Prims.push_back(std::move(out));
         }
