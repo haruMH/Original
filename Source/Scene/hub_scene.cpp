@@ -212,7 +212,10 @@ void HubScene::UpdateFacilities()
 
     float rSq = INTERACT_RADIUS * INTERACT_RADIUS;
 
-    if (distSqForge < rSq) {
+    // 工房は像の台座の上だけで反応する(像の大きさに追従)
+    const float forgeRadius = Constants::Hub::FORGE_STATUE_HEIGHT * Constants::Hub::FORGE_INTERACT_RADIUS_RATIO;
+
+    if (distSqForge < forgeRadius * forgeRadius) {
         m_NearFacility = 1;
     } else if (distSqGate < rSq) {
         m_NearFacility = 2;

@@ -389,6 +389,7 @@ namespace Constants
     {
         const float FORGE_STATUE_HEIGHT  = 5.0f;    // 鍛冶場の像の高さ[m](大きさはこれに合わせて等倍で伸縮)
         const float FORGE_STATUE_YAW_DEG = 180.0f;    // 鍛冶場の像の向き[度](Y軸まわり)
+        const float FORGE_INTERACT_RADIUS_RATIO = 0.4f;    // Eキーが反応する半径(像の高さに対する比率。0.4で台座の縁まで)
         // メッシュの当たり判定(像)
         const float MESH_CELL_SIZE     = 0.05f;    // 判定のマス目の細かさ[m]
         const float MESH_STEP_HEIGHT   = 0.2f;     // これ以下の高さは段差として上に乗れる[m]
