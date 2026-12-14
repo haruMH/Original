@@ -86,9 +86,9 @@ void HubScene::Init()
 
     // --- (C) 北西エリア：工房・鍛冶屋エリア ---
     SkinnedProp* buffStatue = Manager::AddGameObject<SkinnedProp>();
-    if (buffStatue && buffStatue->LoadModel("Assets/model/BuffStatue.glb", 0.0f, 2.8f)) {
+    if (buffStatue && buffStatue->LoadModel("Assets/model/BuffStatue.glb", 0.0f, Constants::Hub::FORGE_STATUE_HEIGHT)) {
         buffStatue->SetPosition(XMFLOAT3(FORGE_POS.x, -0.5f, FORGE_POS.z));
-        buffStatue->SetRotation(XMFLOAT3(0.0f, 0.0f, 0.0f));
+        buffStatue->SetRotation(XMFLOAT3(0.0f, XMConvertToRadians(Constants::Hub::FORGE_STATUE_YAW_DEG), 0.0f));
     }
 
     // --- (D) 北東エリア：出撃ゲート・クエスト掲示板エリア ---
