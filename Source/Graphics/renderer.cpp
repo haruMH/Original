@@ -623,6 +623,7 @@ void Renderer::Init() {
         io.Fonts->AddFontDefault();
     }
 
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad; // オプション等をパッドで操作
     ImGui_ImplWin32_Init(GetWindow());
     ImGui_ImplDX11_Init(m_Device.Get(), m_DeviceContext.Get());
 

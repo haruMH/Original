@@ -81,8 +81,11 @@ void CharaEditScene::Update()
     WorldLook::Update();
 
     if (!m_Leaving && !OptionUI::IsOpen()) {
-        if (Input::GetKeyTrigger('W') || Input::GetKeyTrigger(VK_UP))   SetHairIndex(m_HairIndex - 1);
-        if (Input::GetKeyTrigger('S') || Input::GetKeyTrigger(VK_DOWN)) SetHairIndex(m_HairIndex + 1);
+        // パッドの上下は画面のカーソル移動用(色の変更はカーソルを合わせてAで決定)
+        if (!Input::IsPadVertical()) {
+            if (Input::GetKeyTrigger('W') || Input::GetKeyTrigger(VK_UP))   SetHairIndex(m_HairIndex - 1);
+            if (Input::GetKeyTrigger('S') || Input::GetKeyTrigger(VK_DOWN)) SetHairIndex(m_HairIndex + 1);
+        }
         if (Input::GetKeyPress('A')) m_Yaw += 0.04f;
         if (Input::GetKeyPress('D')) m_Yaw -= 0.04f;
         if (Input::GetKeyTrigger('F')) m_Face = !m_Face;
@@ -91,9 +94,11 @@ void CharaEditScene::Update()
         if (Input::GetKeyTrigger(VK_ESCAPE) || PlayerController::IsGuardAction()) {
             m_Leaving = true;
             Manager::ChangeScene(Scene::TITLE);
-        } else if (Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE)) {
+        } else if ((Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE))
+                   && !Input::GetPadTrigger(0x1000 | 0x0010)) { // パッドのA/Startは画面のボタン操作用(「この色で始める」を選んで押す)
             Decide();
         }
+        m_Yaw -= Input::GetPadRightX() * 0.04f; // 右スティックで回転
     }
 
     if (Player* player = Manager::GetGameObject<Player>()) {
@@ -150,7 +155,9 @@ void CharaEditScene::Draw()
                 SetHairIndex(i);
             ImGui::SameLine();
             ImGui::PushStyleVar(ImGuiStyleVar_SelectableTextAlign, ImVec2(0.05f, 0.5f));
-            if (ImGui::Selectable(NAMES[i], i == m_HairIndex, 0, ImVec2(0.0f, row)))
+            // 選択中の色は背景ハイライトではなく「●」で示す(パッドのカーソル枠と見分けるため)
+            const std::string label = std::string(i == m_HairIndex ? (const char*)u8"● " : (const char*)u8"　 ") + NAMES[i];
+            if (ImGui::Selectable(label.c_str(), false, 0, ImVec2(0.0f, row)))
                 SetHairIndex(i);
             ImGui::PopStyleVar();
             ImGui::PopID();

@@ -61,6 +61,9 @@ void Camera::Update()
         if (Input::GetKeyPress(VK_LEFT))  m_AngleY -= keyRotationSpeed;
         if (Input::GetKeyPress(VK_RIGHT)) m_AngleY += keyRotationSpeed;
 
+        // ゲームパッド右スティック(左右)
+        m_AngleY += Input::GetPadRightX() * keyRotationSpeed;
+
         // 3. 上下回転 (AngleX)
         // マウス（上下反転設定を反映）
         float mouseMoveY = (float)Input::GetMouseMoveY();
@@ -70,6 +73,8 @@ void Camera::Update()
         // 矢印キー（上 / 下）
         if (Input::GetKeyPress(VK_UP))   m_AngleX -= keyRotationSpeed; // 上を向く
         if (Input::GetKeyPress(VK_DOWN)) m_AngleX += keyRotationSpeed; // 下を向く
+        // ゲームパッド右スティック(上=上を向く。上下反転設定を反映)
+        m_AngleX += (m_InvertY ? Input::GetPadRightY() : -Input::GetPadRightY()) * keyRotationSpeed;
     }
 
     if (!player)

@@ -33,10 +33,21 @@ void OptionUI::SetOpen(bool open)
     }
 }
 
+static int s_Tab = 0;      // 現在のタブ
+static int s_TabReq = -1;  // LB/RBで切り替え要求されたタブ
+static ImGuiTabItemFlags TabFlag(int i) { return s_TabReq == i ? ImGuiTabItemFlags_SetSelected : 0; }
+
 void OptionUI::Update()
 {
     if (m_SaveFeedbackTimer > 0.0f) {
         m_SaveFeedbackTimer -= 0.016f;
+    }
+
+    // LB/RB でタブ切り替え(開いている間のみ。4タブをループ)
+    s_TabReq = -1;
+    if (m_IsOpen) {
+        if (Input::GetPadTrigger(0x0100)) s_TabReq = (s_Tab + 3) % 4; // LB
+        if (Input::GetPadTrigger(0x0200)) s_TabReq = (s_Tab + 1) % 4; // RB
     }
 
     // Tab キーで開閉をトグル
@@ -44,7 +55,7 @@ void OptionUI::Update()
         SetOpen(!m_IsOpen);
     }
     // オプションが開いている場合、Esc キーでも閉じられるようにする
-    else if (m_IsOpen && Input::GetKeyTrigger(VK_ESCAPE)) {
+    else if (m_IsOpen && (Input::GetKeyTrigger(VK_ESCAPE) || (Input::IsPadConnected() && Input::GetKeyTrigger(VK_RBUTTON)))) {
         SetOpen(false);
     }
 }
@@ -108,8 +119,9 @@ void OptionUI::Draw()
             // ─────────────────────────────────────────────
             // 1. サウンド設定タブ
             // ─────────────────────────────────────────────
-            if (ImGui::BeginTabItem(Loc::Tr("Audio", "サウンド")))
+            if (ImGui::BeginTabItem(Loc::Tr("Audio", "サウンド"), nullptr, TabFlag(0)))
             {
+                s_Tab = 0;
                 ImGui::Spacing();
                 ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), Loc::Tr("[ Volume Settings ]", "[ 音量設定 ]"));
                 ImGui::Separator();
@@ -147,8 +159,9 @@ void OptionUI::Draw()
             // ─────────────────────────────────────────────
             // 2. コントロール・カメラ設定タブ
             // ─────────────────────────────────────────────
-            if (ImGui::BeginTabItem(Loc::Tr("Controls", "操作・視点")))
+            if (ImGui::BeginTabItem(Loc::Tr("Controls", "操作・視点"), nullptr, TabFlag(1)))
             {
+                s_Tab = 1;
                 ImGui::Spacing();
                 ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), Loc::Tr("[ Camera & Mouse ]", "[ カメラ＆マウス設定 ]"));
                 ImGui::Separator();
@@ -183,8 +196,9 @@ void OptionUI::Draw()
             // ─────────────────────────────────────────────
             // 3. 画面・ディスプレイ設定タブ
             // ─────────────────────────────────────────────
-            if (ImGui::BeginTabItem(Loc::Tr("Display", "画面表示")))
+            if (ImGui::BeginTabItem(Loc::Tr("Display", "画面表示"), nullptr, TabFlag(2)))
             {
+                s_Tab = 2;
                 ImGui::Spacing();
                 ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), Loc::Tr("[ Screen & Display Settings ]", "[ 画面・ディスプレイ設定 ]"));
                 ImGui::Separator();
@@ -275,8 +289,9 @@ void OptionUI::Draw()
             // ─────────────────────────────────────────────
             // 4. グラフィックス設定タブ (Monster Hunter 風)
             // ─────────────────────────────────────────────
-            if (ImGui::BeginTabItem(Loc::Tr("Graphics", "グラフィックス")))
+            if (ImGui::BeginTabItem(Loc::Tr("Graphics", "グラフィックス"), nullptr, TabFlag(3)))
             {
+                s_Tab = 3;
                 GraphicsSettings& settings = GraphicsConfig::Get();
 
                 ImGui::Spacing();

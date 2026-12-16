@@ -280,6 +280,8 @@ namespace {
 }
 
 // 斜めの板ボタン。黒地に縁色、選択中は黄色の縁で左へせり出す
+static bool s_ConfirmYes = false; // 「はじめから」確認ダイアログで「はい」を選択中か
+
 static bool SlantButton(const char* label, bool selected, float height, float indent)
 {
     const float skew = height * 0.35f;
@@ -459,10 +461,20 @@ void TitleScene::Update()
         if (Input::GetKeyTrigger(VK_ESCAPE) || PlayerController::IsGuardAction()) {
             m_ShowNewGameConfirm = false;
         }
+        // パッド/キーボード: 左右で「はい/いいえ」選択、決定で実行(既定は安全側の「いいえ」)
+        else if (!OptionUI::IsOpen()) {
+            if (Input::GetKeyTrigger('A') || Input::GetKeyTrigger(VK_LEFT))  s_ConfirmYes = true;
+            if (Input::GetKeyTrigger('D') || Input::GetKeyTrigger(VK_RIGHT)) s_ConfirmYes = false;
+            if (Input::GetKeyTrigger(VK_RETURN) || Input::GetKeyTrigger(VK_SPACE)) {
+                if (s_ConfirmYes) { SoundManager::PlaySE(SoundID::SE_DECIDE); RequestStart(StartNewGame); }
+                else m_ShowNewGameConfirm = false;
+            }
+        }
     } else {
         // 項目: セーブ有り=[つづきから, はじめから, ショート] / 無し=[ストーリー開始, ショート]
         const int itemCount = m_HasSaveData ? 3 : 2;
         const int shortIndex = itemCount - 1;
+        s_ConfirmYes = false; // 確認ダイアログの既定選択は「いいえ」
         if (Input::GetKeyTrigger('W') || Input::GetKeyTrigger(VK_UP)) {
             m_SelectedIndex = (m_SelectedIndex - 1 + itemCount) % itemCount;
         }
@@ -573,14 +585,20 @@ void TitleScene::Draw()
             ImGui::Text((const char*)u8"本当にはじめから開始しますか？");
             ImGui::Spacing();
 
+            const ImVec4 selCol(0.85f, 0.45f, 0.1f, 1.0f);
+            if (s_ConfirmYes) ImGui::PushStyleColor(ImGuiCol_Button, selCol);
             if (ImGui::Button((const char*)u8"はい (開始)", ImVec2(200 * s, 42 * s))) {
                 SoundManager::PlaySE(SoundID::SE_DECIDE);
                 RequestStart(StartNewGame);
             }
+            if (s_ConfirmYes) ImGui::PopStyleColor();
             ImGui::SameLine();
+            if (!s_ConfirmYes) ImGui::PushStyleColor(ImGuiCol_Button, selCol);
             if (ImGui::Button((const char*)u8"いいえ (戻る)", ImVec2(200 * s, 42 * s))) {
                 m_ShowNewGameConfirm = false;
             }
+            if (!s_ConfirmYes) ImGui::PopStyleColor();
+            ImGui::TextDisabled((const char*)u8"左右で選択 / A・Enterで決定 / Bで戻る");
         } else {
             if (m_HasSaveData) {
                 // 1. つづきから (CONTINUE)
