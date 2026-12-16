@@ -65,7 +65,7 @@ void PlayerHat::Draw(const SkinnedModel& body, const XMMATRIX& bodyWorld, float 
         * XMMatrixScaling(hatScale, hatScale, hatScale)
         * XMMatrixRotationY(XMConvertToRadians(Hat::YAW_DEG))
         * XMMatrixRotationX(XMConvertToRadians(Hat::TILT_BACK_DEG))
-        * XMMatrixTranslation(m_HeadTop.x, m_HeadTop.y + Hat::OFFSET_Y * toModel, m_HeadTop.z + Hat::OFFSET_BACK * toModel)
+        * XMMatrixTranslation(m_HeadTop.x - Hat::OFFSET_SIDE * toModel, m_HeadTop.y + Hat::OFFSET_Y * toModel, m_HeadTop.z + Hat::OFFSET_BACK * toModel)
         * body.GetSkinMatrix(m_HeadNode)
         * bodyWorld;
 

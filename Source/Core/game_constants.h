@@ -401,10 +401,11 @@ namespace Constants
     // プレイヤーの帽子(長さは[m])
     namespace Hat
     {
-        const float WIDTH          = 0.60f;    // つばの幅
-        const float OFFSET_Y       = -0.10f;   // 頭頂からの高さ(負で深くかぶる)
-        const float OFFSET_BACK    = 0.02f;    // 後ろへのずらし
-        const float TILT_BACK_DEG  = 10.0f;    // 後ろへの傾き[度]
+        const float WIDTH          = 0.53f;    // つばの幅
+        const float OFFSET_Y       = -0.08f;   // 頭頂からの高さ(負で深くかぶる)
+        const float OFFSET_SIDE    = 0.02f;    // 横へのずらし(正でキャラクターの右へ、負で左へ)
+        const float OFFSET_BACK    = 0.02f;     // 後ろへのずらし
+        const float TILT_BACK_DEG  = 1.5f;     // 後ろへの傾き[度]
         const float YAW_DEG        = -90.0f;   // 向き[度](-90で先端が背中側)
         const float BEND_PER_SPEED = 0.6f;     // 移動の速さ(1フレームの移動量)に対するなびきの大きさ
         const float BEND_MAX       = 0.08f;    // 先端のずれの上限

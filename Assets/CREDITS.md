@@ -31,3 +31,5 @@
 - Assets/model/WizardHat.glb: 生成AIツール(Tripo)で作成した帽子(プレイヤー用)。
 
 - model/character/witch_girl_hair_mask.png: witch_girl_hair.glb の髪の範囲を示すマスク(自作、色替え用)
+
+- Assets/model/character/anim/Standing_Idle.glb: Mixamo "Standing Idle"（FBXをBlenderでGLB化し、本モデルの骨に合わせて回転を補正）。キャラクター作成画面（杖なし）の待機に使用。

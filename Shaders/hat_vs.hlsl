@@ -31,6 +31,9 @@ struct VS_OUTPUT
     float4 LightSpacePos : TEXCOORD2;
 };
 
+// 右後ろのつばの縮め具合(1で縮めない。小さいほど右後ろのつばが短くなる)。調整はここ
+#define BRIM_TRIM_BACK_RIGHT 0.72f
+
 // 以下の範囲は WizardHat.glb の形に合わせた値(高さ0.68、幅1.0。先端は +x 側)
 VS_OUTPUT main(VS_INPUT input)
 {
@@ -43,6 +46,11 @@ VS_OUTPUT main(VS_INPUT input)
     float tip = max(t * t, smoothstep(0.14f, 0.24f, p.x) * smoothstep(0.30f, 0.36f, p.y));
     // つばの外周はわずかに波打たせる
     float brim = smoothstep(0.25f, 0.50f, length(p.xz)) * (1.0f - smoothstep(0.14f, 0.22f, p.y));
+
+    // 右後ろ(モデル座標の +x=後ろ, +z=キャラクターの右)のつばだけ縮める
+    float trim = smoothstep(0.05f, 0.30f, p.x) * smoothstep(0.0f, 0.25f, p.z)
+               * smoothstep(0.22f, 0.40f, length(p.xz)) * (1.0f - smoothstep(0.14f, 0.22f, p.y));
+    p.xz *= lerp(1.0f, BRIM_TRIM_BACK_RIGHT, trim);
 
     float3 bend = Params.yzw;
     p += bend * tip;

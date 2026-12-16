@@ -36,6 +36,7 @@ private:
     int     m_HairPreview = -1;
     bool    m_HatVisible = true;
     bool    m_StaffVisible = true;
+    int     m_ClipIdleBase = -1, m_ClipIdleNoStaff = -1;   // 杖あり/なしの待機クリップ
     int     m_RightHandNode = -1;
     int     m_LeftHandNode = -1;
     int     m_LeftWristNode = -1;       // 腕IKの終端（左手首）
@@ -99,7 +100,7 @@ public:
     // 表示専用シーン用: 帽子の表示切り替え
     void SetHatVisible(bool visible) { m_HatVisible = visible; }
     // 表示専用シーン用: 杖の表示切り替え(隠すと握る姿勢もやめる)
-    void SetStaffVisible(bool visible) { m_StaffVisible = visible; }
+    void SetStaffVisible(bool visible) { m_StaffVisible = visible; if (m_ClipIdleBase >= 0) m_ClipIdle = (visible || m_ClipIdleNoStaff < 0) ? m_ClipIdleBase : m_ClipIdleNoStaff; }
     // 表示専用シーン用: 本編と同じ掴み構え → 投げのモーションを出す
     void StartDisplayGrab();
     void PlayDisplayThrow();

@@ -155,6 +155,9 @@ void PlayerVisual::Init()
     m_ClipThrow = pick({ "throw" });
     m_ClipCast  = pick({ "cast_a_spell", "cast", "spell" });
     if (m_ClipIdle < 0 && m_Model.GetClipCount() > 0) m_ClipIdle = 0;
+    if (m_Model.HasHairSway() && m_Model.LoadAnimations(dir + "anim/Standing_Idle.glb")) m_ClipIdleNoStaff = m_Model.FindClip("standing_idle");   // 杖なし待機(Mixamo)
+    m_ClipIdleBase = m_ClipIdle;
+    if (!m_StaffVisible && m_ClipIdleNoStaff >= 0) m_ClipIdle = m_ClipIdleNoStaff;
     for (int i = 0; i < m_Model.GetClipCount(); ++i) LOG_INFO("[PlayerVisual] clip %d: %s\n", i, m_Model.GetClipName(i).c_str());
     m_Hat.Load(dir + "../WizardHat.glb", m_Model);   // 静止姿勢の頭頂を測るので再生前に読む
     m_Model.Play(m_ClipIdle, true, 0.0f);
@@ -614,7 +617,7 @@ void PlayerVisual::Update()
                     targetRot[PB_R_ARM]     = XMFLOAT3(-0.22f, 0.0f,  0.38f);
                     targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f, -0.25f);
                 }
-                targetRot[PB_L_ARM]     = XMFLOAT3( 0.0f,  0.0f, -0.25f);
+                if (m_StaffVisible) targetRot[PB_L_ARM] = XMFLOAT3( 0.0f,  0.0f, -0.25f);   // 杖なし(待機クリップのまま)では補正しない
             } else if (isRunning) {
                 targetRot[PB_SPINE] = XMFLOAT3( RUN_LEAN, 0.0f, 0.0f);
                 targetRot[PB_HEAD]  = XMFLOAT3( RUN_HEAD_PITCH, 0.0f, 0.0f);
