@@ -26,3 +26,8 @@
 - `Assets/model/medieval/LICENSE_MedievalVillageMegaKit.txt` は、配布元に同梱されていたライセンス表記（無料のStandard版。PRO/SOURCE版は別売で、ここには含まれない）。
 - `Assets/model/nature/LICENSE_StylizedNatureMegaKit.txt` は、配布元に同梱されていたライセンス表記。
 - Survival Kit 系は、`.mtl` の先頭に「Created by Kenney」の記載がある。
+
+## WizardHat.glb
+- Assets/model/WizardHat.glb: 生成AIツール(Tripo)で作成した帽子(プレイヤー用)。
+
+- model/character/witch_girl_hair_mask.png: witch_girl_hair.glb の髪の範囲を示すマスク(自作、色替え用)

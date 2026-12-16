@@ -52,6 +52,7 @@ bool SaveSystem::Save()
     ofs << "MAX_COMBO=" << m_CurrentData.highestCombo << "\n";
     ofs << "PLAY_TIME=" << m_CurrentData.playTimeSeconds << "\n";
     ofs << "TUTORIAL_COMPLETED=" << (m_CurrentData.tutorialCompleted ? 1 : 0) << "\n";
+    ofs << "HAIR_COLOR=" << m_CurrentData.hairColor << "\n";
 
     ofs.flush();
     ofs.close();
@@ -144,6 +145,10 @@ bool SaveSystem::Load()
         else if (key == "TUTORIAL_COMPLETED")
         {
             m_CurrentData.tutorialCompleted = (std::stoi(val) != 0);
+        }
+        else if (key == "HAIR_COLOR")
+        {
+            m_CurrentData.hairColor = std::stoi(val);
         }
     }
 

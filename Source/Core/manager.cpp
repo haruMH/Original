@@ -48,6 +48,7 @@ using namespace DirectX;
 
 // 各シーンクラスのインクルード
 #include "title_scene.h"
+#include "chara_edit_scene.h"
 #include "tutorial_scene.h"
 #include "hub_scene.h"
 #include "gameplay_scene.h"
@@ -769,6 +770,10 @@ void Manager::ExecuteChangeScene(Scene nextScene)
     // 新しいシーンに対応するシーンオブジェクトを生成
     switch (nextScene)
     {
+    case Scene::CHARA_EDIT:
+        m_ActiveScene = new CharaEditScene();
+        SoundManager::PlayBGM(SoundID::BGM_TITLE_SCREEN);
+        break;
     case Scene::TITLE:
         m_ActiveScene = new TitleScene();
         SoundManager::PlayBGM(SoundID::BGM_TITLE_SCREEN);

@@ -71,6 +71,9 @@
     <ClCompile Include="Source\Scene\title_scene.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Scene\chara_edit_scene.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\title_throw.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
@@ -106,6 +109,9 @@
       <Filter>Source\Player</Filter>
     </ClCompile>
     <ClCompile Include="Source\Player\player_visual.cpp">
+      <Filter>Source\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Player\player_hat.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
     <!-- Enemy -->
@@ -341,6 +347,9 @@
     <ClInclude Include="Source\Scene\title_scene.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\chara_edit_scene.h">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\title_throw.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
@@ -376,6 +385,9 @@
       <Filter>Source\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\player_visual.h">
+      <Filter>Source\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Player\player_hat.h">
       <Filter>Source\Player</Filter>
     </ClInclude>
     <!-- Enemy -->
@@ -651,6 +663,12 @@
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\skinned_vs.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\hair_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\hat_vs.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\sea_vs.hlsl">

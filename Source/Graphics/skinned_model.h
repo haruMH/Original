@@ -85,6 +85,15 @@ public:
     bool SetCustomPixelShader(const char* csoFilename);
     // 輪郭線のピクセルシェーダーを差し替える(指定しなければ共通の黒)
     bool SetCustomOutlineShader(const char* csoFilename);
+    // 頂点シェーダーを差し替える(入力は skinned_vs.hlsl と同じにする)
+    bool SetCustomVertexShader(const char* csoFilename);
+    // 差し替えた頂点シェーダーへ渡す曲げ量(BoneBuffer の Params.yzw)
+    void SetBend(const DirectX::XMFLOAT3& bend) { m_Bend = bend; }
+    // 髪の色替えを使う。mask は白い所が髪の画像。読めなければ何もしない
+    bool SetHairMask(const char* maskPath);
+    void SetHairColor(const DirectX::XMFLOAT4& color) { m_HairColor = color; }   // a=0 で元の色
+    // 静止姿勢から今の姿勢へ移す行列(モデル座標)。骨にアクセサリーを付けるのに使う
+    DirectX::XMMATRIX GetSkinMatrix(int nodeIdx) const;
     // 差し替えたシェーダーへ渡す値(通常パスの Material.Dummy に入る)。標準シェーダーのままなら 0 にしておく
     void SetShaderParam(float value) { m_ShaderParam = value; }
 
@@ -156,6 +165,9 @@ private:
     bool  m_Loop = true;
     float m_HoldTime = -1.0f;
     float m_FadeLeft = 0.0f, m_FadeTotal = 0.0f;
+    float m_PrevSpeed = 1.0f;     // 切り替え元クリップの再生速度
+    bool  m_FadeFromPose = false; // 切り替え途中で再び切り替えたときは、m_FadeFrom からつなぐ
+    Pose  m_LastPose, m_FadeFrom;
 
     // ボーン行列(転置済み。HLSL にそのまま送る)
     static const int MAX_BONES = 160;   // 髪ボーン(hair_*)入りのモデルは155本ほど使う
@@ -180,6 +192,10 @@ private:
     ID3D11PixelShader*  m_GhostPS = nullptr;
     ID3D11PixelShader*  m_OutlinePS = nullptr;
     float               m_ShaderParam = 0.0f;
+    DirectX::XMFLOAT3   m_Bend = { 0.0f, 0.0f, 0.0f };
     ID3D11InputLayout*  m_IL = nullptr;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_BoneCB;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_HairMask;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_HairCB;
+    DirectX::XMFLOAT4 m_HairColor = { 0.0f, 0.0f, 0.0f, 0.0f };
 };

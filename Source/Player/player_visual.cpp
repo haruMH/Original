@@ -13,6 +13,7 @@
 #include "casting_system.h"
 #include "aura_effect.h"
 #include "input.h"
+#include "save_system.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -53,14 +54,15 @@ namespace {
     const float RUN_STAFF_TOP_ABOVE_GRIP  = 1.02f;  // 走り: 右手(下側)から杖の先端までの長さ[m]
 
     // --- 走り(右手は腰、左手は胸の前。杖を右腰から左肩の上へ、体の前を斜めに横切らせて小走りする) ---
-    const float RUN_ANIM_SPEED      = 1.55f;    // 通常移動時の run クリップ再生速度(歩幅が小さいので速めのテンポ)
+    const float RUN_ANIM_SPEED      = 1.30f;    // 通常移動時の run クリップ再生速度(下げると足の滑りが目立つ)
     const float RUN_ANIM_SPEED_DASH = 1.75f;    // ダッシュ時
     const float RUN_W_HIPS     = 0.20f;         // クリップの効き。前傾は浅め
     const float RUN_W_SPINE    = 0.20f;
     const float RUN_W_HEAD     = 0.10f;  // 首と頭はほぼ固定して顔の横揺れを防ぐ
     const float RUN_W_SHOULDER = 0.30f;
     const float RUN_W_UPLEG    = 0.90f;  // 太もも
-    const float RUN_W_LEG      = 0.85f;  // 膝(曲げすぎるとしゃがみ歩きに見える)
+    const float RUN_W_LEG      = 0.70f;  // 膝(曲げすぎるとしゃがみ歩きに見える)
+    const float RUN_HIPS_LIFT  = 0.05f;  // 走り中に腰を持ち上げる量。大きすぎると足が浮く
     const float RUN_LEAN       = 0.08f;   // 背骨の前傾[rad]
     const float RUN_HEAD_PITCH = -0.24f;  // 前を見るように頭を起こす[rad]
     const float RUN_FOOT_SPREAD = 0.65f;        // 体の揺れが最大になる両足の前後差[m]
@@ -154,7 +156,10 @@ void PlayerVisual::Init()
     m_ClipCast  = pick({ "cast_a_spell", "cast", "spell" });
     if (m_ClipIdle < 0 && m_Model.GetClipCount() > 0) m_ClipIdle = 0;
     for (int i = 0; i < m_Model.GetClipCount(); ++i) LOG_INFO("[PlayerVisual] clip %d: %s\n", i, m_Model.GetClipName(i).c_str());
+    m_Hat.Load(dir + "../WizardHat.glb", m_Model);   // 静止姿勢の頭頂を測るので再生前に読む
     m_Model.Play(m_ClipIdle, true, 0.0f);
+    // マスクは witch_girl_hair.glb のUVに合わせて作ってあるので、そのモデルのときだけ使う
+    if (m_Model.HasHairSway()) m_Model.SetHairMask((dir + "witch_girl_hair_mask.png").c_str());
 
     // 杖モデルの読み込みと右手ボーン検索
     std::string staffPath = dir + "witch_staff.glb";
@@ -256,6 +261,8 @@ void PlayerVisual::TriggerCastFinishMotion()
 
 void PlayerVisual::Update()
 {
+    m_Hat.Update(m_Owner->GetPosition());
+
     // --- 伸縮演出（見た目のみ。当たり判定・威力には影響しない） ---
     {
         XMFLOAT3 pos = m_Owner->GetPosition();
@@ -376,7 +383,7 @@ void PlayerVisual::Update()
             }
         }
         if (clip < 0) clip = m_ClipIdle;
-        float startTime = 0.0f, fade = 0.22f;
+        float startTime = 0.0f, fade = (clip == m_ClipIdle || clip == m_ClipRun) ? 0.30f : 0.22f;   // 立ち⇔走りはゆったりつなぐ
         if ((m_Owner->IsGuardActive() && st == PlayerState::IDLE) || m_ParryTimer > 0) fade = 0.10f;
         else if (st == PlayerState::CASTING || m_CastFinishTimer > 0) fade = 0.12f;
         else if (m_Owner->GetMovementModule() && m_Owner->GetMovementModule()->IsJumping()) fade = 0.12f;
@@ -599,8 +606,10 @@ void PlayerVisual::Update()
                 targetHips.y = -0.14f * landCurve;
             } else if (clip == m_ClipIdle && st == PlayerState::IDLE) {
                 if (m_Model.HasHairSway()) {
-                    idleGrip = true;                    // 右腕は下のIKで柄を握る
-                    targetRot[PB_R_HAND] = IDLE_R_WRIST;
+                    if (m_StaffVisible) {
+                        idleGrip = true;                // 右腕は下のIKで柄を握る
+                        targetRot[PB_R_HAND] = IDLE_R_WRIST;
+                    }
                 } else {
                     targetRot[PB_R_ARM]     = XMFLOAT3(-0.22f, 0.0f,  0.38f);
                     targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f, -0.25f);
@@ -615,6 +624,7 @@ void PlayerVisual::Update()
                 targetRot[PB_R_UPLEG].x += RUN_THIGH_BACK;
                 targetRot[PB_L_UPLEG].z += RUN_LEG_ADDUCT;
                 targetRot[PB_R_UPLEG].z -= RUN_LEG_ADDUCT;
+                targetHips.y += RUN_HIPS_LIFT;
             }
 
             // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中・ガード時は脚をプロシージャルポーズへ譲る）
@@ -979,10 +989,25 @@ void PlayerVisual::DrawModel(int pass)
     const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 1.0f);
     (void)base;
     XMMATRIX modelWorld = ComputeModelWorld();
-    m_Model.Draw(modelWorld, pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm
+    {
+        using namespace Constants::HairColor;
+        int hc = (m_HairPreview >= 0) ? m_HairPreview : SaveSystem::GetData().hairColor;
+        if (hc < 0 || hc >= COUNT) hc = 0;
+        m_Model.SetHairColor(XMFLOAT4(RGB[hc][0], RGB[hc][1], RGB[hc][2], hc > 0 ? 1.0f : 0.0f));
+    }
+    // 輪郭線は太さがワールド固定なので、カメラが寄ると画面上で太くなりすぎる。近いときだけ細くする
+    float outlineScale = 1.0f;
+    if (g_Camera) {
+        const XMFLOAT3 eye = g_Camera->GetPosition();
+        const XMFLOAT3 at = m_Owner->GetPosition();
+        const float dist = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&eye), XMLoadFloat3(&at))));
+        outlineScale = (std::max)(0.25f, (std::min)(1.0f, dist / 3.5f));
+    }
+    m_Model.Draw(modelWorld, pass, 0.005f * outlineScale / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで最大約5mm
+    if (m_HatVisible) m_Hat.Draw(m_Model, modelWorld, sc, pass);
 
     // 右手ボーンへ杖をアタッチして描画（ボーン未検出時は右手概算位置へフォールバック）
-    if (m_StaffOk) {
+    if (m_StaffOk && m_StaffVisible) {
         const float staffHeight = 1.65f;
         const float staffWorldSc = staffHeight / (std::max)(m_StaffModel.GetBindHeight(), 0.01f);
         XMMATRIX handMat = (m_RightHandNode >= 0)
@@ -1062,7 +1087,7 @@ void PlayerVisual::DrawModel(int pass)
                             * XMMatrixScaling(staffWorldSc * 0.52f, staffWorldSc, staffWorldSc * 0.52f)
                             * XMMatrixRotationQuaternion(q)
                             * XMMatrixTranslationFromVector(pos);
-        m_StaffModel.Draw(staffWorld, pass, 0.004f / (std::max)(staffWorldSc, 0.0001f));
+        m_StaffModel.Draw(staffWorld, pass, 0.004f * outlineScale / (std::max)(staffWorldSc, 0.0001f));
     }
 }
 

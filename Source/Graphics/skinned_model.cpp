@@ -131,6 +131,7 @@ void SkinnedModel::Release()
     m_Rest = Pose();
     m_Cur = m_Prev = -1;
     m_BoneCB.Reset();
+    m_HairMask.Reset(); m_HairCB.Reset();
     if (m_VS) { m_VS->Release(); m_VS = nullptr; }
     if (m_PS) { m_PS->Release(); m_PS = nullptr; }
     if (m_GhostPS) { m_GhostPS->Release(); m_GhostPS = nullptr; }
@@ -427,8 +428,11 @@ int SkinnedModel::FindClip(const char* keyword) const
 void SkinnedModel::Play(int clip, bool loop, float fadeSec, float speed, float startTime)
 {
     if (!m_Loaded || clip < 0 || clip >= (int)m_Clips.size()) return;
+    if (clip == m_Cur) { m_Speed = speed; m_Loop = loop; return; }
+    m_FadeFromPose = m_FadeLeft > 0.0f && m_LastPose.r.size() == m_Rest.r.size();
+    if (m_FadeFromPose) m_FadeFrom = m_LastPose;
+    m_PrevSpeed = m_Speed;
     m_Speed = speed;
-    if (clip == m_Cur) { m_Loop = loop; return; }
     m_Prev = m_Cur;
     m_PrevTime = m_Time;
     m_Cur = clip;
@@ -549,6 +553,26 @@ int SkinnedModel::FindNode(const char* keyword) const
         if (containHit < 0 && name.find(kw) != std::string::npos) containHit = (int)i;
     }
     return containHit;
+}
+
+XMMATRIX SkinnedModel::GetSkinMatrix(int nodeIdx) const
+{
+    for (size_t j = 0; j < m_JointNode.size() && j < m_Bones.size(); ++j) {
+        if (m_JointNode[j] == nodeIdx) return XMMatrixTranspose(XMLoadFloat4x4(&m_Bones[j]));   // m_Bones は転置して持っている
+    }
+    return XMMatrixIdentity();
+}
+
+bool SkinnedModel::SetCustomVertexShader(const char* csoFilename)
+{
+    if (!csoFilename) return false;
+    std::vector<unsigned char> code;
+    if (!ReadFile(Renderer::ResolveShaderPath(csoFilename), code)) return false;
+    ID3D11VertexShader* vs = nullptr;
+    if (FAILED(Renderer::GetDevice()->CreateVertexShader(code.data(), code.size(), nullptr, &vs))) return false;
+    if (m_VS) m_VS->Release();
+    m_VS = vs;
+    return true;
 }
 
 XMMATRIX SkinnedModel::GetNodeMatrix(int nodeIdx) const
@@ -753,18 +777,21 @@ void SkinnedModel::Update(float dt)
 
     if (m_FadeLeft > 0.0f && m_Prev >= 0) {
         const float dur = m_Clips[m_Prev].duration;
-        m_PrevTime += dt * m_Speed;
+        m_PrevTime += dt * m_PrevSpeed;
         if (dur > 1e-4f) m_PrevTime = fmodf(m_PrevTime, dur);
         m_FadeLeft -= dt;
-        const float f = 1.0f - (std::max)(0.0f, m_FadeLeft) / (std::max)(m_FadeTotal, 1e-4f);
+        float f = 1.0f - (std::max)(0.0f, m_FadeLeft) / (std::max)(m_FadeTotal, 1e-4f);
+        f = f * f * (3.0f - 2.0f * f);   // 開始と終わりを緩やかに
         Pose prev;
-        SamplePose(m_Prev, m_PrevTime, prev);
+        if (m_FadeFromPose) prev = m_FadeFrom;
+        else SamplePose(m_Prev, m_PrevTime, prev);
         for (size_t i = 0; i < cur.t.size(); ++i) {
             XMStoreFloat3(&cur.t[i], XMVectorLerp(XMLoadFloat3(&prev.t[i]), XMLoadFloat3(&cur.t[i]), f));
             XMStoreFloat3(&cur.s[i], XMVectorLerp(XMLoadFloat3(&prev.s[i]), XMLoadFloat3(&cur.s[i]), f));
             XMStoreFloat4(&cur.r[i], XMQuaternionSlerp(XMLoadFloat4(&prev.r[i]), XMLoadFloat4(&cur.r[i]), f));
         }
     }
+    m_LastPose = cur;
     // ノードごとのクリップの効き具合（1未満ならバインド姿勢へ寄せる）
     const size_t cnt = (std::min)(cur.r.size(), m_ClipWeight.size());
     for (size_t i = 0; i < cnt; ++i) {
@@ -826,6 +853,23 @@ bool SkinnedModel::SetCustomPixelShader(const char* csoFilename)
     return true;
 }
 
+bool SkinnedModel::SetHairMask(const char* maskPath)
+{
+    if (!m_Loaded) return false;
+    Renderer::CreateTexture(maskPath, m_HairMask.ReleaseAndGetAddressOf());
+    if (!m_HairMask) return false;
+    D3D11_BUFFER_DESC cbd{};
+    cbd.ByteWidth = sizeof(XMFLOAT4);
+    cbd.Usage = D3D11_USAGE_DEFAULT;
+    cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    if (FAILED(Renderer::GetDevice()->CreateBuffer(&cbd, nullptr, m_HairCB.ReleaseAndGetAddressOf()))
+        || !SetCustomPixelShader("hair_ps.cso")) {
+        m_HairMask.Reset();
+        return false;
+    }
+    return true;
+}
+
 bool SkinnedModel::SetCustomOutlineShader(const char* csoFilename)
 {
     if (!csoFilename) return false;
@@ -847,6 +891,9 @@ void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
         std::vector<float> buf(16 * MAX_BONES + 4, 0.0f);
         memcpy(buf.data(), m_Bones.data(), sizeof(float) * 16 * MAX_BONES);
         buf[16 * MAX_BONES] = (pass == 2) ? outlineWidth : 0.0f;
+        buf[16 * MAX_BONES + 1] = m_Bend.x;
+        buf[16 * MAX_BONES + 2] = m_Bend.y;
+        buf[16 * MAX_BONES + 3] = m_Bend.z;
         ctx->UpdateSubresource(m_BoneCB.Get(), 0, nullptr, buf.data(), 0, 0);
         ctx->VSSetConstantBuffers(8, 1, m_BoneCB.GetAddressOf());
     }
@@ -865,6 +912,12 @@ void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
         ctx->PSSetShader(m_OutlinePS ? m_OutlinePS : Renderer::GetOutlinePixelShader(), nullptr, 0);
         ctx->RSSetState(Renderer::GetRasterizerStateCullFront());      // 裏面を描く
         ctx->OMSetDepthStencilState(Renderer::GetDepthStateOutline(), 0);
+    }
+
+    if (pass == 0 && m_HairMask) {
+        ctx->UpdateSubresource(m_HairCB.Get(), 0, nullptr, &m_HairColor, 0, 0);
+        ctx->PSSetConstantBuffers(9, 1, m_HairCB.GetAddressOf());
+        ctx->PSSetShaderResources(3, 1, m_HairMask.GetAddressOf());
     }
 
     const UINT stride = sizeof(SkinVertex), offset = 0;

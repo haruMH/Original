@@ -30,6 +30,7 @@ enum class Scene {
     GAMEPLAY,
     CLEAR,
     GAMEOVER,
+    CHARA_EDIT,
     LOADING
 };
 

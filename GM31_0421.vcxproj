@@ -168,6 +168,7 @@
     <!-- Scene -->
     <ClCompile Include="Source\Scene\loading_scene.cpp" />
     <ClCompile Include="Source\Scene\title_scene.cpp" />
+    <ClCompile Include="Source\Scene\chara_edit_scene.cpp" />
     <ClCompile Include="Source\Scene\title_throw.cpp" />
     <ClCompile Include="Source\Scene\tutorial_scene.cpp" />
     <ClCompile Include="Source\Scene\hub_scene.cpp">
@@ -202,6 +203,7 @@
     <ClCompile Include="Source\Stage\spatial_grid.cpp" />
     <ClCompile Include="Source\Stage\prop_model.cpp" />
     <ClCompile Include="Source\Stage\skinned_prop.cpp" />
+    <ClCompile Include="Source\Player\player_hat.cpp" />
     <ClCompile Include="Source\Stage\mesh_collider.cpp" />
     <!-- Graphics -->
     <ClCompile Include="Source\Graphics\renderer.cpp" />
@@ -269,6 +271,7 @@
     <ClInclude Include="Source\Scene\scene_interface.h" />
     <ClInclude Include="Source\Scene\loading_scene.h" />
     <ClInclude Include="Source\Scene\title_scene.h" />
+    <ClInclude Include="Source\Scene\chara_edit_scene.h" />
     <ClInclude Include="Source\Scene\title_throw.h" />
     <ClInclude Include="Source\Scene\tutorial_scene.h" />
     <ClInclude Include="Source\Scene\hub_scene.h" />
@@ -299,6 +302,7 @@
     <ClInclude Include="Source\Stage\spatial_grid.h" />
     <ClInclude Include="Source\Stage\prop_model.h" />
     <ClInclude Include="Source\Stage\skinned_prop.h" />
+    <ClInclude Include="Source\Player\player_hat.h" />
     <ClInclude Include="Source\Stage\mesh_collider.h" />
     <!-- Graphics -->
     <ClInclude Include="Source\Graphics\renderer.h" />
@@ -410,6 +414,16 @@
     </FXCompile>
     <FXCompile Include="Shaders\sand_ps.hlsl">
       <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\hair_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\hat_vs.hlsl">
+      <ShaderType>Vertex</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
     </FXCompile>

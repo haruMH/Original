@@ -398,6 +398,35 @@ namespace Constants
         const float MESH_PLAYER_RADIUS = 0.35f;    // メッシュに対するプレイヤーの半径[m]
     }
 
+    // プレイヤーの帽子(長さは[m])
+    namespace Hat
+    {
+        const float WIDTH          = 0.60f;    // つばの幅
+        const float OFFSET_Y       = -0.10f;   // 頭頂からの高さ(負で深くかぶる)
+        const float OFFSET_BACK    = 0.02f;    // 後ろへのずらし
+        const float TILT_BACK_DEG  = 10.0f;    // 後ろへの傾き[度]
+        const float YAW_DEG        = -90.0f;   // 向き[度](-90で先端が背中側)
+        const float BEND_PER_SPEED = 0.6f;     // 移動の速さ(1フレームの移動量)に対するなびきの大きさ
+        const float BEND_MAX       = 0.08f;    // 先端のずれの上限
+        const float FLUTTER        = 0.006f;   // 走行中のはためきの幅
+        const float SPRING         = 0.10f;    // 大きいほど素早く追う
+        const float DAMPING        = 0.82f;    // 小さいほど早く揺れが収まる
+    }
+
+    // 「はじめから」で選べる髪の色。0番は元の色(置き換えない)
+    namespace HairColor
+    {
+        const int   COUNT = 6;
+        const float RGB[COUNT][3] = {
+            { 0.79f, 0.75f, 0.84f },   // 銀(元の色)
+            { 0.80f, 0.22f, 0.27f },   // 赤
+            { 0.40f, 0.56f, 0.88f },   // 青
+            { 0.98f, 0.80f, 0.45f },   // 金
+            { 0.98f, 0.60f, 0.74f },   // 桃
+            { 0.25f, 0.21f, 0.28f },   // 黒
+        };
+    }
+
     // デバッグ・テスト用パラメータ
     namespace Debug
     {

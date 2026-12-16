@@ -16,6 +16,7 @@
 #include "enemy.h"
 #include "wall.h"
 #include "player.h"
+#include "chara_edit_scene.h"
 #include "camera.h"
 #include "game_constants.h"
 #include "shockwave.h"
@@ -330,14 +331,12 @@ static void StartContinue()
 
 static void StartStory()
 {
-    Manager::ChangeScene(Scene::TUTORIAL);
+    CharaEditScene::Open(false);   // 髪の色を決めてからチュートリアルへ
 }
 
 static void StartNewGame()
 {
-    SaveSystem::ResetData();
-    SaveSystem::Save();
-    Manager::ChangeScene(Scene::TUTORIAL);
+    CharaEditScene::Open(true);    // セーブの作り直しは決定したときに行う
 }
 
 // =================================================================
