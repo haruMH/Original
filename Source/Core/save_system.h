@@ -23,6 +23,9 @@ struct SaveData
 
     // Progression
     bool tutorialCompleted = false;
+
+    // Appearance (Constants::HairColor の番号)
+    int hairColor = 0;
 };
 
 // =================================================================

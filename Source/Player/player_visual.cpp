@@ -13,6 +13,7 @@
 #include "casting_system.h"
 #include "aura_effect.h"
 #include "input.h"
+#include "save_system.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -157,6 +158,8 @@ void PlayerVisual::Init()
     for (int i = 0; i < m_Model.GetClipCount(); ++i) LOG_INFO("[PlayerVisual] clip %d: %s\n", i, m_Model.GetClipName(i).c_str());
     m_Hat.Load(dir + "../WizardHat.glb", m_Model);   // 静止姿勢の頭頂を測るので再生前に読む
     m_Model.Play(m_ClipIdle, true, 0.0f);
+    // マスクは witch_girl_hair.glb のUVに合わせて作ってあるので、そのモデルのときだけ使う
+    if (m_Model.HasHairSway()) m_Model.SetHairMask((dir + "witch_girl_hair_mask.png").c_str());
 
     // 杖モデルの読み込みと右手ボーン検索
     std::string staffPath = dir + "witch_staff.glb";
@@ -603,8 +606,10 @@ void PlayerVisual::Update()
                 targetHips.y = -0.14f * landCurve;
             } else if (clip == m_ClipIdle && st == PlayerState::IDLE) {
                 if (m_Model.HasHairSway()) {
-                    idleGrip = true;                    // 右腕は下のIKで柄を握る
-                    targetRot[PB_R_HAND] = IDLE_R_WRIST;
+                    if (m_StaffVisible) {
+                        idleGrip = true;                // 右腕は下のIKで柄を握る
+                        targetRot[PB_R_HAND] = IDLE_R_WRIST;
+                    }
                 } else {
                     targetRot[PB_R_ARM]     = XMFLOAT3(-0.22f, 0.0f,  0.38f);
                     targetRot[PB_R_FOREARM] = XMFLOAT3(-0.45f, 0.0f, -0.25f);
@@ -984,11 +989,25 @@ void PlayerVisual::DrawModel(int pass)
     const float sc = MODEL_HEIGHT / (std::max)(m_Model.GetBindHeight(), 1.0f);
     (void)base;
     XMMATRIX modelWorld = ComputeModelWorld();
-    m_Model.Draw(modelWorld, pass, 0.005f / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで約5mm
-    m_Hat.Draw(m_Model, modelWorld, sc, pass);
+    {
+        using namespace Constants::HairColor;
+        int hc = (m_HairPreview >= 0) ? m_HairPreview : SaveSystem::GetData().hairColor;
+        if (hc < 0 || hc >= COUNT) hc = 0;
+        m_Model.SetHairColor(XMFLOAT4(RGB[hc][0], RGB[hc][1], RGB[hc][2], hc > 0 ? 1.0f : 0.0f));
+    }
+    // 輪郭線は太さがワールド固定なので、カメラが寄ると画面上で太くなりすぎる。近いときだけ細くする
+    float outlineScale = 1.0f;
+    if (g_Camera) {
+        const XMFLOAT3 eye = g_Camera->GetPosition();
+        const XMFLOAT3 at = m_Owner->GetPosition();
+        const float dist = XMVectorGetX(XMVector3Length(XMVectorSubtract(XMLoadFloat3(&eye), XMLoadFloat3(&at))));
+        outlineScale = (std::max)(0.25f, (std::min)(1.0f, dist / 3.5f));
+    }
+    m_Model.Draw(modelWorld, pass, 0.005f * outlineScale / (std::max)(sc, 0.0001f)); // アウトラインの太さ(モデル空間)。ワールドで最大約5mm
+    if (m_HatVisible) m_Hat.Draw(m_Model, modelWorld, sc, pass);
 
     // 右手ボーンへ杖をアタッチして描画（ボーン未検出時は右手概算位置へフォールバック）
-    if (m_StaffOk) {
+    if (m_StaffOk && m_StaffVisible) {
         const float staffHeight = 1.65f;
         const float staffWorldSc = staffHeight / (std::max)(m_StaffModel.GetBindHeight(), 0.01f);
         XMMATRIX handMat = (m_RightHandNode >= 0)
@@ -1068,7 +1087,7 @@ void PlayerVisual::DrawModel(int pass)
                             * XMMatrixScaling(staffWorldSc * 0.52f, staffWorldSc, staffWorldSc * 0.52f)
                             * XMMatrixRotationQuaternion(q)
                             * XMMatrixTranslationFromVector(pos);
-        m_StaffModel.Draw(staffWorld, pass, 0.004f / (std::max)(staffWorldSc, 0.0001f));
+        m_StaffModel.Draw(staffWorld, pass, 0.004f * outlineScale / (std::max)(staffWorldSc, 0.0001f));
     }
 }
 

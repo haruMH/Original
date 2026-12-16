@@ -33,6 +33,9 @@ private:
     SkinnedModel m_StaffModel;
     bool    m_StaffOk = false;
     PlayerHat m_Hat;
+    int     m_HairPreview = -1;
+    bool    m_HatVisible = true;
+    bool    m_StaffVisible = true;
     int     m_RightHandNode = -1;
     int     m_LeftHandNode = -1;
     int     m_LeftWristNode = -1;       // 腕IKの終端（左手首）
@@ -91,6 +94,12 @@ public:
     bool CaptureGhost(std::vector<DirectX::XMFLOAT4X4>& bones, DirectX::XMFLOAT4X4& world) const;
     // 表示専用シーン用: クリップを名前(の一部)で固定する。見つからなければ何もしない。keyword=nullptr で解除
     void SetDisplayClip(const char* keyword, bool loop);
+    // 髪の色選択の試し塗り(Constants::HairColor の番号)。-1 でセーブの色に戻す
+    void SetHairPreview(int index) { m_HairPreview = index; }
+    // 表示専用シーン用: 帽子の表示切り替え
+    void SetHatVisible(bool visible) { m_HatVisible = visible; }
+    // 表示専用シーン用: 杖の表示切り替え(隠すと握る姿勢もやめる)
+    void SetStaffVisible(bool visible) { m_StaffVisible = visible; }
     // 表示専用シーン用: 本編と同じ掴み構え → 投げのモーションを出す
     void StartDisplayGrab();
     void PlayDisplayThrow();

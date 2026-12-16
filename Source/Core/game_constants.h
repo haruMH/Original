@@ -413,13 +413,27 @@ namespace Constants
         const float DAMPING        = 0.82f;    // 小さいほど早く揺れが収まる
     }
 
+    // 「はじめから」で選べる髪の色。0番は元の色(置き換えない)
+    namespace HairColor
+    {
+        const int   COUNT = 6;
+        const float RGB[COUNT][3] = {
+            { 0.79f, 0.75f, 0.84f },   // 銀(元の色)
+            { 0.80f, 0.22f, 0.27f },   // 赤
+            { 0.40f, 0.56f, 0.88f },   // 青
+            { 0.98f, 0.80f, 0.45f },   // 金
+            { 0.98f, 0.60f, 0.74f },   // 桃
+            { 0.25f, 0.21f, 0.28f },   // 黒
+        };
+    }
+
     // デバッグ・テスト用パラメータ
     namespace Debug
     {
 #ifdef NDEBUG
         const bool  START_FROM_BOSS         = true;    // リリース時は強制的に通常ステージから開始
         const bool  INVINCIBLE_PLAYER       = false;    // リリース時は無敵化を強制無効
-        const bool  SKIP_TITLE_TO_HUB       = true;    // リリース時はタイトルを経由する
+        const bool  SKIP_TITLE_TO_HUB       = false;    // リリース時はタイトルを経由する
 #else
         const bool  START_FROM_BOSS         = true;   // 通常ステージからスタート（ボス戦直行テスト時はtrue）
         const bool  INVINCIBLE_PLAYER       = false;    // trueにするとプレイヤーが無敵になります（テスト用）

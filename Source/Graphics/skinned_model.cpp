@@ -131,6 +131,7 @@ void SkinnedModel::Release()
     m_Rest = Pose();
     m_Cur = m_Prev = -1;
     m_BoneCB.Reset();
+    m_HairMask.Reset(); m_HairCB.Reset();
     if (m_VS) { m_VS->Release(); m_VS = nullptr; }
     if (m_PS) { m_PS->Release(); m_PS = nullptr; }
     if (m_GhostPS) { m_GhostPS->Release(); m_GhostPS = nullptr; }
@@ -852,6 +853,23 @@ bool SkinnedModel::SetCustomPixelShader(const char* csoFilename)
     return true;
 }
 
+bool SkinnedModel::SetHairMask(const char* maskPath)
+{
+    if (!m_Loaded) return false;
+    Renderer::CreateTexture(maskPath, m_HairMask.ReleaseAndGetAddressOf());
+    if (!m_HairMask) return false;
+    D3D11_BUFFER_DESC cbd{};
+    cbd.ByteWidth = sizeof(XMFLOAT4);
+    cbd.Usage = D3D11_USAGE_DEFAULT;
+    cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    if (FAILED(Renderer::GetDevice()->CreateBuffer(&cbd, nullptr, m_HairCB.ReleaseAndGetAddressOf()))
+        || !SetCustomPixelShader("hair_ps.cso")) {
+        m_HairMask.Reset();
+        return false;
+    }
+    return true;
+}
+
 bool SkinnedModel::SetCustomOutlineShader(const char* csoFilename)
 {
     if (!csoFilename) return false;
@@ -894,6 +912,12 @@ void SkinnedModel::Draw(const XMMATRIX& world, int pass, float outlineWidth)
         ctx->PSSetShader(m_OutlinePS ? m_OutlinePS : Renderer::GetOutlinePixelShader(), nullptr, 0);
         ctx->RSSetState(Renderer::GetRasterizerStateCullFront());      // 裏面を描く
         ctx->OMSetDepthStencilState(Renderer::GetDepthStateOutline(), 0);
+    }
+
+    if (pass == 0 && m_HairMask) {
+        ctx->UpdateSubresource(m_HairCB.Get(), 0, nullptr, &m_HairColor, 0, 0);
+        ctx->PSSetConstantBuffers(9, 1, m_HairCB.GetAddressOf());
+        ctx->PSSetShaderResources(3, 1, m_HairMask.GetAddressOf());
     }
 
     const UINT stride = sizeof(SkinVertex), offset = 0;

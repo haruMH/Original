@@ -3,6 +3,11 @@ Texture2D    g_ShadowMap : register(t2);
 SamplerState g_Sampler   : register(s0);
 SamplerComparisonState g_ShadowSampler : register(s1);
 
+#ifdef HAIR_TINT   // hair_ps.hlsl から取り込むときだけ有効
+Texture2D g_HairMask : register(t3);            // 白い所が髪
+cbuffer HairBuffer : register(b9) { float4 HairColor; }   // rgb: 髪の色, a: 0 なら元の色のまま
+#endif
+
 struct MATERIAL {
     float4 Ambient; float4 Diffuse; float4 Specular; float4 Emission;
     float Shininess; bool TextureEnable; float RimPower; float Dummy;
@@ -67,6 +72,12 @@ float4 main(PS_INPUT input) : SV_TARGET
         if (Material.Dummy > 0.0f && tex.a < Material.Dummy) discard;
         if (tex.r + tex.g + tex.b > 0.01f)
             color = tex * input.Diffuse;
+#ifdef HAIR_TINT
+        // 元の明暗(毛束の影)を残して色だけ置き換える。0.745 は元の髪の平均的な明るさ
+        float hair = g_HairMask.Sample(g_Sampler, input.TexCoord).r * HairColor.a;
+        float lum = dot(color.rgb, float3(0.299f, 0.587f, 0.114f));
+        color.rgb = lerp(color.rgb, saturate(HairColor.rgb * (lum / 0.745f)), hair);
+#endif
     }
 
     bool LightEnable = (LightEnablePacked.x != 0);

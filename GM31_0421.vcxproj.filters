@@ -71,6 +71,9 @@
     <ClCompile Include="Source\Scene\title_scene.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Scene\chara_edit_scene.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\title_throw.cpp">
       <Filter>Source\Scene</Filter>
     </ClCompile>
@@ -342,6 +345,9 @@
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\title_scene.h">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\chara_edit_scene.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\title_throw.h">
@@ -657,6 +663,9 @@
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\skinned_vs.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
+    <FXCompile Include="Shaders\hair_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
     <FXCompile Include="Shaders\hat_vs.hlsl">
