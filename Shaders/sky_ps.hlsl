@@ -178,6 +178,52 @@ float4 main(PS_IN input) : SV_TARGET
         }
     }
 
+    // ---- 夜の追加演出: 天の川(深み)・ゆらぐ極光(光の律動)・流れ星 ----
+    if (starAmt > 0.01f && h > -0.05f)
+    {
+        float clear = (1.0f - saturate(cloudDensity * 1.5f)) * saturate(h * 4.0f + 0.2f) * starAmt;
+
+        // 天の川: 傾いた帯に沿う淡い光と暗い塵の筋
+        float3 axis = normalize(float3(0.35f, 0.75f, 0.55f));
+        float band = exp(-pow(dot(d, axis) * 4.2f, 2.0f));
+        float2 mq = float2(atan2(d.z, d.x) * 3.0f, d.y * 6.0f);
+        float mn = ValueNoise(mq * 2.0f) * 0.6f + ValueNoise(mq * 5.0f + 3.3f) * 0.4f;
+        float dust = smoothstep(0.35f, 0.7f, ValueNoise(mq * 3.7f + 11.0f));
+        float milky = band * (0.35f + 0.9f * mn) * (1.0f - 0.55f * dust);
+        sky += float3(0.16f, 0.19f, 0.30f) * milky * 0.55f * clear;
+
+        // 極光: 地平線付近に垂れる光のカーテン。ゆっくり明滅しながら流れる
+        float az = atan2(d.z, d.x);
+        float curtain = ValueNoise(float2(az * 3.0f + t * 0.05f, 1.7f));
+        float ray = ValueNoise(float2(az * 22.0f - t * 0.12f, t * 0.04f));
+        float pulse = 0.55f + 0.45f * sin(t * 0.6f + curtain * 6.0f);
+        float yMask = smoothstep(0.04f, 0.16f, h) * smoothstep(0.52f, 0.20f, h);
+        float aur = smoothstep(0.45f, 0.85f, curtain) * (0.4f + 0.6f * ray) * pulse * yMask;
+        float3 aurCol = lerp(float3(0.10f, 0.55f, 0.35f), float3(0.35f, 0.25f, 0.65f), saturate((h - 0.10f) * 4.0f));
+        sky += aurCol * aur * 0.35f * clear * (1.0f - moonVis * 0.3f);
+
+        // 流れ星: 約7秒周期で1本、短時間だけ尾を引いて流れる
+        float cyc = t / 7.0f;
+        float id = floor(cyc);
+        float ph = frac(cyc) * 7.0f;      // 周期内の秒
+        if (ph < 0.9f)
+        {
+            float a0 = Hash21(float2(id, 1.3f)) * 6.2832f;
+            float2 head = float2(cos(a0), sin(a0));
+            float2 dir2 = normalize(float2(Hash21(float2(id, 2.1f)) - 0.5f, -0.4f - 0.3f * Hash21(float2(id, 3.7f))));
+            float hy0 = 0.35f + 0.35f * Hash21(float2(id, 4.9f));
+            float k = ph / 0.9f;
+            float3 sp = normalize(float3(head.x, hy0, head.y) + float3(dir2.x * 0.5f, dir2.y * 0.5f, 0.0f) * k);
+            float3 tail = normalize(float3(head.x, hy0, head.y) + float3(dir2.x * 0.5f, dir2.y * 0.5f, 0.0f) * max(k - 0.12f, 0.0f));
+            float3 seg = sp - tail;
+            float segL = max(length(seg), 1e-4f);
+            float along = saturate(dot(d - tail, seg) / (segL * segL));
+            float dd = length(d - (tail + seg * along));
+            float line_ = smoothstep(0.0035f, 0.0f, dd) * along * sin(k * 3.1416f);
+            sky += float3(1.1f, 1.15f, 1.3f) * line_ * 1.4f * clear;
+        }
+    }
+
     sky = lerp(sky, cloudCol, cloudDensity * 0.92f);
 
     // ---- 遠景の山（3層。遠いほど高く、空の色にかすむ＝大気遠近法） ----
