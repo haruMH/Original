@@ -47,10 +47,41 @@ namespace {
     const XMFLOAT3 FORGE_CAM_EYE_OFFSET    = XMFLOAT3(0.8f, 0.7f, -4.0f);   // 魔方陣中央からの位置
     const XMFLOAT3 FORGE_CAM_TARGET_OFFSET = XMFLOAT3(0.0f, 2.6f,  2.5f);   // 魔方陣中央からの注視点(フクロウ)
     const int   ENHANCE_FLASH_FRAMES = 150;  // 到着後に光る長さ(強化項目の表示もこの間)
-    const char* ENHANCE_NAMES[] = {
+    const char* AB_NAME_EN[10] = {
         "Heavy Throw", "Giant Spin", "Quick Grab", "Dash Cancel", "Quick Turn",
         "Counter Shock", "Parry Extension", "Material Vacuum", "Toughness Lv1", "Toughness Lv2"
     };
+    const char* AB_NAME_JA[10] = {
+        "ヘビースロー", "ジャイアントスピン", "クイックグラブ", "ダッシュキャンセル", "クイックターン",
+        "カウンターショック", "パリィ延長", "素材バキューム", "タフネス Lv1", "タフネス Lv2"
+    };
+    const char* AB_FULL_EN[10] = {
+        "Heavy Throw (Faster & Further Throws)", "Giant Spin (Speed & Suction Boost)", "Quick Grab (Extended Catch Range)",
+        "Dash Cancel (Cancel Recovery into Dash)", "Quick Turn (Responsive Turning)", "Counter Shock (Shockwave on Parry)",
+        "Parry Extension (Longer Slow Motion)", "Material Vacuum (Wide Drop Attraction)", "Toughness Lv1 (+1 Max HP)", "Toughness Lv2 (+1 Additional Max HP)"
+    };
+    const char* AB_FULL_JA[10] = {
+        "ヘビースロー（投げが速く遠くへ）", "ジャイアントスピン（回転と吸引が強化）", "クイックグラブ（掴める距離が延長）",
+        "ダッシュキャンセル（硬直をダッシュで解除）", "クイックターン（旋回が機敏に）", "カウンターショック（パリィ時に衝撃波）",
+        "パリィ延長（スローが長く続く）", "素材バキューム（素材を広く引き寄せる）", "タフネス Lv1（最大HP+1）", "タフネス Lv2（最大HP+1を追加）"
+    };
+    const char* AB_DESC_EN[10] = {
+        "Increases thrown enemy velocity and range by 25%.", "Accelerates spin rotation and expands suction vortex.",
+        "Extends grab detection distance by 25%.", "Allows immediate dash to cancel attack & spin cooldowns.",
+        "Significantly boosts player turning responsiveness.", "Releases a knockback shockwave upon successful parry.",
+        "Extends parry slow-motion duration by 1.5x.", "Expands material attraction radius by 2.5x.",
+        "Increases maximum HP by 1 (Base 3 -> 4).", "Increases maximum HP by an additional 1 (Max 5)."
+    };
+    const char* AB_DESC_JA[10] = {
+        "投げた敵の速度と飛距離が25%上がる。", "スピンの回転が加速し、吸引の渦が広がる。",
+        "掴める距離が25%伸びる。", "ダッシュで攻撃とスピンの硬直を即座に解除できる。",
+        "旋回の反応が大きく向上する。", "パリィ成功時にノックバックの衝撃波を放つ。",
+        "パリィ時のスローモーションが1.5倍長くなる。", "素材を引き寄せる範囲が2.5倍に広がる。",
+        "最大HPが1増える（基本3→4）。", "最大HPがさらに1増える（最大5）。"
+    };
+    const char* MAT_EN[6] = { "Scrap Iron", "Energy Cell", "Explosive Powder", "Lightning Core", "Titan Armor", "Titan Core" };
+    const char* MAT_JA[6] = { "スクラップ", "セル", "火薬", "プラグ", "装甲", "コア" };
+    const char* AbName(int i) { return (i >= 0 && i < 10) ? Loc::Tr(AB_NAME_EN[i], AB_NAME_JA[i]) : "Ability"; }
 
     // 台座(メッシュ当たり判定を持つ物)も含めた、その場所の床の高さ
     float FloorYAt(float x, float z)
@@ -429,12 +460,12 @@ void HubScene::DrawMagicCircle()
     const float vanish = fminf((1.0f - prog) / 0.25f, 1.0f);
     const float a = appear * vanish;
     auto Col = [&](int r, int g, int b, float al) { return IM_COL32(r, g, b, (int)(fminf(al, 1.0f) * 255.0f)); };
-    const char* nm = (m_EnhanceType >= 0 && m_EnhanceType < 10) ? ENHANCE_NAMES[m_EnhanceType] : "Ability";
+    const char* nm = AbName(m_EnhanceType);
     ImVec2 bp;
     if (Project(MAGIC_POS.x, gy + 3.2f + 1.6f * prog, MAGIC_POS.z, bp)) {
         ImFont* font = ImGui::GetFont();
         const float fs = 38.0f;
-        const char* head = "ABILITY UNLOCKED";
+        const char* head = Loc::Tr("ABILITY UNLOCKED", "強化完了");
         const ImVec2 hs = font->CalcTextSizeA(fs * 0.5f, FLT_MAX, 0.0f, head);
         const ImVec2 ns = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, nm);
         dl->AddText(font, fs * 0.5f, ImVec2(bp.x - hs.x * 0.5f + 1.5f, bp.y - fs - 6.0f + 1.5f), Col(0, 0, 0, 0.8f * a), head);
@@ -564,19 +595,13 @@ void HubScene::DrawWorkshopUI()
             bool unlocked = ProgressionManager::IsAbilityUnlocked(aType);
             const AbilityDef& def = ProgressionData::GetAbilityDef(aType);
 
-            const char* aNames[] = {
-                "Heavy Throw", "Giant Spin", "Quick Grab",
-                "Dash Cancel", "Quick Turn", "Counter Shock",
-                "Parry Extension", "Material Vacuum",
-                "Toughness Lv1", "Toughness Lv2"
-            };
-            const char* name = (i < 10) ? aNames[i] : "Ability";
+            const char* name = AbName(i);
 
             char label[64];
             if (unlocked) {
-                sprintf_s(label, "[V] %s", name);
+                sprintf_s(label, "%s %s", Loc::Tr("[V]", "[済]"), name);
             } else {
-                sprintf_s(label, "[ ] %s", name);
+                sprintf_s(label, "%s %s", Loc::Tr("[ ]", "[  ]"), name);
             }
 
             if (ImGui::Selectable(label, m_SelectedAbilityIndex == i)) {
@@ -594,50 +619,25 @@ void HubScene::DrawWorkshopUI()
         bool isUnlocked = ProgressionManager::IsAbilityUnlocked(curType);
         bool canUnlock = ProgressionManager::CanUnlockAbility(curType);
 
-        const char* fullNames[] = {
-            "Heavy Throw (Faster & Further Throws)",
-            "Giant Spin (Speed & Suction Boost)",
-            "Quick Grab (Extended Catch Range)",
-            "Dash Cancel (Cancel Recovery into Dash)",
-            "Quick Turn (Responsive Turning)",
-            "Counter Shock (Shockwave on Parry)",
-            "Parry Extension (Longer Slow Motion)",
-            "Material Vacuum (Wide Drop Attraction)",
-            "Toughness Lv1 (+1 Max HP)",
-            "Toughness Lv2 (+1 Additional Max HP)"
-        };
-        const char* title = (m_SelectedAbilityIndex < 10) ? fullNames[m_SelectedAbilityIndex] : "Details";
+        const char* title = (m_SelectedAbilityIndex < 10) ? Loc::Tr(AB_FULL_EN[m_SelectedAbilityIndex], AB_FULL_JA[m_SelectedAbilityIndex]) : "Details";
 
         ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "%s", title);
         ImGui::Spacing();
 
         // 説明文
-        const char* descList[] = {
-            "Increases thrown enemy velocity and range by 25%.",
-            "Accelerates spin rotation and expands suction vortex.",
-            "Extends grab detection distance by 25%.",
-            "Allows immediate dash to cancel attack & spin cooldowns.",
-            "Significantly boosts player turning responsiveness.",
-            "Releases a knockback shockwave upon successful parry.",
-            "Extends parry slow-motion duration by 1.5x.",
-            "Expands material attraction radius by 2.5x.",
-            "Increases maximum HP by 1 (Base 3 -> 4).",
-            "Increases maximum HP by an additional 1 (Max 5)."
-        };
-        const char* desc = (m_SelectedAbilityIndex < 10) ? descList[m_SelectedAbilityIndex] : "";
+        const char* desc = (m_SelectedAbilityIndex < 10) ? Loc::Tr(AB_DESC_EN[m_SelectedAbilityIndex], AB_DESC_JA[m_SelectedAbilityIndex]) : "";
         ImGui::TextWrapped("%s", desc);
         ImGui::Spacing();
         ImGui::Separator();
 
         // 必要素材
-        ImGui::Text("Required Materials:");
+        ImGui::Text("%s", Loc::Tr("Required Materials:", "必要素材"));
         for (const auto& cost : curDef.costs) {
             int have = SaveSystem::GetMaterialCount(cost.type);
             bool ok = have >= cost.amount;
 
-            const char* mNames[] = { "Scrap Iron", "Energy Cell", "Explosive Powder", "Lightning Core", "Titan Armor", "Titan Core" };
             int mIdx = static_cast<int>(cost.type);
-            const char* mName = (mIdx < 6) ? mNames[mIdx] : "Material";
+            const char* mName = (mIdx >= 0 && mIdx < 6) ? Loc::Tr(MAT_EN[mIdx], MAT_JA[mIdx]) : "Material";
 
             ImVec4 txtCol = ok ? ImVec4(0.3f, 1.0f, 0.3f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
             ImGui::TextColored(txtCol, " - %s: %d / %d", mName, have, cost.amount);
@@ -647,11 +647,11 @@ void HubScene::DrawWorkshopUI()
         ImGui::Spacing();
 
         if (isUnlocked) {
-            ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "STATUS: UNLOCKED & ACTIVE");
+            ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "%s", Loc::Tr("STATUS: UNLOCKED & ACTIVE", "習得済み・効果発動中"));
         } else {
             if (canUnlock) {
                 UITheme::PushPrimaryButton();
-                const bool unlockClicked = ImGui::Button("UNLOCK ABILITY", ImVec2(200.0f, 40.0f));
+                const bool unlockClicked = ImGui::Button(Loc::Tr("UNLOCK ABILITY", "強化する"), ImVec2(200.0f, 40.0f));
                 UITheme::PopButton();
                 if (unlockClicked) {
                     // 魔方陣の中央に立った状態で強化する(強化名の浮かび上がり演出つき)
@@ -665,14 +665,14 @@ void HubScene::DrawWorkshopUI()
                 }
             } else {
                 ImGui::BeginDisabled();
-                ImGui::Button("NOT ENOUGH MATERIALS", ImVec2(200.0f, 40.0f));
+                ImGui::Button(Loc::Tr("NOT ENOUGH MATERIALS", "素材が足りません"), ImVec2(200.0f, 40.0f));
                 ImGui::EndDisabled();
             }
         }
 
         ImGui::Separator();
 
-        if (ImGui::Button("Close [Esc]", ImVec2(100.0f, 28.0f))) {
+        if (ImGui::Button(Loc::Tr("Close [Esc]", "閉じる [Esc]"), ImVec2(120.0f, 28.0f))) {
             m_IsWorkshopOpen = false;
         }
 
