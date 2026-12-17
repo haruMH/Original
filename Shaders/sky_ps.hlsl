@@ -1,3 +1,4 @@
+#define NIGHT_EXTRAS 1   // 0: 夜の追加演出(天の川・極光・流れ星)を無効にする
 // =================================================================
 // sky_ps.hlsl
 // 手続き生成の空（テクスチャ不使用 → 継ぎ目なし）
@@ -179,6 +180,8 @@ float4 main(PS_IN input) : SV_TARGET
     }
 
     // ---- 夜の追加演出: 天の川(深み)・ゆらぐ極光(光の律動)・流れ星 ----
+    // NIGHT_EXTRAS を 0 にすると丸ごと無効(FPS比較用)
+#if NIGHT_EXTRAS
     if (starAmt > 0.01f && h > -0.05f)
     {
         float clear = (1.0f - saturate(cloudDensity * 1.5f)) * saturate(h * 4.0f + 0.2f) * starAmt;
@@ -223,6 +226,7 @@ float4 main(PS_IN input) : SV_TARGET
             sky += float3(1.1f, 1.15f, 1.3f) * line_ * 1.4f * clear;
         }
     }
+#endif
 
     sky = lerp(sky, cloudCol, cloudDensity * 0.92f);
 
