@@ -35,6 +35,8 @@ namespace
     constexpr float GOOD_WINDOW_SEC    = 0.16f; // GOOD判定幅（±秒）
     constexpr float DT_FIXED           = 1.0f / 60.0f;
     constexpr int   CAST_SLOW_FRAMES   = 240;   // 詠唱中のスローモーション維持フレーム
+    constexpr int   CAST_FINISH_HITSTOP         = 5; // 詠唱完成時のヒットストップ(フレーム)
+    constexpr int   CAST_FINISH_HITSTOP_PERFECT = 8; // 全PERFECT完成時
 
     constexpr float COMBO_PITCH_TABLE[4] = { 1.0f, 1.26f, 1.50f, 2.0f };
 
@@ -197,6 +199,16 @@ void CastingSystem::Finish(bool completed)
     // スローモーション・詠唱カメラを解除
     Manager::SetSlowMotionTimer(0);
     if (g_Camera) g_Camera->SetCastCamera(false, 0.0f);
+
+    // 詠唱完成の爽快感演出（ヒットストップ・カメラ・SE）。失敗/キャンセル時は出さない
+    if (completed && totalNotes > 0 && miss < totalNotes) {
+        const bool allPerfect = (perfect == totalNotes);
+        Manager::AddHitStop(allPerfect ? CAST_FINISH_HITSTOP_PERFECT : CAST_FINISH_HITSTOP);
+        Manager::TriggerFlash(XMFLOAT4(1.0f, 0.92f, 0.55f, allPerfect ? 0.40f : 0.28f), 0.14f);
+        Manager::TriggerRadialBlur(allPerfect ? 0.45f : 0.30f);
+        if (g_Camera) g_Camera->Shake(allPerfect ? 0.22f : 0.15f, allPerfect ? 9 : 6);
+        SoundManager::PlaySE(SoundID::SE_PARRY, 1.3f, allPerfect ? 2.0f : 1.5f);
+    }
 }
 
 CastResult CastingSystem::ConsumeResult()
