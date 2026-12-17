@@ -10,6 +10,8 @@
 #include "ui_theme.h"
 #include "manager.h"
 #include "player.h"
+#include "player_visual.h"
+#include "renderer.h"
 #include "enemy.h"
 #include "wall.h"
 #include "prop_model.h"
@@ -33,6 +35,12 @@ namespace {
     const XMFLOAT3 FORGE_POS = XMFLOAT3(-12.0f, 0.0f, 13.0f);
     const XMFLOAT3 GATE_POS  = XMFLOAT3(0.0f, 0.0f, 19.0f);   // 道の突き当たり（北端の中央）
     const float INTERACT_RADIUS = 4.0f;
+
+    // 強化の魔方陣（工房の像の手前の地面）
+    const XMFLOAT3 MAGIC_POS = XMFLOAT3(-12.0f, -0.5f, 9.0f);
+    const float MAGIC_RADIUS     = 2.2f;     // 魔方陣の半径
+    const float ENHANCE_WALK_SPD = 0.045f;   // 歩く速さ(1フレームの移動量。ジワーっと)
+    const int   ENHANCE_FLASH_FRAMES = 70;   // 到着後に光る長さ
 }
 
 HubScene::HubScene()
@@ -53,6 +61,9 @@ void HubScene::Init()
     m_IsWorkshopOpen = false;
     m_IsQuestMenuOpen = false;
     m_NearFacility = 0;
+    m_EnhanceWalking = false;
+    m_EnhanceFlash = 0;
+    m_EnhanceTime = 0;
     m_SelectedAbilityIndex = 0;
     m_SelectedQuestIndex = 0;
 
@@ -149,6 +160,7 @@ void HubScene::Uninit()
 void HubScene::Update()
 {
     UpdateFacilities();
+    UpdateEnhanceWalk();
 
     // 修練サンドバッグが壊れたら少し待って同じ場所に復活させる（無限に練習できる）
     if (!Manager::GetGameObject<Enemy>()) {
@@ -173,7 +185,7 @@ void HubScene::Update()
         if (!obj) continue;
 
         // UIが開いている間はプレイヤー移動を静止
-        if (isAnyUIOpen && obj->GetObjectType() == ObjectType::Player) {
+        if ((isAnyUIOpen || m_EnhanceWalking) && obj->GetObjectType() == ObjectType::Player) {
             continue;
         }
 
@@ -229,7 +241,7 @@ void HubScene::UpdateFacilities()
 
     // UI開閉入力検知
     if (Input::GetKeyTrigger('E') || PlayerController::IsGrabOrThrowAction()) {
-        if (!m_IsWorkshopOpen && !m_IsQuestMenuOpen) {
+        if (!m_IsWorkshopOpen && !m_IsQuestMenuOpen && !m_EnhanceWalking) {
             if (m_NearFacility == 1) {
                 m_IsWorkshopOpen = true;
                 SoundManager::PlaySE(SoundID::SE_DECIDE);
@@ -242,6 +254,9 @@ void HubScene::UpdateFacilities()
 
     // Escキーで閉じる
     if (Input::GetKeyTrigger(VK_ESCAPE)) {
+        if (m_EnhanceWalking) {
+            m_EnhanceWalking = false;   // 歩行中に中断(強化は適用しない)
+        }
         if (m_IsWorkshopOpen) {
             m_IsWorkshopOpen = false;
         }
@@ -253,6 +268,7 @@ void HubScene::UpdateFacilities()
 
 void HubScene::Draw()
 {
+    DrawMagicCircle();
     DrawFacilityHUD();
 
 
@@ -261,6 +277,120 @@ void HubScene::Draw()
     }
     if (m_IsQuestMenuOpen) {
         DrawQuestUI();
+    }
+}
+
+void HubScene::UpdateEnhanceWalk()
+{
+    m_EnhanceTime++;
+    if (m_EnhanceFlash > 0) m_EnhanceFlash--;
+    if (!m_EnhanceWalking) return;
+
+    Player* player = Manager::GetGameObject<Player>();
+    if (!player) { m_EnhanceWalking = false; return; }
+
+    XMFLOAT3 p = player->GetPosition();
+    const float dx = MAGIC_POS.x - p.x;
+    const float dz = MAGIC_POS.z - p.z;
+    const float dist = sqrtf(dx * dx + dz * dz);
+
+    if (dist <= ENHANCE_WALK_SPD) {
+        // 中央に到着: ここで初めて強化を適用する
+        p.x = MAGIC_POS.x;
+        p.z = MAGIC_POS.z;
+        player->SetPosition(p);
+        m_EnhanceWalking = false;
+        const AbilityType type = static_cast<AbilityType>(m_EnhanceType);
+        if (ProgressionManager::TryUnlockAbility(type)) {
+            m_EnhanceFlash = ENHANCE_FLASH_FRAMES;
+            SoundManager::PlaySE(SoundID::SE_DECIDE);
+        }
+    } else {
+        p.x += dx / dist * ENHANCE_WALK_SPD;
+        p.z += dz / dist * ENHANCE_WALK_SPD;
+        player->SetPosition(p);
+        player->SetRotation(XMFLOAT3(0.0f, atan2f(dx, dz), 0.0f));
+    }
+
+    // Player::Update を止めている間も、移動量から歩きアニメが進むよう見た目だけ更新する
+    if (player->GetVisualModule()) player->GetVisualModule()->Update();
+}
+
+void HubScene::DrawMagicCircle()
+{
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const ImGuiIO& io = ImGui::GetIO();
+    const XMMATRIX vp = Renderer::GetViewMatrix() * Renderer::GetProjectionMatrix();
+
+    auto Project = [&](float x, float y, float z, ImVec2& out) -> bool {
+        XMVECTOR c = XMVector4Transform(XMVectorSet(x, y, z, 1.0f), vp);
+        const float w = XMVectorGetW(c);
+        if (w <= 0.01f) return false;
+        out.x = (XMVectorGetX(c) / w * 0.5f + 0.5f) * io.DisplaySize.x;
+        out.y = (0.5f - XMVectorGetY(c) / w * 0.5f) * io.DisplaySize.y;
+        return true;
+    };
+
+    // 歩行中・光っている間は明るく、普段は淡く光らせる
+    float power = 0.35f;
+    if (m_EnhanceWalking) power = 1.0f;
+    if (m_EnhanceFlash > 0) power = 1.0f + 1.5f * (float)m_EnhanceFlash / (float)ENHANCE_FLASH_FRAMES;
+    const float t = (float)m_EnhanceTime;
+    const float gy = MAGIC_POS.y + 0.03f;
+    auto Col = [&](int r, int g, int b, float a) {
+        a *= power; if (a > 1.0f) a = 1.0f;
+        return IM_COL32(r, g, b, (int)(a * 255.0f));
+    };
+
+    // 円周上の点を投影して線で結ぶ
+    auto Ring = [&](float radius, float rot, int seg, int step, ImU32 col, float th) {
+        ImVec2 prev; bool hasPrev = false;
+        for (int i = 0; i <= seg; i += step) {
+            const float a = rot + XM_2PI * (float)i / (float)seg;
+            ImVec2 q;
+            const bool ok = Project(MAGIC_POS.x + cosf(a) * radius, gy, MAGIC_POS.z + sinf(a) * radius, q);
+            if (ok && hasPrev) dl->AddLine(prev, q, col, th);
+            prev = q; hasPrev = ok;
+        }
+    };
+
+    const float spin = t * 0.012f;
+    Ring(MAGIC_RADIUS,        0.0f,  64, 1, Col(150, 120, 255, 0.85f), 2.5f);
+    Ring(MAGIC_RADIUS * 0.92f, 0.0f, 64, 1, Col(110, 200, 255, 0.55f), 1.2f);
+    Ring(MAGIC_RADIUS * 0.60f, -spin, 48, 1, Col(200, 170, 255, 0.70f), 1.8f);
+    // 回る点線リング
+    Ring(MAGIC_RADIUS * 0.78f, spin * 1.6f, 48, 2, Col(120, 220, 255, 0.80f), 2.0f);
+
+    // 六芒星（二つの三角形）
+    for (int k = 0; k < 2; ++k) {
+        ImVec2 pts[3]; bool ok = true;
+        for (int i = 0; i < 3; ++i) {
+            const float a = spin + XM_PI * (float)k / 3.0f + XM_2PI * (float)i / 3.0f;
+            ok = Project(MAGIC_POS.x + cosf(a) * MAGIC_RADIUS * 0.60f, gy, MAGIC_POS.z + sinf(a) * MAGIC_RADIUS * 0.60f, pts[i]) && ok;
+        }
+        if (ok) dl->AddTriangle(pts[0], pts[1], pts[2], Col(190, 150, 255, 0.75f), 1.6f);
+    }
+
+    // 立ちのぼる光の粒（歩行中と到着後だけ。魔方陣の縁から中央上空へ）
+    if (m_EnhanceWalking || m_EnhanceFlash > 0) {
+        const int N = 28;
+        for (int i = 0; i < N; ++i) {
+            const float seed = (float)i * 12.9898f;
+            const float life = fmodf(t * 0.012f + (float)i / (float)N, 1.0f);
+            const float a = seed + t * 0.01f;
+            const float r = MAGIC_RADIUS * (0.95f - 0.6f * life) * (0.55f + 0.45f * fabsf(sinf(seed * 3.1f)));
+            ImVec2 q;
+            if (!Project(MAGIC_POS.x + cosf(a) * r, gy + 0.2f + life * 3.2f, MAGIC_POS.z + sinf(a) * r, q)) continue;
+            const float fade = sinf(life * XM_PI);
+            dl->AddCircleFilled(q, 2.0f + 2.5f * fade, Col(170, 200, 255, 0.9f * fade), 8);
+            dl->AddCircleFilled(q, 5.0f + 4.0f * fade, Col(140, 120, 255, 0.25f * fade), 10);
+        }
+        // 中央から立つ光柱
+        ImVec2 base, top;
+        if (Project(MAGIC_POS.x, gy, MAGIC_POS.z, base) && Project(MAGIC_POS.x, gy + 4.0f, MAGIC_POS.z, top)) {
+            dl->AddRectFilledMultiColor(ImVec2(base.x - 10.0f, top.y), ImVec2(base.x + 10.0f, base.y),
+                Col(160, 140, 255, 0.0f), Col(160, 140, 255, 0.0f), Col(160, 140, 255, 0.35f), Col(160, 140, 255, 0.35f));
+        }
     }
 }
 
@@ -463,9 +593,12 @@ void HubScene::DrawWorkshopUI()
                 const bool unlockClicked = ImGui::Button("UNLOCK ABILITY", ImVec2(200.0f, 40.0f));
                 UITheme::PopButton();
                 if (unlockClicked) {
-                    if (ProgressionManager::TryUnlockAbility(curType)) {
-                        SoundManager::PlaySE(SoundID::SE_DECIDE);
-                    }
+                    // 即時には強化せず、魔方陣の中央へ歩いてから適用する
+                    m_EnhanceType = m_SelectedAbilityIndex;
+                    m_EnhanceWalking = true;
+                    m_EnhanceTime = 0;
+                    m_IsWorkshopOpen = false;
+                    SoundManager::PlaySE(SoundID::SE_DECIDE);
                 }
             } else {
                 ImGui::BeginDisabled();
