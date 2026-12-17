@@ -14,6 +14,7 @@ private:
     int  m_SelectedAbilityIndex;
     int  m_SelectedQuestIndex;
     int  m_SandbagRespawnTimer = 0; // 修練サンドバッグの再出現待ちフレーム
+    int  m_SandbagStuckTimer = 0;   // 修練サンドバッグがNORMALに戻らない継続フレーム
 
     void UpdateFacilities();
     void DrawWorkshopUI();

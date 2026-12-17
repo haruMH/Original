@@ -281,7 +281,7 @@ void Enemy::Defeat(float colorR, float colorG, float colorB)
     EventSystem::Publish<EnemyDefeatedEvent>(defEvent);
 
     // 素材ドロップのスポーン
-    if (!IsSandbag()) {
+    if (!IsSandbag() && !m_NoDrop) {
         SpawnMaterialDrops();
     }
 }
