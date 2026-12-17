@@ -176,26 +176,19 @@ void HubScene::Init()
     // --- (D) 北東エリア：出撃ゲート・クエスト掲示板エリア ---
 
     // 出撃ゲート（Quest Gate）柱オブジェクト
-    Wall* gateL = Manager::AddGameObject<Wall>();
-    // 道(幅6m)の両端に太い柱を立て、上に梁を渡す大きな門。柱の内側の通り幅は4.8m
-    gateL->SetPosition(XMFLOAT3(GATE_POS.x - 3.0f, 2.25f, GATE_POS.z));
-    gateL->SetScale(XMFLOAT3(1.2f, 6.5f, 1.2f));
-
-    Wall* gateR = Manager::AddGameObject<Wall>();
-    gateR->SetPosition(XMFLOAT3(GATE_POS.x + 3.0f, 2.25f, GATE_POS.z));
-    gateR->SetScale(XMFLOAT3(1.2f, 6.5f, 1.2f));
-
-    Wall* gateTop = Manager::AddGameObject<Wall>();
-    gateTop->SetPosition(XMFLOAT3(GATE_POS.x, 5.0f, GATE_POS.z));
-    gateTop->SetScale(XMFLOAT3(7.2f, 1.0f, 1.3f));
-    gateL->SetOutline(false);   // 門はアウトラインなし
-    gateR->SetOutline(false);
-    gateTop->SetOutline(false);
+    // QuestGate.glb（幅約6.8m・奥行約3.3m）。形どおりのメッシュ当たり判定を持つ
+    const float GATE_HEIGHT = 6.5f;
+    SkinnedProp* questGate = Manager::AddGameObject<SkinnedProp>();
+    if (questGate) questGate->KeepTriangles();
+    if (questGate && questGate->LoadModel("Assets/model/QuestGate.glb", 0.0f, GATE_HEIGHT)) {
+        questGate->SetPosition(XMFLOAT3(GATE_POS.x, -1.0f, GATE_POS.z));
+        questGate->BuildMeshCollision(-1.0f);
+    }
 
     // --- 松明（夜は橙色の点光源になる）。モデルは使わず、ゲートの柱の手前に腕木と火皿を付けて炎を灯す ---
     for (int side = -1; side <= 1; side += 2) {
         const float tx = GATE_POS.x + 3.0f * (float)side;
-        const float tz = GATE_POS.z - 0.6f;                    // 柱の手前の面
+        const float tz = GATE_POS.z - 1.65f;                   // 門の手前の面
         Wall* arm = Manager::AddGameObject<Wall>();            // 柱から突き出す腕木
         arm->SetPosition(XMFLOAT3(tx, 2.15f, tz - 0.25f));
         arm->SetScale(XMFLOAT3(0.16f, 0.16f, 0.55f));
