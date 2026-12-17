@@ -332,7 +332,7 @@ void PlayerVisual::Update()
             }
             if (!airborne && m_WasAirborne) {
                 m_LandTimer = 14;        // 着地沈み込み（約0.23秒）
-                m_Stretch = -0.14f;      // 着地スカッシュ＆バウンド
+                m_Stretch = -0.07f;      // 着地スカッシュ＆バウンド(強すぎると着地でがくつく)
                 m_StretchVel = 0.03f;
             }
             m_WasAirborne = airborne;
@@ -632,8 +632,11 @@ void PlayerVisual::Update()
             // クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中・ガード時は脚をプロシージャルポーズへ譲る）
             auto lerpW = [&](float holdW, float runW) { return 1.0f + (holdW + (runW - holdW) * carry - 1.0f) * rb; };
             const bool overrideLegs = casting ||castFinishing || ((guarding || parrying || airborne) && st == PlayerState::IDLE);
-            const float upLegHoldW = overrideLegs ? (HOLD_W_UPLEG * 0.20f) : HOLD_W_UPLEG;
-            const float legHoldW   = overrideLegs ? (HOLD_W_LEG * 0.20f)   : HOLD_W_LEG;
+            // 着地後はクリップの効きを一気に戻さず、着地タイマーに合わせて徐々に戻す(戻る瞬間のがくつき防止)
+            float legOv = overrideLegs ? 1.0f : 0.0f;
+            if (!overrideLegs && m_LandTimer > 0 && st == PlayerState::IDLE) legOv = (float)m_LandTimer / 14.0f;
+            const float upLegHoldW = HOLD_W_UPLEG * (1.0f - 0.80f * legOv);
+            const float legHoldW   = HOLD_W_LEG   * (1.0f - 0.80f * legOv);
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_HIPS],       lerpW(HOLD_W_HIPS,  RUN_W_HIPS));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE],      lerpW(HOLD_W_SPINE, RUN_W_SPINE));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE1],     lerpW(HOLD_W_SPINE, RUN_W_SPINE));

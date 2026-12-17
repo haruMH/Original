@@ -29,7 +29,8 @@ private:
     // 描画補間（高FPS時のスタッター解消）用
     XMFLOAT3 m_PrevPosition;
     XMFLOAT3 m_PrevTarget;
-
+    float    m_PosYState = 0.0f;     // 追従カメラの高さの状態(壁衝突の補正を含めない)
+    bool     m_PosYValid = false;
     // 詠唱カメラ演出用
     bool     m_IsCastCamActive  = false;
     float    m_CastCamFactor    = 0.0f;

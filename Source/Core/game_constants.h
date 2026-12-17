@@ -71,7 +71,7 @@ namespace Constants
 
         // 移動・ジャンプ関連
         const float MOVE_SPEED              = 0.1f;     // 通常移動速度
-        const float JUMP_VELOCITY           = 0.22f;    // ジャンプの初期上向き速度
+        const float JUMP_VELOCITY           = 0.18f;    // ジャンプの初期上向き速度
         const float GRAVITY                 = 0.008f;   // 毎フレームかかる重力の強さ
         const int   MAX_JUMP_COUNT          = 2;        // 最大空中ジャンプ回数（2段ジャンプ）
 

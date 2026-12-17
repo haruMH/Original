@@ -3,6 +3,7 @@
 #include "manager.h"
 #include "gameobject.h"
 #include "player.h"
+#include "player_movement.h"
 #include <math.h>
 #include <algorithm>
 #include "input.h"
@@ -80,6 +81,7 @@ void Camera::Update()
     if (!player)
     {
         // === プレイヤーがいない場合：フリーカメラモード ===
+        m_PosYValid = false;
         // 上下回転の制限（フリーカメラ時はほぼ真上・真下まで向けるように緩和）
         if (m_AngleX > Constants::Camera::FREE_CAM_ANGLE_X_MAX) m_AngleX = Constants::Camera::FREE_CAM_ANGLE_X_MAX;
         if (m_AngleX < Constants::Camera::FREE_CAM_ANGLE_X_MIN) m_AngleX = Constants::Camera::FREE_CAM_ANGLE_X_MIN;
@@ -145,6 +147,16 @@ void Camera::Update()
         m_Target.x = desiredTarget.x;
         m_Target.z = desiredTarget.z;
 
+        // ジャンプ中は遅れを付けず高さをほぼ完全に追従する(完全一致だと着地で急停止してがくつくため、わずかになめらかにする)
+        // 高さの追従は壁衝突などで書き換わった m_Position ではなく専用の状態から続ける(衝突の入り切りで高さがガクッと跳ぶのを防ぐ)
+        if (!m_PosYValid) { m_PosYState = m_Position.y; m_PosYValid = true; }
+        m_Position.y = m_PosYState;
+        PlayerMovement* jumpMv = static_cast<Player*>(player)->GetMovementModule();
+        if (jumpMv && jumpMv->IsJumping()) {
+            const float jumpSmooth = 0.40f;
+            m_Position.y += (desiredPos.y - m_Position.y) * jumpSmooth;
+            m_Target.y   += (desiredTarget.y - m_Target.y) * jumpSmooth;
+        } else {
         float diffTgtY = fabsf(desiredTarget.y - m_Target.y);
         float dynamicSmooth = (std::min)(0.55f, Constants::Camera::VERTICAL_SMOOTH + diffTgtY * 0.1f);
         m_Position.y += (desiredPos.y - m_Position.y) * dynamicSmooth;
@@ -161,6 +173,8 @@ void Camera::Update()
             m_Target.y   += push;
             m_Position.y += push;
         }
+        }
+        m_PosYState = m_Position.y;
 
         // --- 壁との衝突によるカメラの押し戻し処理 ---
         using namespace DirectX;
