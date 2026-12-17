@@ -21,6 +21,8 @@ private:
     bool m_EnhanceWalking = false;   // 魔方陣へ歩行中
     int  m_EnhanceType = 0;          // 強化予約中のアビリティ(AbilityType)
     int  m_EnhanceFlash = 0;         // 到着後の光の残りフレーム
+    float m_MagicFade = 0.0f;        // 魔方陣の出現フェード(0〜1)
+    int  m_EnhanceBurst = -1;        // 強化の瞬間からの経過フレーム(なければ-1)
     int  m_EnhanceTime = 0;          // 演出用の経過フレーム
 
     void UpdateFacilities();
