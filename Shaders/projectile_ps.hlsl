@@ -126,14 +126,16 @@ float4 Fire(float2 p, float r, float t, float spin, float seed)
 float4 Water(float2 p, float r, float t, float spin, float seed)
 {
     float ang = atan2(p.y, p.x);
-    float R = 0.52f + (Fbm(float2(ang * 1.2f + t * 1.6f, seed * 5.0f + t * 0.7f)) - 0.5f) * 0.14f + sin(ang * 3.0f + t * 5.0f) * 0.02f;
+    // atan2 の継ぎ目(左側 ±π)で値が飛んで横線が出ないよう、ノイズは角度ではなく単位方向ベクトルで引く
+    float2 dir = p / max(r, 1e-4f);
+    float R = 0.52f + (Fbm(dir * 1.5f + float2(t * 1.6f, seed * 5.0f + t * 0.7f)) - 0.5f) * 0.14f + sin(ang * 3.0f + t * 5.0f) * 0.02f;
 
     float body = smoothstep(R, R - 0.05f, r);
     float z  = sqrt(saturate(1.0f - (r / R) * (r / R)));      // 球の法線z
     float fr = pow(1.0f - z, 2.3f);                             // フレネル(縁ほど明るい)
 
     // 内部の流れ（水流の筋）
-    float flow = Fbm(float2(ang * 1.3f + t * 2.0f, r * 4.0f - t * 2.4f));
+    float flow = Fbm(dir * 1.6f + float2(t * 2.0f, r * 4.0f - t * 2.4f));
     float3 deep  = float3(0.03f, 0.28f, 0.95f);
     float3 shall = float3(0.35f, 1.15f, 1.9f);
     float3 rgb = lerp(deep, shall, saturate(fr * 1.2f + flow * 0.45f));
