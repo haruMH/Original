@@ -177,28 +177,17 @@ void HubScene::Init()
 
     // 出撃ゲート（Quest Gate）柱オブジェクト
     // QuestGate.glb（幅約6.8m・奥行約3.3m）。形どおりのメッシュ当たり判定を持つ
-    const float GATE_HEIGHT = 6.5f;
+    const float GATE_HEIGHT = 9.0f;
     SkinnedProp* questGate = Manager::AddGameObject<SkinnedProp>();
     if (questGate) questGate->KeepTriangles();
     if (questGate && questGate->LoadModel("Assets/model/QuestGate.glb", 0.0f, GATE_HEIGHT)) {
+        questGate->SetRotation(XMFLOAT3(0.0f, XMConvertToRadians(180.0f), 0.0f));   // 向きを反転(判定は回転後の形で作る)
         questGate->SetPosition(XMFLOAT3(GATE_POS.x, -1.0f, GATE_POS.z));
-        questGate->BuildMeshCollision(-1.0f);
+        // 階段・台座の上は歩け、柱・手すり・台座の側面は通れない判定(床は地面から2mまでの水平な面)
+        questGate->BuildMeshCollision(-1.0f, 2.0f);
     }
 
-    // --- 松明（夜は橙色の点光源になる）。モデルは使わず、ゲートの柱の手前に腕木と火皿を付けて炎を灯す ---
-    for (int side = -1; side <= 1; side += 2) {
-        const float tx = GATE_POS.x + 3.0f * (float)side;
-        const float tz = GATE_POS.z - 1.65f;                   // 門の手前の面
-        Wall* arm = Manager::AddGameObject<Wall>();            // 柱から突き出す腕木
-        arm->SetPosition(XMFLOAT3(tx, 2.15f, tz - 0.25f));
-        arm->SetScale(XMFLOAT3(0.16f, 0.16f, 0.55f));
-        arm->SetOutline(false);
-        Wall* bowl = Manager::AddGameObject<Wall>();           // 炎をのせる火皿
-        bowl->SetPosition(XMFLOAT3(tx, 2.3f, tz - 0.6f));
-        bowl->SetScale(XMFLOAT3(0.5f, 0.14f, 0.5f));
-        bowl->SetOutline(false);
-        FireEffect::AddTorch(XMFLOAT3(tx, 2.4f, tz - 0.6f));
-    }
+    // 旧門の柱に付けていた松明(腕木・火皿・炎)は、門を QuestGate.glb に差し替えたため廃止
 
     // --- (E) 北中央：修練エリア（試し振りサンドバッグ） ---
     Enemy* dummy = Manager::AddGameObject<Enemy>();

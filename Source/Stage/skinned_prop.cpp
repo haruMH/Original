@@ -113,12 +113,12 @@ XMMATRIX SkinnedProp::WorldMatrix() const
          * XMMatrixTranslation(m_Position.x, centerY, m_Position.z);
 }
 
-void SkinnedProp::BuildMeshCollision(float groundY)
+void SkinnedProp::BuildMeshCollision(float groundY, float walkableMaxHeight)
 {
     const XMMATRIX world = WorldMatrix();
     std::vector<XMFLOAT3> triangles = m_Model.GetTriangles();
     for (XMFLOAT3& p : triangles) XMStoreFloat3(&p, XMVector3TransformCoord(XMLoadFloat3(&p), world));
-    m_Collider.Build(triangles, groundY);
+    m_Collider.Build(triangles, groundY, walkableMaxHeight);
     // 箱の判定は使わない(押し出し処理などが初期値の1m箱を拾わないようにする)
     if (!m_Collider.IsEmpty()) SetSize(XMFLOAT3(0.0f, 0.0f, 0.0f));
 }

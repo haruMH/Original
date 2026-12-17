@@ -29,7 +29,8 @@ public:
     // 鍛冶場の像専用: 台座はそのままで、石柱とフクロウだけを伸縮する。LoadModel の前に呼ぶ
     void SetStatueFigureScale(float scale);
     // 見た目の形から当たり判定を作る。LoadModel と位置・向きの設定の後に呼ぶ
-    void BuildMeshCollision(float groundY);
+    // walkableMaxHeight > 0 なら階段・坂・台座の上を歩ける判定(MeshCollider::Build 参照)
+    void BuildMeshCollision(float groundY, float walkableMaxHeight = 0.0f);
     const MeshCollider* GetMeshCollider() const override { return m_Collider.IsEmpty() ? nullptr : &m_Collider; }
 
 private:

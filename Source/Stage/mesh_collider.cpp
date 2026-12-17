@@ -10,8 +10,10 @@ namespace {
     const float CELL = Constants::Hub::MESH_CELL_SIZE;
 }
 
-void MeshCollider::Build(const std::vector<XMFLOAT3>& triangles, float groundY)
+void MeshCollider::Build(const std::vector<XMFLOAT3>& triangles, float groundY, float walkableMaxHeight)
 {
+    m_Walkable = walkableMaxHeight > 0.0f;
+    m_Ground = groundY;
     m_Blocked.clear();
     m_Floor.clear();
     if (triangles.size() < 3) return;
@@ -29,18 +31,55 @@ void MeshCollider::Build(const std::vector<XMFLOAT3>& triangles, float groundY)
     m_Floor.assign((size_t)m_CountX * m_CountZ, -FLT_MAX);
 
     // 三角形の表面をマスより細かい間隔の点で埋めて、マス目に書き込む
-    for (size_t i = 0; i + 2 < triangles.size(); i += 3) {
-        const XMVECTOR a = XMLoadFloat3(&triangles[i]);
-        const XMVECTOR ab = XMVectorSubtract(XMLoadFloat3(&triangles[i + 1]), a);
-        const XMVECTOR ac = XMVectorSubtract(XMLoadFloat3(&triangles[i + 2]), a);
-        const float edge = (std::max)({ XMVectorGetX(XMVector3Length(ab)), XMVectorGetX(XMVector3Length(ac)),
-                                        XMVectorGetX(XMVector3Length(XMVectorSubtract(ab, ac))) });
-        const int n = (std::max)(1, (int)std::ceil(edge / (CELL * 0.5f)));
-        for (int u = 0; u <= n; ++u) {
-            for (int v = 0; v <= n - u; ++v) {
-                XMFLOAT3 p;
-                XMStoreFloat3(&p, XMVectorAdd(a, XMVectorAdd(XMVectorScale(ab, (float)u / n), XMVectorScale(ac, (float)v / n))));
-                AddPoint(p.x, p.y, p.z, groundY);
+    // pass 0: 従来は全部 / 面の向き判定では「ほぼ水平な面」だけ(床)。pass 1: 面の向き判定のときだけ、それ以外の面(壁・柱)
+    const int passes = m_Walkable ? 2 : 1;
+    std::vector<float> ref;   // pass 1 用: 各マスの周囲(約0.3m)にある床の最大高さ
+    for (int pass = 0; pass < passes; ++pass) {
+        if (pass == 1) {
+            const int R = 6;
+            std::vector<float> tmp(m_Floor.size(), -FLT_MAX);
+            ref.assign(m_Floor.size(), -FLT_MAX);
+            for (int iz = 0; iz < m_CountZ; ++iz)
+                for (int ix = 0; ix < m_CountX; ++ix) {
+                    float m = -FLT_MAX;
+                    for (int k = (std::max)(0, ix - R); k <= (std::min)(m_CountX - 1, ix + R); ++k) m = (std::max)(m, m_Floor[(size_t)iz * m_CountX + k]);
+                    tmp[(size_t)iz * m_CountX + ix] = m;
+                }
+            for (int iz = 0; iz < m_CountZ; ++iz)
+                for (int ix = 0; ix < m_CountX; ++ix) {
+                    float m = -FLT_MAX;
+                    for (int k = (std::max)(0, iz - R); k <= (std::min)(m_CountZ - 1, iz + R); ++k) m = (std::max)(m, tmp[(size_t)k * m_CountX + ix]);
+                    ref[(size_t)iz * m_CountX + ix] = m;
+                }
+        }
+        for (size_t i = 0; i + 2 < triangles.size(); i += 3) {
+            const XMVECTOR a = XMLoadFloat3(&triangles[i]);
+            const XMVECTOR ab = XMVectorSubtract(XMLoadFloat3(&triangles[i + 1]), a);
+            const XMVECTOR ac = XMVectorSubtract(XMLoadFloat3(&triangles[i + 2]), a);
+            bool horizontal = false;
+            if (m_Walkable) {
+                const XMVECTOR nrm = XMVector3Normalize(XMVector3Cross(ab, ac));
+                horizontal = std::fabs(XMVectorGetY(nrm)) >= 0.7f;
+                if ((pass == 0) != horizontal) continue;
+            }
+            const float edge = (std::max)({ XMVectorGetX(XMVector3Length(ab)), XMVectorGetX(XMVector3Length(ac)),
+                                            XMVectorGetX(XMVector3Length(XMVectorSubtract(ab, ac))) });
+            const int n = (std::max)(1, (int)std::ceil(edge / (CELL * 0.5f)));
+            for (int u = 0; u <= n; ++u) {
+                for (int v = 0; v <= n - u; ++v) {
+                    XMFLOAT3 p;
+                    XMStoreFloat3(&p, XMVectorAdd(a, XMVectorAdd(XMVectorScale(ab, (float)u / n), XMVectorScale(ac, (float)v / n))));
+                    if (!m_Walkable) { AddPoint(p.x, p.y, p.z, groundY); continue; }
+                    const int ix = (std::max)(0, (std::min)(m_CountX - 1, (int)((p.x - m_MinX) / CELL)));
+                    const int iz = (std::max)(0, (std::min)(m_CountZ - 1, (int)((p.z - m_MinZ) / CELL)));
+                    const size_t k = (size_t)iz * m_CountX + ix;
+                    if (pass == 0) {
+                        if (p.y - groundY <= walkableMaxHeight) m_Floor[k] = (std::max)(m_Floor[k], p.y);
+                    } else {
+                        const float base = (std::max)(groundY, ref[k]);
+                        if (p.y > base + Constants::Hub::MESH_STEP_HEIGHT && p.y <= base + Constants::Hub::MESH_BODY_HEIGHT) m_Blocked[k] = 1;
+                    }
+                }
             }
         }
     }
@@ -80,6 +119,8 @@ int MeshCollider::CountBlocked(float x, float z, float radius) const
 bool MeshCollider::Blocks(const XMFLOAT3& current, const XMFLOAT3& next, float radius) const
 {
     if (IsEmpty()) return false;
+    // 段差を超える高さの壁(台座の側面など)は、床があっても乗り越えられない
+    if (m_Walkable && FloorAt(next.x, next.z, m_Ground) - FloorAt(current.x, current.z, m_Ground) > Constants::Hub::MESH_WALK_STEP_UP) return true;
     const int count = CountBlocked(next.x, next.z, radius);
     return count > 0 && count > CountBlocked(current.x, current.z, radius);
 }

@@ -420,6 +420,7 @@ namespace Constants
         const float MESH_CELL_SIZE     = 0.05f;    // 判定のマス目の細かさ[m]
         const float MESH_STEP_HEIGHT   = 0.2f;     // これ以下の高さは段差として上に乗れる[m]
         const float MESH_BODY_HEIGHT   = 1.8f;     // これより上の形(翼など)は当たらない[m]
+        const float MESH_WALK_STEP_UP  = 0.5f;     // 面の向き判定の判定で、一歩で上がれる床の高低差[m]
         const float MESH_PLAYER_RADIUS = 0.35f;    // メッシュに対するプレイヤーの半径[m]
     }
 
