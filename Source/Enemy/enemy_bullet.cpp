@@ -1,4 +1,5 @@
 ﻿#include "enemy_bullet.h"
+#include "projectile_fx.h"
 #include "renderer.h"
 #include "resource_manager.h"
 #include "player.h"
@@ -235,6 +236,14 @@ void EnemyBullet::Draw()
 {
     // シャドウマップやアウトラインでは弾を描画しない（黒潰れ防止）
     if (Renderer::IsShadowMode() || Renderer::IsOutlineMode()) return;
+
+    // 専用シェーダー(projectile_ps)で描く。ProjectileFx が未初期化のときだけ従来のキューブ描画へ
+    if (ProjectileFx::IsReady())
+    {
+        float seed = fmodf(m_Position.x * 0.31f + m_Position.z * 0.17f, 1.0f);
+        ProjectileFx::Draw(m_Position, 1.5f + (m_IsBossBullet ? 0.5f : 0.0f), ProjectileFx::ENEMY_BOLT, m_IsPlayerOwned ? 1.0f : 0.0f, m_EmissiveColor, seed);
+        return;
+    }
 
     XMMATRIX worldMatrix =
         XMMatrixScaling(m_Scale.x, m_Scale.y, m_Scale.z) *

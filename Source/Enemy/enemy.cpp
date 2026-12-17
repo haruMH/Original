@@ -1,4 +1,5 @@
 ﻿#include "enemy.h"
+#include "projectile_fx.h"
 #include "event_system.h"
 #include "event_types.h"
 #include "enemy_affix.h"
@@ -28,6 +29,7 @@ void Enemy::Init()
     m_IsDefeatedCounted = false;
     m_IsThrownByPlayer  = false;
     m_ThrowSpinRatio    = 0.0f;
+    m_ThrowElement      = 0;
     m_ScoreValue   = Constants::Enemy::DEFAULT_SCORE;
 
     m_Texture = ResourceManager::GetTexture("enemy.png");
@@ -224,6 +226,15 @@ void Enemy::Draw()
     if (!Renderer::IsShadowMode() && !Renderer::IsOutlineMode())
     {
         DrawEyes();
+
+        // 回転して投げられた飛行中は、専用シェーダーの属性弾(炎/水)をまとう（威力は従来どおりスピン量で決まる）
+        if (m_EnemyState == EnemyState::FLYING && m_IsThrownByPlayer && m_ThrowElement > 0)
+        {
+            float size = 2.2f + 1.6f * m_ThrowSpinRatio;
+            XMFLOAT3 c = m_Position;
+            c.y += 0.3f;
+            ProjectileFx::Draw(c, size, m_ThrowElement, m_ThrowSpinRatio, XMFLOAT3(1, 1, 1), fmodf(m_Position.x * 0.37f + m_Position.z * 0.11f, 1.0f));
+        }
 
         if (IsLightning())
         {

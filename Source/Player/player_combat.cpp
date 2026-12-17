@@ -593,6 +593,7 @@ void PlayerCombat::ExecuteCastThrow(const CastResult& result)
         Manager::TriggerFlash(XMFLOAT4(0.3f, 0.85f, 1.0f, 0.30f), 0.05f);
         break;
     case CastSpellType::MEGA_EXPLOSION:
+        grabbed->SetThrowElement(1);
         grabbed->SetExplosive(true);
         Manager::TriggerFlash(XMFLOAT4(1.0f, 0.6f, 0.15f, 0.35f), 0.05f);
         break;
@@ -690,6 +691,9 @@ void PlayerCombat::Throw()
         m_Owner->GetGrabbedEnemy()->SetEnemyState(EnemyState::FLYING);
         m_Owner->GetGrabbedEnemy()->SetThrownByPlayer(true);
         m_Owner->GetGrabbedEnemy()->SetThrowSpinRatio(spinRatio);
+
+        // 回転して投げた物は属性弾の見た目(専用シェーダー)をまとう: 段階3以上=炎 / 未満=水（見た目のみ。威力は spinRatio のまま）
+        m_Owner->GetGrabbedEnemy()->SetThrowElement(chargeStage >= 3 ? 1 : 2);
 
         // 最大チャージ(4段階)のボーナス: 着弾時に爆発
         if (chargeStage >= 4) {

@@ -25,6 +25,7 @@
 #include "score_hud.h"
 #include "shockwave.h"
 #include "aura_effect.h"
+#include "projectile_fx.h"
 #include "barrier_effect.h"
 #include "hit_impact_effect.h"
 #include "dust_system.h"
@@ -142,6 +143,7 @@ void Manager::Init()
     // 衝撃波システムの初期化
     ShockwaveSystem::Init(Renderer::GetDevice());
     AuraEffect::Init(Renderer::GetDevice());
+    ProjectileFx::Init(Renderer::GetDevice());
     BarrierEffect::Init(Renderer::GetDevice());
     HitImpactEffect::Init(Renderer::GetDevice());
 
@@ -206,6 +208,7 @@ void Manager::Uninit()
     ShockwaveSystem::Uninit();
     HitImpactEffect::Uninit();
     AuraEffect::Uninit();
+    ProjectileFx::Uninit();
     BarrierEffect::Uninit();
 
     // 砂埃パーティクルシステムの終了処理
