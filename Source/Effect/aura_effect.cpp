@@ -267,8 +267,7 @@ void AuraEffect::DrawMagic()
     const bool burst = (m_MagicBurst >= 0 && m_MagicBurst < 60);
     const float pulse = burst ? (float)m_MagicBurst / 60.0f : 1.0f;
 
-    DrawRingAt(m_MagicPos, 2.50f, 4, m_MagicFade, t,        0.5f, pulse, -1.0f);   // 外側: 紫〜マゼンタ
-    DrawRingAt(m_MagicPos, 2.36f, 1, m_MagicFade, t * 1.4f, 0.8f, pulse, -1.0f);   // 内側(縁ぎわ): シアン
+    // 常時のリング(赤紫・青)は無し。光の粒(AmbientEffect::SetSparkle)が主役で、ここは強化の瞬間の金の光だけ
     if (burst) {
         // 強化の瞬間: 金の光が一気にあふれて広がる
         const float e = 1.0f - (1.0f - pulse) * (1.0f - pulse);
