@@ -15,7 +15,15 @@ private:
     int  m_SelectedQuestIndex;
     int  m_SandbagRespawnTimer = 0; // 修練サンドバッグの再出現待ちフレーム
 
+    // 強化演出: ボタン→魔方陣の中央へ歩く→到着で強化を適用
+    bool m_EnhanceWalking = false;   // 魔方陣へ歩行中
+    int  m_EnhanceType = 0;          // 強化予約中のアビリティ(AbilityType)
+    int  m_EnhanceFlash = 0;         // 到着後の光の残りフレーム
+    int  m_EnhanceTime = 0;          // 演出用の経過フレーム
+
     void UpdateFacilities();
+    void UpdateEnhanceWalk();
+    void DrawMagicCircle();
     void DrawWorkshopUI();
     void DrawQuestUI();
     void DrawFacilityHUD();
