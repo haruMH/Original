@@ -221,6 +221,7 @@
     <!-- Effect -->
     <ClCompile Include="Source\Effect\shockwave.cpp" />
     <ClCompile Include="Source\Effect\aura_effect.cpp" />
+    <ClCompile Include="Source\Effect\projectile_fx.cpp" />
     <ClCompile Include="Source\Effect\barrier_effect.cpp" />
     <ClCompile Include="Source\Graphics\world_look.cpp" />
     <ClCompile Include="Source\Effect\hit_impact_effect.cpp" />
@@ -321,6 +322,7 @@
     <!-- Effect -->
     <ClInclude Include="Source\Effect\shockwave.h" />
     <ClInclude Include="Source\Effect\aura_effect.h" />
+    <ClInclude Include="Source\Effect\projectile_fx.h" />
     <ClInclude Include="Source\Effect\barrier_effect.h" />
     <ClInclude Include="Source\Graphics\world_look.h" />
     <ClInclude Include="Source\Effect\hit_impact_effect.h" />
@@ -383,6 +385,11 @@
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
     </FXCompile>
     <FXCompile Include="Shaders\instanced_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\stage_instanced_ps.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
@@ -493,6 +500,11 @@
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
     </FXCompile>
     <FXCompile Include="Shaders\aura_ring_ps.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>
+    </FXCompile>
+    <FXCompile Include="Shaders\projectile_ps.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <ObjectFileOutput>$(ProjectDir)%(Filename).cso</ObjectFileOutput>

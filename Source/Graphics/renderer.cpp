@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <wincodec.h>
 #include <filesystem>
-#include <dxgi1_5.h>
+#include <dxgi1_6.h>
 #include <wrl/client.h>
 
 #pragma comment(lib, "d3d11.lib")
@@ -320,7 +320,30 @@ void Renderer::Init() {
     sd.Windowed = TRUE;
 
     // デバイスのみ先に作成し、DXGIファクトリからFlipモデルのスワップチェーンを作成する
-    HRESULT hrDev = D3D11CreateDevice(NULL, D3D_DRIVER_TYPE_HARDWARE, NULL, 0, NULL, 0, D3D11_SDK_VERSION, m_Device.ReleaseAndGetAddressOf(), &m_FeatureLevel, m_DeviceContext.ReleaseAndGetAddressOf());
+    // 使うGPUを明示する: 高性能GPU(専用GPU)を優先し、内蔵GPUで動いてしまうのを防ぐ
+    Microsoft::WRL::ComPtr<IDXGIAdapter1> pickedAdapter;
+    {
+        Microsoft::WRL::ComPtr<IDXGIFactory1> pickFactory;
+        if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&pickFactory)))) {
+            Microsoft::WRL::ComPtr<IDXGIFactory6> pickFactory6;
+            if (SUCCEEDED(pickFactory.As(&pickFactory6))) {
+                pickFactory6->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&pickedAdapter));
+            }
+            if (!pickedAdapter) {
+                SIZE_T bestVram = 0;
+                Microsoft::WRL::ComPtr<IDXGIAdapter1> a;
+                for (UINT i = 0; pickFactory->EnumAdapters1(i, a.ReleaseAndGetAddressOf()) != DXGI_ERROR_NOT_FOUND; ++i) {
+                    DXGI_ADAPTER_DESC1 ad = {};
+                    a->GetDesc1(&ad);
+                    if ((ad.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0 && ad.DedicatedVideoMemory > bestVram) {
+                        bestVram = ad.DedicatedVideoMemory;
+                        pickedAdapter = a;
+                    }
+                }
+            }
+        }
+    }
+    HRESULT hrDev = D3D11CreateDevice(pickedAdapter.Get(), pickedAdapter ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, NULL, 0, NULL, 0, D3D11_SDK_VERSION, m_Device.ReleaseAndGetAddressOf(), &m_FeatureLevel, m_DeviceContext.ReleaseAndGetAddressOf());
     if (SUCCEEDED(hrDev)) {
         Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
         Microsoft::WRL::ComPtr<IDXGIAdapter> dxgiAdapter;

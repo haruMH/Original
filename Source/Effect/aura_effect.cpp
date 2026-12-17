@@ -22,6 +22,11 @@ int                              AuraEffect::m_LastStage = 0;
 int                              AuraEffect::m_PulseTime = 9999;
 float                            AuraEffect::m_Fade = 0.0f;
 int                              AuraEffect::m_HoldStage = 1;
+bool                             AuraEffect::m_MagicOn = false;
+XMFLOAT3                         AuraEffect::m_MagicPos = XMFLOAT3(0, 0, 0);
+float                            AuraEffect::m_MagicFade = 0.0f;
+int                              AuraEffect::m_MagicTime = 0;
+int                              AuraEffect::m_MagicBurst = -1;
 
 namespace {
     const int   PULSE_FRAMES    = 30;   // 段階到達パルスの継続フレーム
@@ -135,7 +140,7 @@ void AuraEffect::Uninit()
 // =================================================================
 // 描画
 // =================================================================
-void AuraEffect::Draw()
+void AuraEffect::DrawChargeAura()
 {
     if (!m_VS || !m_PS || !m_QuadVB || !m_IL || !m_DepthState) return;
 
@@ -166,22 +171,31 @@ void AuraEffect::Draw()
     if (spinN > 1.0f) spinN = 1.0f;
     if (spinN < 0.0f) spinN = 0.0f;
 
-    XMFLOAT3 col = StageColor(stage);
-    XMFLOAT3 pos = player->GetPosition();
+    const float pulseN = (m_PulseTime < PULSE_FRAMES) ? (float)m_PulseTime / PULSE_FRAMES : 1.0f;
+    const XMFLOAT3 pos = player->GetPosition();
+    DrawRingAt(XMFLOAT3(pos.x, pos.y - 0.4f, pos.z), 1.0f + 0.3f * stage, stage, m_Fade, m_Time / 60.0f, spinN, pulseN,
+               (stage >= 4 && m_PulseTime < 45) ? (float)m_PulseTime / 45.0f : -1.0f);
+}
 
+
+// =================================================================
+// 光のリング・光の壁・光柱を指定位置に描く（チャージオーラと魔方陣で共用。深度テストあり）
+// pos は地面の位置。pillarPhase が 0〜1 のとき光柱を描く(負なら描かない)
+// =================================================================
+void AuraEffect::DrawRingAt(const XMFLOAT3& pos, float radius, int stage, float fade, float timeSec, float spinN, float pulseN, float pillarPhase)
+{
+    const XMFLOAT3 col = StageColor(stage);
     // クアッド半幅 = radius*3（シェーダー側の定常リング半径 0.4 → 実半径 radius*1.2）
-    float radius = 1.0f + 0.3f * stage;
-    float half   = radius * 3.0f;
+    const float half = radius * 3.0f;
 
-    // パラメータはマテリアルの空きフィールドに載せてシェーダーへ渡す
     MATERIAL mat = {};
     mat.TextureEnable = FALSE;
     mat.Diffuse   = XMFLOAT4(1.0f, 1.0f, 1.0f, 0.75f + 0.05f * stage);
-    mat.Specular  = XMFLOAT4((float)stage, m_Fade, 0.0f, 0.0f);
+    mat.Specular  = XMFLOAT4((float)stage, fade, 0.0f, 0.0f);
     mat.Emission  = XMFLOAT4(col.x, col.y, col.z, 0.0f);
-    mat.Shininess = m_Time / 60.0f;
+    mat.Shininess = timeSec;
     mat.RimPower  = spinN;
-    mat.Dummy     = (m_PulseTime < PULSE_FRAMES) ? (float)m_PulseTime / PULSE_FRAMES : 1.0f;
+    mat.Dummy     = pulseN;
 
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     float bf[4] = { 0, 0, 0, 0 };
@@ -198,34 +212,29 @@ void AuraEffect::Draw()
     ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
 
     Renderer::SetMaterial(mat);
-    Renderer::SetWorldMatrix(XMMatrixScaling(half * 2.0f, 1.0f, half * 2.0f)
-                           * XMMatrixTranslation(pos.x, pos.y - 0.4f, pos.z));
+    Renderer::SetWorldMatrix(XMMatrixScaling(half * 2.0f, 1.0f, half * 2.0f) * XMMatrixTranslation(pos.x, pos.y, pos.z));
     ctx->Draw(4, 0);
 
-    // --- 光の壁（リングの縁から立ち上る円筒）と、段階4到達時の光柱 ---
     if (m_WallVB) {
-        float e  = 1.0f - (1.0f - m_Fade) * (1.0f - m_Fade);
-        float s  = 0.35f + 0.65f * e;
-        float rw = radius * 1.2f * s;
+        const float e  = 1.0f - (1.0f - fade) * (1.0f - fade);
+        const float s  = 0.35f + 0.65f * e;
+        const float rw = radius * 1.2f * s;
 
         ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         ctx->IASetVertexBuffers(0, 1, m_WallVB.GetAddressOf(), &stride, &offset);
 
-        mat.Specular = XMFLOAT4((float)stage, m_Fade, 1.0f, 0.0f);
+        mat.Specular = XMFLOAT4((float)stage, fade, 1.0f, 0.0f);
         Renderer::SetMaterial(mat);
-        Renderer::SetWorldMatrix(XMMatrixScaling(rw, radius * 1.5f * (0.3f + 0.7f * e), rw)
-                               * XMMatrixTranslation(pos.x, pos.y - 0.4f, pos.z));
+        Renderer::SetWorldMatrix(XMMatrixScaling(rw, radius * 1.5f * (0.3f + 0.7f * e), rw) * XMMatrixTranslation(pos.x, pos.y, pos.z));
         ctx->Draw(m_WallVertexCount, 0);
 
-        const int PILLAR_FRAMES = 45;
-        if (stage >= 4 && m_PulseTime < PILLAR_FRAMES) {
-            float pt = (float)m_PulseTime / PILLAR_FRAMES;
-            float rise = 1.0f - (1.0f - pt) * (1.0f - pt) * (1.0f - pt);
+        if (pillarPhase >= 0.0f && pillarPhase <= 1.0f) {
+            const float pt = pillarPhase;
+            const float rise = 1.0f - (1.0f - pt) * (1.0f - pt) * (1.0f - pt);
             mat.Specular = XMFLOAT4((float)stage, 1.0f, 2.0f, 0.0f);
             mat.Dummy    = pt;
             Renderer::SetMaterial(mat);
-            Renderer::SetWorldMatrix(XMMatrixScaling(radius * 0.45f, 3.0f + 12.0f * rise, radius * 0.45f)
-                                   * XMMatrixTranslation(pos.x, pos.y - 0.4f, pos.z));
+            Renderer::SetWorldMatrix(XMMatrixScaling(radius * 0.45f, 3.0f + 12.0f * rise, radius * 0.45f) * XMMatrixTranslation(pos.x, pos.y, pos.z));
             ctx->Draw(m_WallVertexCount, 0);
         }
     }
@@ -233,4 +242,41 @@ void AuraEffect::Draw()
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx->OMSetBlendState(Renderer::GetBlendState(), bf, 0xffffffff);
     ctx->OMSetDepthStencilState(Renderer::GetDepthStateEnable(), 0);
+}
+
+// =================================================================
+// 拠点の強化の魔方陣: 外側(マゼンタ・大)と内側(シアン・逆回転風)の二重リングと、繰り返し立ち上る光柱
+// =================================================================
+void AuraEffect::SetMagicCircle(const XMFLOAT3& groundPos, float fade, int timeFrames, int burstFrames)
+{
+    m_MagicOn = fade > 0.0f;
+    m_MagicPos = groundPos;
+    m_MagicFade = fade;
+    m_MagicTime = timeFrames;
+    m_MagicBurst = burstFrames;
+}
+
+void AuraEffect::DrawMagic()
+{
+    if (!m_MagicOn || !m_VS || !m_PS || !m_QuadVB || !m_IL || !m_DepthState) return;
+    m_MagicOn = false;
+
+    // 魔方陣の台座の「下」(地面)から光があふれ出る見た目: 台座の縁の外側に光のリングが広がり、
+    // 台座の周りを光の壁がゆっくり立ち上る。台座そのものが光を遮るので、台座の下から漏れているように見える。
+    const float t = m_MagicTime / 60.0f;
+    const bool burst = (m_MagicBurst >= 0 && m_MagicBurst < 60);
+    const float pulse = burst ? (float)m_MagicBurst / 60.0f : 1.0f;
+
+    // 常時のリング(赤紫・青)は無し。光の粒(AmbientEffect::SetSparkle)が主役で、ここは強化の瞬間の金の光だけ
+    if (burst) {
+        // 強化の瞬間: 金の光が一気にあふれて広がる
+        const float e = 1.0f - (1.0f - pulse) * (1.0f - pulse);
+        DrawRingAt(m_MagicPos, 2.4f + 1.6f * e, 3, 1.0f - 0.6f * pulse, t * 2.0f, 1.0f, pulse, -1.0f);
+    }
+}
+
+void AuraEffect::Draw()
+{
+    DrawChargeAura();
+    DrawMagic();
 }

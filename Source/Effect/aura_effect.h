@@ -22,6 +22,15 @@ private:
     static int                                              m_PulseTime;  // 段階到達からの経過フレーム
     static float                                            m_Fade;       // 出現/消滅フェード(0〜1)
     static int                                              m_HoldStage;  // 消滅中に見た目を保つ直前の段階
+    static bool                                             m_MagicOn;    // 拠点の魔方陣を今フレーム描く
+    static XMFLOAT3                                         m_MagicPos;
+    static float                                            m_MagicFade;
+    static int                                              m_MagicTime;
+    static int                                              m_MagicBurst;
+
+    static void DrawChargeAura();
+    static void DrawMagic();
+    static void DrawRingAt(const XMFLOAT3& pos, float radius, int stage, float fade, float timeSec, float spinN, float pulseN, float pillarPhase);
 
 public:
     static bool Init(ID3D11Device* device);
@@ -30,6 +39,10 @@ public:
     // 毎フレーム描画。Renderer::End のポスト合成後(ラジアルブラーの後)に呼ばれ、
     // バックバッファへ直接描くので最大回転中でも滲まない。
     static void Draw();
+
+    // 拠点の強化の魔方陣(深度テストありの光のリング)。毎フレーム呼ぶ。fade<=0 で描かない。
+    // burstFrames: 強化の瞬間からの経過フレーム(なければ -1)
+    static void SetMagicCircle(const XMFLOAT3& groundPos, float fade, int timeFrames, int burstFrames);
 
     // チャージ段階ごとの発光色（0=通常スピンのゴールド）
     static XMFLOAT3 StageColor(int stage);

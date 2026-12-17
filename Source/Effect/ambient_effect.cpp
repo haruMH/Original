@@ -19,6 +19,16 @@ namespace {
     const float Y_MAX       = 5.0f;
 
     AmbientParticle g_P[MAX_AMBIENT];
+
+    // 強化中の光の粒
+    struct Spark { XMFLOAT3 Pos; float Vy; float Life; float Rate; float Size; float Phase; };
+    const int MAX_SPARK = 220;
+    Spark    g_S[MAX_SPARK];
+    bool     g_SparkInit = false;
+    XMFLOAT3 g_SparkCenter = XMFLOAT3(0, 0, 0);
+    float    g_SparkRadius = 2.5f;
+    float    g_SparkPower  = 0.0f;
+    int      g_SparkTime   = 0;
     bool  g_Enabled = false;
     bool  g_Seeded  = false;
     int   g_Time    = 0;
@@ -165,8 +175,48 @@ void AmbientEffect::SetEnabled(bool enable)
     if (!enable) g_Seeded = false;
 }
 
+void AmbientEffect::SetSparkle(const XMFLOAT3& groundCenter, float radius, float intensity)
+{
+    g_SparkCenter = groundCenter;
+    g_SparkRadius = radius;
+    g_SparkPower  = intensity;
+}
+
+namespace {
+    void RespawnSpark(Spark& s, bool randomLife)
+    {
+        const float a = Rand01() * XM_2PI;
+        const float r = g_SparkRadius * (0.15f + 0.95f * sqrtf(Rand01()));
+        s.Pos  = XMFLOAT3(g_SparkCenter.x + cosf(a) * r, g_SparkCenter.y, g_SparkCenter.z + sinf(a) * r);
+        s.Vy   = 0.015f + Rand01() * 0.035f;
+        s.Rate = 0.006f + Rand01() * 0.010f;
+        s.Size = 0.05f + Rand01() * 0.09f;
+        s.Phase = Rand01() * XM_2PI;
+        s.Life = randomLife ? Rand01() : 0.0f;
+    }
+}
+
 void AmbientEffect::Update()
 {
+    // 強化中の光の粒(蛍とは別に常に更新)
+    if (g_SparkPower > 0.0f) {
+        g_SparkTime++;
+        if (!g_SparkInit) {
+            for (int i = 0; i < MAX_SPARK; ++i) RespawnSpark(g_S[i], true);
+            g_SparkInit = true;
+        }
+        for (int i = 0; i < MAX_SPARK; ++i) {
+            Spark& sp = g_S[i];
+            sp.Life += sp.Rate;
+            if (sp.Life >= 1.0f) { RespawnSpark(sp, false); continue; }
+            sp.Pos.y += sp.Vy;
+            sp.Pos.x += sinf(g_SparkTime * 0.05f + sp.Phase) * 0.004f;
+            sp.Pos.z += cosf(g_SparkTime * 0.045f + sp.Phase) * 0.004f;
+        }
+    } else {
+        g_SparkInit = false;
+    }
+
     if (!g_Enabled) return;
     g_Time++;
 
@@ -191,8 +241,56 @@ void AmbientEffect::Update()
     }
 }
 
+static void DrawSparks()
+{
+    ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
+    if (g_SparkPower <= 0.0f || !g_SparkInit || !ctx || !g_QuadVB || !g_VS || !g_PS || !g_Tex || !g_Add) return;
+
+    XMFLOAT4X4 v;
+    XMStoreFloat4x4(&v, Renderer::GetViewMatrix());
+    XMMATRIX bb = XMMatrixSet(
+        v._11, v._21, v._31, 0,
+        v._12, v._22, v._32, 0,
+        v._13, v._23, v._33, 0,
+        0, 0, 0, 1);
+
+    UINT stride = sizeof(VERTEX_3D), offset = 0;
+    ctx->IASetVertexBuffers(0, 1, &g_QuadVB, &stride, &offset);
+    ctx->IASetInputLayout(g_IL);
+    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ctx->VSSetShader(g_VS, nullptr, 0);
+    ctx->PSSetShader(g_PS, nullptr, 0);
+    ctx->PSSetShaderResources(0, 1, &g_Tex);
+    ctx->OMSetDepthStencilState(g_Depth, 0);
+    float bf[4] = { 0, 0, 0, 0 };
+    ctx->OMSetBlendState(g_Add, bf, 0xffffffff);
+
+    MATERIAL m;
+    ZeroMemory(&m, sizeof(m));
+    m.Ambient = XMFLOAT4(1, 1, 1, 1);
+    m.TextureEnable = FALSE;
+    m.Emission = XMFLOAT4(2.4f, 2.4f, 2.6f, 0.0f);   // 白(ブルームで光る)
+
+    for (int i = 0; i < MAX_SPARK; ++i) {
+        const Spark& sp = g_S[i];
+        const float tw = 0.6f + 0.4f * sinf(g_SparkTime * 0.2f + sp.Phase * 5.0f);
+        const float alpha = sinf(sp.Life * XM_PI) * tw * g_SparkPower;
+        if (alpha <= 0.01f) continue;
+        const float size = sp.Size * (0.7f + 0.6f * sinf(sp.Life * XM_PI));
+        m.Diffuse = XMFLOAT4(1, 1, 1, alpha);
+        Renderer::SetMaterial(m);
+        Renderer::SetWorldMatrix(XMMatrixScaling(size, size, size) * bb * XMMatrixTranslation(sp.Pos.x, sp.Pos.y, sp.Pos.z));
+        ctx->Draw(6, 0);
+    }
+
+    ctx->OMSetBlendState(Renderer::GetBlendState(), bf, 0xffffffff);
+    ctx->OMSetDepthStencilState(Renderer::GetDepthStateEnable(), 0);
+}
+
 void AmbientEffect::Draw()
 {
+    DrawSparks();
+
     ID3D11DeviceContext* ctx = Renderer::GetDeviceContext();
     if (!g_Enabled || !g_Seeded || !ctx || !g_QuadVB || !g_VS || !g_PS || !g_Tex || !g_Add) return;
 

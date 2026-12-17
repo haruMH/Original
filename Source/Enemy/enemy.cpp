@@ -1,4 +1,5 @@
 ﻿#include "enemy.h"
+#include "projectile_fx.h"
 #include "event_system.h"
 #include "event_types.h"
 #include "enemy_affix.h"
@@ -6,6 +7,7 @@
 #include "resource_manager.h"
 #include "math_helper.h"
 #include "player.h"
+#include "player_combat.h"
 #include "manager.h"
 #include "camera.h"
 #include "shockwave.h"
@@ -28,6 +30,7 @@ void Enemy::Init()
     m_IsDefeatedCounted = false;
     m_IsThrownByPlayer  = false;
     m_ThrowSpinRatio    = 0.0f;
+    m_ThrowElement      = 0;
     m_ScoreValue   = Constants::Enemy::DEFAULT_SCORE;
 
     m_Texture = ResourceManager::GetTexture("enemy.png");
@@ -223,7 +226,51 @@ void Enemy::Draw()
     // 電撃属性（m_IsLightning）の場合は自主的にスパークエフェクトを描画する
     if (!Renderer::IsShadowMode() && !Renderer::IsOutlineMode())
     {
+        // 弾から生まれた物(パリィ弾・ボスの転がる弾=サンドバッグ)は、掴んでいる間も投げた後もキューブではなく
+        // 弾の見た目(専用シェーダー)にする。水→チャージ段階3以上で炎。SetBulletLook(true) の物だけが対象(拠点の練習用サンドバッグは対象外)
+        const bool bulletLike = m_BulletLook && m_EnemyState != EnemyState::DEFEATED;
+        Player* holder = Manager::GetGameObject<Player>();
+        const bool held = bulletLike && holder && holder->GetGrabbedEnemy() == this && m_EnemyState == EnemyState::GRABBED;
+        const bool thrown = bulletLike && m_EnemyState == EnemyState::FLYING && m_IsThrownByPlayer;
+        if (bulletLike)
+        {
+            int element = 2;
+            float power = m_ThrowSpinRatio;
+            float size = thrown ? 2.2f + 1.6f * m_ThrowSpinRatio : 1.6f;   // 置かれている/転がっている間は小さめ
+            if (held)
+            {
+                PlayerCombat* combat = holder->GetCombatModule();
+                const int stage = combat ? combat->GetChargeStage() : 0;
+                element = stage >= 3 ? 1 : 2;
+                power = 0.2f * stage;
+                size = 1.8f + 0.4f * stage;
+            }
+            else if (m_ThrowElement > 0)
+            {
+                element = m_ThrowElement;
+            }
+            XMFLOAT3 c = m_Position;
+            c.y += 0.3f;
+            ProjectileFx::Draw(c, size, element, power, XMFLOAT3(1, 1, 1), fmodf(m_Position.x * 0.37f + m_Position.z * 0.11f, 1.0f));
+            m_RenderComponent.visible = false;
+            m_HeldFxHidden = true;
+        }
+        else if (m_HeldFxHidden)
+        {
+            m_RenderComponent.visible = true;
+            m_HeldFxHidden = false;
+        }
+
         DrawEyes();
+
+        // 回転して投げられた飛行中は、専用シェーダーの属性弾(炎/水)をまとう（威力は従来どおりスピン量で決まる）
+        if (!bulletLike && m_EnemyState == EnemyState::FLYING && m_IsThrownByPlayer && m_ThrowElement > 0)
+        {
+            float size = 2.2f + 1.6f * m_ThrowSpinRatio;
+            XMFLOAT3 c = m_Position;
+            c.y += 0.3f;
+            ProjectileFx::Draw(c, size, m_ThrowElement, m_ThrowSpinRatio, XMFLOAT3(1, 1, 1), fmodf(m_Position.x * 0.37f + m_Position.z * 0.11f, 1.0f));
+        }
 
         if (IsLightning())
         {
@@ -281,7 +328,7 @@ void Enemy::Defeat(float colorR, float colorG, float colorB)
     EventSystem::Publish<EnemyDefeatedEvent>(defEvent);
 
     // 素材ドロップのスポーン
-    if (!IsSandbag()) {
+    if (!IsSandbag() && !m_NoDrop) {
         SpawnMaterialDrops();
     }
 }

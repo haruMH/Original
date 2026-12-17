@@ -1,5 +1,6 @@
 ﻿#include "collision.h"
 #include "mesh_collider.h"
+#include "wall.h"
 #include "game_constants.h"
 #include "field.h"
 #include "enemy.h"
@@ -63,7 +64,13 @@ bool Collision::CheckAABB(const GameObject* a, const DirectX::XMFLOAT3& nextPosA
     // 壁（Wall）および固定オブジェクト（Prop）との判定時は、プレイヤーがジャンプやノックバックで上空に浮いても
     // 飛び越えてめり込まないよう、地面以上の高さであればY軸は常に衝突（無限高の壁）とみなす
     bool collisionY = false;
-    if (b->GetObjectType() == ObjectType::Wall || b->GetObjectType() == ObjectType::Prop) {
+    // 乗れる段差(Wall::SetWalkable)は高さ有限。足元が上面より上なら衝突しない(飛び乗れる)
+    const Wall* stepB = (b->GetObjectType() == ObjectType::Wall && static_cast<const Wall*>(b)->IsWalkable())
+                            ? static_cast<const Wall*>(b) : nullptr;
+    if (stepB) {
+        const float feetY = nextPosA.y - 0.5f;
+        collisionY = feetY < stepB->GetWalkTop() - 0.25f;
+    } else if (b->GetObjectType() == ObjectType::Wall || b->GetObjectType() == ObjectType::Prop) {
         collisionY = (nextPosA.y >= -1.5f);
     } else if (a->GetObjectType() == ObjectType::Wall || a->GetObjectType() == ObjectType::Prop) {
         collisionY = (posB.y >= -1.5f);

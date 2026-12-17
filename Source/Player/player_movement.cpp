@@ -13,6 +13,7 @@
 #include "dust_system.h"
 #include "progression_manager.h"
 #include "mesh_collider.h"
+#include "wall.h"
 #include <algorithm>
 
 using namespace DirectX;
@@ -25,6 +26,19 @@ namespace {
         float y = -1.0f;   // 地面の高さ
         for (GameObject* obj : Manager::GetCategoryList(ObjectType::Prop)) {
             if (const MeshCollider* mesh = obj->GetMeshCollider()) y = mesh->FloorAt(pos.x, pos.z, y);
+        }
+        // 乗れる段差(Wall)の上面
+        for (GameObject* obj : Manager::GetCategoryList(ObjectType::Wall)) {
+            const Wall* w = static_cast<const Wall*>(obj);
+            if (!w->IsWalkable()) continue;
+            const XMFLOAT3 wp = w->GetPosition();
+            const XMFLOAT3 ws = w->GetScale();
+            const XMFLOAT3 sz = w->GetSize();
+            if (std::abs(pos.x - wp.x) < sz.x * ws.x * 0.5f && std::abs(pos.z - wp.z) < sz.z * ws.z * 0.5f) {
+                // 足元が上面付近より上にいるときだけ乗る(横から壁の内側に入り込んだ場合は対象外)
+                const float top = w->GetWalkTop();
+                if (pos.y - 0.5f >= top - 0.25f && top > y) y = top;
+            }
         }
         return y;
     }

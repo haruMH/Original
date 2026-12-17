@@ -26,6 +26,7 @@ protected:
     int        m_ScoreValue = 100;   // 撃破時のスコア加算値
     int        m_UprightTimer = 0;   // 着地後、起き上がるまでのタイマー
     bool       m_IsDefeatedCounted = false; // 二重撃破ガード用フラグ
+    bool       m_NoDrop = false;            // 素材ドロップ禁止（拠点の練習用）
 
     // カービィディスカバリー風ヒット演出（Squash & Stretch、被弾フラッシュ）
     int        m_HitFlashTimer = 0;  // 白発光タイマー
@@ -33,6 +34,9 @@ protected:
     XMFLOAT3   m_OriginalScale = XMFLOAT3(1.0f, 1.0f, 1.0f); // 基準スケール
 
     bool       m_IsThrownByPlayer = false; // プレイヤーによって投げられた弾かどうかの判定フラグ
+    int        m_ThrowElement     = 0;     // 投擲時の属性弾の見た目 (0=なし, 1=炎, 2=水。ProjectileFx::Element)
+    bool       m_BulletLook       = false; // 弾由来(パリィ弾・ボスの転がる弾)。キューブではなく弾の見た目で描く
+    bool       m_HeldFxHidden     = false; // 掴み中の属性弾表示でキューブを隠している
     float      m_ThrowSpinRatio   = 0.0f;  // 投擲時のスピン速度比率 (0.0f〜1.0f)
 
 public:
@@ -55,8 +59,12 @@ public:
     bool       IsSandbag() const;
     void       SetSandbag(bool enable, int life = 300); // life: チュートリアル用は INT_MAX を渡す
 
+    void       SetBulletLook(bool v)         { m_BulletLook = v; }
+    void       SetNoDrop(bool v)             { m_NoDrop = v; } // 練習用: 撃破しても素材を落とさない
     bool       IsThrownByPlayer() const      { return m_IsThrownByPlayer; }
     void       SetThrownByPlayer(bool v)     { m_IsThrownByPlayer = v; }
+    int        GetThrowElement() const       { return m_ThrowElement; }
+    void       SetThrowElement(int e)        { m_ThrowElement = e; }
     float      GetThrowSpinRatio() const     { return m_ThrowSpinRatio; }
     void       SetThrowSpinRatio(float r)    { m_ThrowSpinRatio = r; }
 
