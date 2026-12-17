@@ -69,7 +69,7 @@ bool Collision::CheckAABB(const GameObject* a, const DirectX::XMFLOAT3& nextPosA
                             ? static_cast<const Wall*>(b) : nullptr;
     if (stepB) {
         const float feetY = nextPosA.y - 0.5f;
-        collisionY = feetY < stepB->GetWalkTop() - 0.05f;
+        collisionY = feetY < stepB->GetWalkTop() - 0.25f;
     } else if (b->GetObjectType() == ObjectType::Wall || b->GetObjectType() == ObjectType::Prop) {
         collisionY = (nextPosA.y >= -1.5f);
     } else if (a->GetObjectType() == ObjectType::Wall || a->GetObjectType() == ObjectType::Prop) {

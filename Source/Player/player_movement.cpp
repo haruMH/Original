@@ -37,7 +37,7 @@ namespace {
             if (std::abs(pos.x - wp.x) < sz.x * ws.x * 0.5f && std::abs(pos.z - wp.z) < sz.z * ws.z * 0.5f) {
                 // 足元が上面付近より上にいるときだけ乗る(横から壁の内側に入り込んだ場合は対象外)
                 const float top = w->GetWalkTop();
-                if (pos.y - 0.5f >= top - 0.35f && top > y) y = top;
+                if (pos.y - 0.5f >= top - 0.25f && top > y) y = top;
             }
         }
         return y;

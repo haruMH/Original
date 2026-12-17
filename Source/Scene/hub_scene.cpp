@@ -41,7 +41,11 @@ namespace {
     const XMFLOAT3 MAGIC_POS = XMFLOAT3(-12.0f, -1.0f, 13.0f);   // 像の台座の円盤の中心(FORGE_POSと同じ)
     const float MAGIC_RADIUS     = 2.2f;     // 魔方陣の半径
     const float ENHANCE_WALK_SPD = 0.045f;   // 歩く速さ(1フレームの移動量。ジワーっと)
-    const int   ENHANCE_FLASH_FRAMES = 70;   // 到着後に光る長さ
+    const int   ENHANCE_FLASH_FRAMES = 150;  // 到着後に光る長さ(強化項目の表示もこの間)
+    const char* ENHANCE_NAMES[] = {
+        "Heavy Throw", "Giant Spin", "Quick Grab", "Dash Cancel", "Quick Turn",
+        "Counter Shock", "Parry Extension", "Material Vacuum", "Toughness Lv1", "Toughness Lv2"
+    };
 
     // 台座(メッシュ当たり判定を持つ物)も含めた、その場所の床の高さ
     float FloorYAt(float x, float z)
@@ -423,6 +427,26 @@ void HubScene::DrawMagicCircle()
             const float fade = sinf(life * XM_PI);
             dl->AddCircleFilled(q, 2.0f + 2.5f * fade, Col(170, 200, 255, 0.9f * fade), 8);
             dl->AddCircleFilled(q, 5.0f + 4.0f * fade, Col(140, 120, 255, 0.25f * fade), 10);
+        }
+        // 強化項目の表示: 到着後、魔方陣の中央から強化名が浮かび上がる
+        if (m_EnhanceFlash > 0 && !m_EnhanceWalking) {
+            const float prog = 1.0f - (float)m_EnhanceFlash / (float)ENHANCE_FLASH_FRAMES;   // 0→1
+            const float appear = fminf(prog / 0.15f, 1.0f);
+            const float vanish = fminf((1.0f - prog) / 0.25f, 1.0f);
+            const float a = appear * vanish;
+            const char* nm = (m_EnhanceType >= 0 && m_EnhanceType < 10) ? ENHANCE_NAMES[m_EnhanceType] : "Ability";
+            ImVec2 bp;
+            if (Project(MAGIC_POS.x, gy + 1.6f + 1.6f * prog, MAGIC_POS.z, bp)) {
+                ImFont* font = ImGui::GetFont();
+                const float fs = 34.0f;
+                const char* head = "ABILITY UNLOCKED";
+                const ImVec2 hs = font->CalcTextSizeA(fs * 0.5f, FLT_MAX, 0.0f, head);
+                const ImVec2 ns = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, nm);
+                dl->AddText(font, fs * 0.5f, ImVec2(bp.x - hs.x * 0.5f + 1.5f, bp.y - fs - 6.0f + 1.5f), Col(0, 0, 0, 0.8f * a), head);
+                dl->AddText(font, fs * 0.5f, ImVec2(bp.x - hs.x * 0.5f, bp.y - fs - 6.0f), Col(190, 170, 255, 1.0f * a), head);
+                dl->AddText(font, fs, ImVec2(bp.x - ns.x * 0.5f + 2.0f, bp.y + 2.0f), Col(0, 0, 0, 0.8f * a), nm);
+                dl->AddText(font, fs, ImVec2(bp.x - ns.x * 0.5f, bp.y), Col(255, 245, 200, 1.0f * a), nm);
+            }
         }
         // 中央から立つ光柱
         ImVec2 base, top;

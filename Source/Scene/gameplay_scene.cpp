@@ -264,6 +264,12 @@ void GameplayScene::Init()
             cover->SetScale(XMFLOAT3(Constants::Stage::COVER_WIDTH, Constants::Stage::COVER_HEIGHT, Constants::Stage::COVER_THICKNESS));
         }
 
+        // ステージ内の壁・段差・遮蔽は全て上に乗れる(高さ有限)。外周壁(高さ8.5m)は対象外のまま無限の高さ
+        for (GameObject* obj : Manager::GetCategoryList(ObjectType::Wall)) {
+            Wall* w = static_cast<Wall*>(obj);
+            if (w->GetSize().y * w->GetScale().y < 6.0f) w->SetWalkable(true);
+        }
+
         // プレイヤー初期位置と向き（南から北向き +Z 方向を見据える）
         player->SetPosition(XMFLOAT3(0.0f, -0.5f, Constants::Stage::PLAYER_START_POS_Z));
         player->SetRotation(XMFLOAT3(0.0f, 0.0f, 0.0f));
