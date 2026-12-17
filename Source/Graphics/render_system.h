@@ -57,6 +57,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11InputLayout>        m_InstancedInputLayout;           // インスタンス描画専用インプットレイアウト
     Microsoft::WRL::ComPtr<ID3D11VertexShader>       m_InstancedVertexShader;          // インスタンス描画専用頂点シェーダー
     Microsoft::WRL::ComPtr<ID3D11PixelShader>        m_InstancedPixelShader;           // インスタンス描画専用ピクセルシェーダー
+    Microsoft::WRL::ComPtr<ID3D11PixelShader>        m_StagePixelShader;               // 拠点外(ステージ・戦闘)用: 種類別の素材表現つき（無ければ標準を使う）
 
     Microsoft::WRL::ComPtr<ID3D11InputLayout>        m_InstancedOutlineInputLayout;    // インスタンスアウトライン専用インプットレイアウト
     Microsoft::WRL::ComPtr<ID3D11VertexShader>       m_InstancedOutlineVertexShader;   // インスタンスアウトライン専用頂点シェーダー

@@ -3,6 +3,7 @@
 #include "gameobject.h"
 #include "resource_manager.h"
 #include "wall.h"
+#include "manager.h"
 #include <vector>
 #include <fstream>
 #include <DirectXCollision.h>
@@ -178,6 +179,13 @@ bool RenderSystem::CreateResources(ID3D11Device* device)
     }
     log << "[RenderSystem::CreateResources] Created Pixel Shader successfully" << std::endl;
 
+    // 拠点外用の専用ピクセルシェーダー（失敗しても標準シェーダーで動く）
+    {
+        std::vector<unsigned char> stageBuf;
+        if (ReadShaderBytecode("stage_instanced_ps.cso", stageBuf))
+            device->CreatePixelShader(stageBuf.data(), stageBuf.size(), nullptr, m_StagePixelShader.ReleaseAndGetAddressOf());
+    }
+
     // -------------------------------------------------------------
     // 4. インスタンスアウトライン用頂点シェーダー (outline_instanced_vs.cso) の読み込みと生成
     // パス解決は Renderer::ResolveShaderPath で一元化（2-1 対応）
@@ -303,7 +311,9 @@ void RenderSystem::SetupPassState(ID3D11DeviceContext* context, RenderPass pass)
         }
         else
         {
-            context->PSSetShader(m_InstancedPixelShader.Get(), nullptr, 0);
+            // 戦闘ステージ（拠点以外のゲームプレイ）では種類別の専用シェーダー、それ以外は標準
+            const bool useStagePS = m_StagePixelShader && Manager::GetCurrentScene() == Scene::GAMEPLAY;
+            context->PSSetShader(useStagePS ? m_StagePixelShader.Get() : m_InstancedPixelShader.Get(), nullptr, 0);
             context->RSSetState(Renderer::GetRasterizerStateCullBack()); // 通常描画は表面を描画
             context->OMSetDepthStencilState(Renderer::GetDepthStateEnable(), 0);
         }

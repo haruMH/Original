@@ -644,6 +644,9 @@
     <ClInclude Include="Source\UI\result_banner.h">
       <Filter>Source\UI</Filter>
     </ClInclude>
+    <FXCompile Include="Shaders\stage_instanced_ps.hlsl">
+      <Filter>Shaders</Filter>
+    </FXCompile>
     <FXCompile Include="Shaders\statue_ps.hlsl">
       <Filter>Shaders</Filter>
     </FXCompile>
