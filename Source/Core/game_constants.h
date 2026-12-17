@@ -93,6 +93,9 @@ namespace Constants
 
         // ガード・パリィ関連
         const int   PARRY_ACCEPT_DURATION   = 12;       // パリィが成立する入力直後の受付フレーム数
+        const int   GUARD_MAX_FRAMES        = 120;      // ガードを維持できる最大フレーム数(超えると強制解除)
+        const int   GUARD_BREAK_COOLDOWN    = 90;       // 強制解除後に再ガードできるまでのフレーム数
+        const float GUARD_MOVE_SPEED_MULT   = 0.0f;     // ガード中の移動速度倍率(0=歩けない)
 
         // 戦闘アクション・スキル関連
         const float GRAB_RANGE              = 4.0f;     // 敵を掴むことができる最大距離
@@ -434,7 +437,7 @@ namespace Constants
 #ifdef NDEBUG
         const bool  START_FROM_BOSS         = true;    // リリース時は強制的に通常ステージから開始
         const bool  INVINCIBLE_PLAYER       = false;    // リリース時は無敵化を強制無効
-        const bool  SKIP_TITLE_TO_HUB       = false;    // リリース時はタイトルを経由する
+        const bool  SKIP_TITLE_TO_HUB       = true;    // リリース時はタイトルを経由する
 #else
         const bool  START_FROM_BOSS         = true;   // 通常ステージからスタート（ボス戦直行テスト時はtrue）
         const bool  INVINCIBLE_PLAYER       = false;    // trueにするとプレイヤーが無敵になります（テスト用）

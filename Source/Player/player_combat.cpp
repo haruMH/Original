@@ -66,9 +66,15 @@ void PlayerCombat::Update()
     if (m_Owner->GetState() != PlayerState::SPINNING) { m_LastChargeStage = 0; DisarmRelease(); }
 
     // Update guard status
+    if (m_GuardCooldown > 0) m_GuardCooldown--;
     if (m_Owner->GetDamageTimer() <= 0 && m_Owner->GetState() == PlayerState::IDLE && !m_Owner->GetGrabbedEnemy()) {
-        if (PlayerController::IsGuardAction()) {
-            m_Owner->IncrementGuardTimer();
+        if (PlayerController::IsGuardAction() && m_GuardCooldown <= 0) {
+            if (m_Owner->GetGuardTimer() >= Constants::Player::GUARD_MAX_FRAMES) {
+                m_Owner->SetGuardTimer(0);
+                m_GuardCooldown = Constants::Player::GUARD_BREAK_COOLDOWN;
+            } else {
+                m_Owner->IncrementGuardTimer();
+            }
         } else {
             m_Owner->SetGuardTimer(0);
         }

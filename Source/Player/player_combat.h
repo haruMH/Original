@@ -17,6 +17,7 @@ class PlayerCombat
 private:
     Player* m_Owner = nullptr;  // 所有者であるPlayerへのポインタ
     int     m_NonSpinThrowCooldown = 0; // 非回転投げの残りクールダウンフレーム
+    int     m_GuardCooldown = 0;        // ガード強制解除後の再ガード不可フレーム
     int     m_LastChargeStage = 0;      // 段階到達演出用の前フレームのチャージ段階
     bool    m_ReleaseArmed = false;     // リリース予約中（狙いの方向を敵が通過する瞬間に放つ）
     int     m_ReleaseTimer = 0;         // リリース予約の経過フレーム
