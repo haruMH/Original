@@ -42,6 +42,9 @@ namespace {
     const XMFLOAT3 MAGIC_POS = XMFLOAT3(-12.0f, -1.0f, 13.0f);   // 像の台座の円盤の中心(FORGE_POSと同じ)
     const float MAGIC_RADIUS     = 2.2f;     // 魔方陣の半径
     const float ENHANCE_WALK_SPD = 0.045f;   // 歩く速さ(1フレームの移動量。ジワーっと)
+    // 強化中の固定カメラ: 魔方陣の中央に立つプレイヤーを後ろから、フクロウの像に向ける
+    const XMFLOAT3 FORGE_CAM_EYE_OFFSET    = XMFLOAT3(1.0f, 2.0f, -5.0f);   // 魔方陣中央からの位置
+    const XMFLOAT3 FORGE_CAM_TARGET_OFFSET = XMFLOAT3(0.0f, 3.2f,  2.5f);   // 魔方陣中央からの注視点(フクロウ)
     const int   ENHANCE_FLASH_FRAMES = 150;  // 到着後に光る長さ(強化項目の表示もこの間)
     const char* ENHANCE_NAMES[] = {
         "Heavy Throw", "Giant Spin", "Quick Grab", "Dash Cancel", "Quick Turn",
@@ -167,6 +170,11 @@ void HubScene::Init()
 
 void HubScene::Uninit()
 {
+    if (m_ForgeCamOn && g_Camera) {
+        g_Camera->SetCutsceneMode(false);
+        g_Camera->SetAngles(m_SavedCamX, m_SavedCamY);
+        m_ForgeCamOn = false;
+    }
     Input::SetMouseLocked(false);
 }
 
@@ -338,10 +346,36 @@ void HubScene::UpdateEnhanceWalk()
                                    m_MagicFade, m_EnhanceTime, m_EnhanceBurst);
         AmbientEffect::SetSparkle(XMFLOAT3(MAGIC_POS.x, -0.9f, MAGIC_POS.z), 2.6f, m_MagicFade);   // 強化中は白い光の粒がたくさん立ちのぼる
     }
-    if (!m_EnhanceWalking) return;
+
+    // 強化中(歩行中〜UIを開いている間)は、フクロウの像を向いた固定カメラにする
+    {
+        const bool want = m_EnhanceWalking || m_IsWorkshopOpen;
+        if (g_Camera) {
+            if (want) {
+                if (!m_ForgeCamOn) {
+                    m_SavedCamX = g_Camera->GetAngleX();
+                    m_SavedCamY = g_Camera->GetAngleY();
+                    m_ForgeCamOn = true;
+                }
+                g_Camera->SetCutsceneMode(true,
+                    XMFLOAT3(MAGIC_POS.x + FORGE_CAM_EYE_OFFSET.x, MAGIC_POS.y + FORGE_CAM_EYE_OFFSET.y, MAGIC_POS.z + FORGE_CAM_EYE_OFFSET.z),
+                    XMFLOAT3(MAGIC_POS.x + FORGE_CAM_TARGET_OFFSET.x, MAGIC_POS.y + FORGE_CAM_TARGET_OFFSET.y, MAGIC_POS.z + FORGE_CAM_TARGET_OFFSET.z));
+            } else if (m_ForgeCamOn) {
+                g_Camera->SetCutsceneMode(false);
+                g_Camera->SetAngles(m_SavedCamX, m_SavedCamY);   // 通常カメラを元の向きに戻す
+                m_ForgeCamOn = false;
+            }
+        }
+    }
 
     Player* player = Manager::GetGameObject<Player>();
     if (!player) { m_EnhanceWalking = false; return; }
+
+    // UIを開いている間もプレイヤーの見た目を更新して、アイドル状態に戻す(移動量0 → 待機)
+    if (!m_EnhanceWalking) {
+        if (m_IsWorkshopOpen && player->GetVisualModule()) player->GetVisualModule()->Update();
+        return;
+    }
 
     XMFLOAT3 p = player->GetPosition();
     const float dx = MAGIC_POS.x - p.x;
@@ -354,6 +388,7 @@ void HubScene::UpdateEnhanceWalk()
         p.z = MAGIC_POS.z;
         p.y = FloorYAt(p.x, p.z) + 0.5f;
         player->SetPosition(p);
+        player->SetRotation(XMFLOAT3(0.0f, 0.0f, 0.0f));   // フクロウの像(+Z方向)を向く
         m_EnhanceWalking = false;
         m_IsWorkshopOpen = true;
         SoundManager::PlaySE(SoundID::SE_DECIDE);
