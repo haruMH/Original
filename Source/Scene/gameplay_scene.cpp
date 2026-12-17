@@ -249,12 +249,14 @@ void GameplayScene::Init()
         Wall* dais = Manager::AddGameObject<Wall>();
         dais->SetPosition(XMFLOAT3(0.0f, Constants::Stage::DAIS_POS_Y, Constants::Stage::DAIS_POS_Z));
         dais->SetScale(XMFLOAT3(Constants::Stage::DAIS_WIDTH, Constants::Stage::DAIS_HEIGHT, Constants::Stage::DAIS_DEPTH));
+        dais->SetWalkable(true);
 
         for (int side = -1; side <= 1; side += 2) {
             const float s = static_cast<float>(side);
             Wall* step = Manager::AddGameObject<Wall>();
             step->SetPosition(XMFLOAT3(s * Constants::Stage::FLANK_STEP_POS_X, Constants::Stage::FLANK_STEP_POS_Y, Constants::Stage::FLANK_STEP_POS_Z));
             step->SetScale(XMFLOAT3(Constants::Stage::FLANK_STEP_WIDTH, Constants::Stage::FLANK_STEP_HEIGHT, Constants::Stage::FLANK_STEP_DEPTH));
+            step->SetWalkable(true);
 
             // 後衛手前の低い遮蔽物
             Wall* cover = Manager::AddGameObject<Wall>();

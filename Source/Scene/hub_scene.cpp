@@ -28,6 +28,7 @@
 #include "player_controller.h"
 #include "game_constants.h"
 #include "imgui/imgui.h"
+#include "mesh_collider.h"
 
 using namespace DirectX;
 
@@ -37,10 +38,20 @@ namespace {
     const float INTERACT_RADIUS = 4.0f;
 
     // 強化の魔方陣（工房の像の手前の地面）
-    const XMFLOAT3 MAGIC_POS = XMFLOAT3(-12.0f, -0.5f, 9.0f);
+    const XMFLOAT3 MAGIC_POS = XMFLOAT3(-12.0f, -1.0f, 13.0f);   // 像の台座の円盤の中心(FORGE_POSと同じ)
     const float MAGIC_RADIUS     = 2.2f;     // 魔方陣の半径
     const float ENHANCE_WALK_SPD = 0.045f;   // 歩く速さ(1フレームの移動量。ジワーっと)
     const int   ENHANCE_FLASH_FRAMES = 70;   // 到着後に光る長さ
+
+    // 台座(メッシュ当たり判定を持つ物)も含めた、その場所の床の高さ
+    float FloorYAt(float x, float z)
+    {
+        float y = -1.0f;
+        for (GameObject* obj : Manager::GetCategoryList(ObjectType::Prop)) {
+            if (const MeshCollider* mesh = obj->GetMeshCollider()) y = mesh->FloorAt(x, z, y);
+        }
+        return y;
+    }
 }
 
 HubScene::HubScene()
@@ -324,6 +335,7 @@ void HubScene::UpdateEnhanceWalk()
         // 中央に到着: ここで初めて強化を適用する
         p.x = MAGIC_POS.x;
         p.z = MAGIC_POS.z;
+        p.y = FloorYAt(p.x, p.z) + 0.5f;
         player->SetPosition(p);
         m_EnhanceWalking = false;
         const AbilityType type = static_cast<AbilityType>(m_EnhanceType);
@@ -334,6 +346,7 @@ void HubScene::UpdateEnhanceWalk()
     } else {
         p.x += dx / dist * ENHANCE_WALK_SPD;
         p.z += dz / dist * ENHANCE_WALK_SPD;
+        p.y = FloorYAt(p.x, p.z) + 0.5f;   // Player::Updateを止めている間も台座の高さに合わせる
         player->SetPosition(p);
         player->SetRotation(XMFLOAT3(0.0f, atan2f(dx, dz), 0.0f));
     }
@@ -362,7 +375,7 @@ void HubScene::DrawMagicCircle()
     if (m_EnhanceWalking) power = 1.0f;
     if (m_EnhanceFlash > 0) power = 1.0f + 1.5f * (float)m_EnhanceFlash / (float)ENHANCE_FLASH_FRAMES;
     const float t = (float)m_EnhanceTime;
-    const float gy = MAGIC_POS.y + 0.03f;
+    const float gy = FloorYAt(MAGIC_POS.x, MAGIC_POS.z) + 0.03f;
     auto Col = [&](int r, int g, int b, float a) {
         a *= power; if (a > 1.0f) a = 1.0f;
         return IM_COL32(r, g, b, (int)(a * 255.0f));

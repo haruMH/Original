@@ -7,6 +7,7 @@
 #include "resource_manager.h"
 #include "math_helper.h"
 #include "player.h"
+#include "player_combat.h"
 #include "manager.h"
 #include "camera.h"
 #include "shockwave.h"
@@ -228,6 +229,28 @@ void Enemy::Draw()
         DrawEyes();
 
         // 回転して投げられた飛行中は、専用シェーダーの属性弾(炎/水)をまとう（威力は従来どおりスピン量で決まる）
+        // 掴まれている間も、キューブではなく同じ属性弾の見た目にする(水→チャージ段階3以上で炎)
+        {
+            Player* holder = Manager::GetGameObject<Player>();
+            const bool held = holder && holder->GetGrabbedEnemy() == this && !IsSandbag()
+                              && m_EnemyState == EnemyState::GRABBED;
+            if (held)
+            {
+                PlayerCombat* combat = holder->GetCombatModule();
+                const int stage = combat ? combat->GetChargeStage() : 0;
+                XMFLOAT3 c = m_Position;
+                c.y += 0.3f;
+                ProjectileFx::Draw(c, 1.8f + 0.4f * stage, stage >= 3 ? 1 : 2, 0.2f * stage, XMFLOAT3(1, 1, 1), fmodf(m_Position.x * 0.37f + m_Position.z * 0.11f, 1.0f));
+                m_RenderComponent.visible = false;
+                m_HeldFxHidden = true;
+            }
+            else if (m_HeldFxHidden)
+            {
+                m_RenderComponent.visible = true;
+                m_HeldFxHidden = false;
+            }
+        }
+
         if (m_EnemyState == EnemyState::FLYING && m_IsThrownByPlayer && m_ThrowElement > 0)
         {
             float size = 2.2f + 1.6f * m_ThrowSpinRatio;

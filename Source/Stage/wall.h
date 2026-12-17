@@ -9,8 +9,13 @@ class Wall : public GameObject
 private:
     ID3D11ShaderResourceView* m_Texture = nullptr;
     DirectX::XMFLOAT3         m_Emissive = { 0.0f, 0.0f, 0.0f };
+    bool                      m_Walkable = false;   // true: 高さ有限の段差(上に乗れる)。false: 従来の無限高の壁
 
 public:
+    void SetWalkable(bool walkable) { m_Walkable = walkable; }
+    bool IsWalkable() const { return m_Walkable; }
+    // 上面の高さ(段差用)
+    float GetWalkTop() const { return GetPosition().y + GetSize().y * GetScale().y * 0.5f; }
     void Init()   override;
     void Uninit() override;
     void Update() override;

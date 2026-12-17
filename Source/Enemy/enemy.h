@@ -35,6 +35,7 @@ protected:
 
     bool       m_IsThrownByPlayer = false; // プレイヤーによって投げられた弾かどうかの判定フラグ
     int        m_ThrowElement     = 0;     // 投擲時の属性弾の見た目 (0=なし, 1=炎, 2=水。ProjectileFx::Element)
+    bool       m_HeldFxHidden     = false; // 掴み中の属性弾表示でキューブを隠している
     float      m_ThrowSpinRatio   = 0.0f;  // 投擲時のスピン速度比率 (0.0f〜1.0f)
 
 public:
