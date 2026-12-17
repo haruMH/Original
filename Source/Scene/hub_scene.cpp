@@ -284,7 +284,9 @@ void HubScene::UpdateFacilities()
     if (Input::GetKeyTrigger('E') || PlayerController::IsGrabOrThrowAction()) {
         if (!m_IsWorkshopOpen && !m_IsQuestMenuOpen && !m_EnhanceWalking) {
             if (m_NearFacility == 1) {
-                m_IsWorkshopOpen = true;
+                // いきなりUIは開かず、魔方陣の中央へ歩いてから強化項目のUIを開く
+                m_EnhanceWalking = true;
+                m_EnhanceTime = 0;
                 SoundManager::PlaySE(SoundID::SE_DECIDE);
             } else if (m_NearFacility == 2) {
                 m_IsQuestMenuOpen = true;
@@ -296,7 +298,7 @@ void HubScene::UpdateFacilities()
     // Escキーで閉じる
     if (Input::GetKeyTrigger(VK_ESCAPE)) {
         if (m_EnhanceWalking) {
-            m_EnhanceWalking = false;   // 歩行中に中断(強化は適用しない)
+            m_EnhanceWalking = false;   // 歩行中に中断(UIは開かない)
         }
         if (m_IsWorkshopOpen) {
             m_IsWorkshopOpen = false;
@@ -336,17 +338,14 @@ void HubScene::UpdateEnhanceWalk()
     const float dist = sqrtf(dx * dx + dz * dz);
 
     if (dist <= ENHANCE_WALK_SPD) {
-        // 中央に到着: ここで初めて強化を適用する
+        // 中央に到着: ここで強化項目のUIを開く
         p.x = MAGIC_POS.x;
         p.z = MAGIC_POS.z;
         p.y = FloorYAt(p.x, p.z) + 0.5f;
         player->SetPosition(p);
         m_EnhanceWalking = false;
-        const AbilityType type = static_cast<AbilityType>(m_EnhanceType);
-        if (ProgressionManager::TryUnlockAbility(type)) {
-            m_EnhanceFlash = ENHANCE_FLASH_FRAMES;
-            SoundManager::PlaySE(SoundID::SE_DECIDE);
-        }
+        m_IsWorkshopOpen = true;
+        SoundManager::PlaySE(SoundID::SE_DECIDE);
     } else {
         p.x += dx / dist * ENHANCE_WALK_SPD;
         p.z += dz / dist * ENHANCE_WALK_SPD;
@@ -656,12 +655,12 @@ void HubScene::DrawWorkshopUI()
                 const bool unlockClicked = ImGui::Button("UNLOCK ABILITY", ImVec2(200.0f, 40.0f));
                 UITheme::PopButton();
                 if (unlockClicked) {
-                    // 即時には強化せず、魔方陣の中央へ歩いてから適用する
-                    m_EnhanceType = m_SelectedAbilityIndex;
-                    m_EnhanceWalking = true;
-                    m_EnhanceTime = 0;
-                    m_IsWorkshopOpen = false;
-                    SoundManager::PlaySE(SoundID::SE_DECIDE);
+                    // 魔方陣の中央に立った状態で強化する(強化名の浮かび上がり演出つき)
+                    if (ProgressionManager::TryUnlockAbility(curType)) {
+                        m_EnhanceType = m_SelectedAbilityIndex;
+                        m_EnhanceFlash = ENHANCE_FLASH_FRAMES;
+                        SoundManager::PlaySE(SoundID::SE_DECIDE);
+                    }
                 }
             } else {
                 ImGui::BeginDisabled();

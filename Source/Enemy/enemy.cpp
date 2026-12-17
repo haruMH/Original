@@ -227,16 +227,16 @@ void Enemy::Draw()
     if (!Renderer::IsShadowMode() && !Renderer::IsOutlineMode())
     {
         // 弾から生まれた物(パリィ弾・ボスの転がる弾=サンドバッグ)は、掴んでいる間も投げた後もキューブではなく
-        // 弾の見た目(専用シェーダー)にする。水→チャージ段階3以上で炎。拠点の練習用サンドバッグ(NoDrop)は対象外
-        const bool bulletLike = IsSandbag() && !m_NoDrop;
+        // 弾の見た目(専用シェーダー)にする。水→チャージ段階3以上で炎。SetBulletLook(true) の物だけが対象(拠点の練習用サンドバッグは対象外)
+        const bool bulletLike = m_BulletLook && m_EnemyState != EnemyState::DEFEATED;
         Player* holder = Manager::GetGameObject<Player>();
         const bool held = bulletLike && holder && holder->GetGrabbedEnemy() == this && m_EnemyState == EnemyState::GRABBED;
         const bool thrown = bulletLike && m_EnemyState == EnemyState::FLYING && m_IsThrownByPlayer;
-        if (held || thrown)
+        if (bulletLike)
         {
             int element = 2;
             float power = m_ThrowSpinRatio;
-            float size = 2.2f + 1.6f * m_ThrowSpinRatio;
+            float size = thrown ? 2.2f + 1.6f * m_ThrowSpinRatio : 1.6f;   // 置かれている/転がっている間は小さめ
             if (held)
             {
                 PlayerCombat* combat = holder->GetCombatModule();

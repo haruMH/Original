@@ -35,6 +35,7 @@ protected:
 
     bool       m_IsThrownByPlayer = false; // プレイヤーによって投げられた弾かどうかの判定フラグ
     int        m_ThrowElement     = 0;     // 投擲時の属性弾の見た目 (0=なし, 1=炎, 2=水。ProjectileFx::Element)
+    bool       m_BulletLook       = false; // 弾由来(パリィ弾・ボスの転がる弾)。キューブではなく弾の見た目で描く
     bool       m_HeldFxHidden     = false; // 掴み中の属性弾表示でキューブを隠している
     float      m_ThrowSpinRatio   = 0.0f;  // 投擲時のスピン速度比率 (0.0f〜1.0f)
 
@@ -58,6 +59,7 @@ public:
     bool       IsSandbag() const;
     void       SetSandbag(bool enable, int life = 300); // life: チュートリアル用は INT_MAX を渡す
 
+    void       SetBulletLook(bool v)         { m_BulletLook = v; }
     void       SetNoDrop(bool v)             { m_NoDrop = v; } // 練習用: 撃破しても素材を落とさない
     bool       IsThrownByPlayer() const      { return m_IsThrownByPlayer; }
     void       SetThrownByPlayer(bool v)     { m_IsThrownByPlayer = v; }

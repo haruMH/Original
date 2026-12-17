@@ -810,6 +810,7 @@ void PlayerCombat::ExecuteParryCounter(DirectX::XMFLOAT3 bulletPos)
         sandbag->SetPosition(spawnPos);
         sandbag->SetScale(XMFLOAT3(1.2f, 1.2f, 1.2f));
         sandbag->SetSandbag(true);
+        sandbag->SetBulletLook(true);   // パリィ弾は弾の見た目で描く
     }
 
     m_Owner->SetScale(XMFLOAT3(0.8f, 1.3f, 0.8f));

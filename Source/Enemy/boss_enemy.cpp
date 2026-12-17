@@ -893,6 +893,7 @@ void BossEnemy::SpawnDroppingObjects(int count, const DirectX::XMFLOAT3& baseDir
 
       // 寿命3秒（180フレーム）のサンドバッグ（非生物ブロック）
       obj->SetSandbag(true, 180);
+      obj->SetBulletLook(true);
 
       // 水平初速と上向き初速（放物線を描いてポーンと転がる）
       float speedH = 0.15f + (float)(i % 2) * 0.03f;
