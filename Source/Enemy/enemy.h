@@ -26,6 +26,7 @@ protected:
     int        m_ScoreValue = 100;   // 撃破時のスコア加算値
     int        m_UprightTimer = 0;   // 着地後、起き上がるまでのタイマー
     bool       m_IsDefeatedCounted = false; // 二重撃破ガード用フラグ
+    bool       m_NoDrop = false;            // 素材ドロップ禁止（拠点の練習用）
 
     // カービィディスカバリー風ヒット演出（Squash & Stretch、被弾フラッシュ）
     int        m_HitFlashTimer = 0;  // 白発光タイマー
@@ -56,6 +57,7 @@ public:
     bool       IsSandbag() const;
     void       SetSandbag(bool enable, int life = 300); // life: チュートリアル用は INT_MAX を渡す
 
+    void       SetNoDrop(bool v)             { m_NoDrop = v; } // 練習用: 撃破しても素材を落とさない
     bool       IsThrownByPlayer() const      { return m_IsThrownByPlayer; }
     void       SetThrownByPlayer(bool v)     { m_IsThrownByPlayer = v; }
     int        GetThrowElement() const       { return m_ThrowElement; }

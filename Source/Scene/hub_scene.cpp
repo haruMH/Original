@@ -146,10 +146,7 @@ void HubScene::Init()
     Enemy* dummy = Manager::AddGameObject<Enemy>();
     dummy->SetPosition(XMFLOAT3(13.0f, -0.5f, 14.0f));
     dummy->SetSandbag(true, 999999);
-
-
-
-
+    dummy->SetNoDrop(true);
 }
 
 void HubScene::Uninit()
@@ -163,12 +160,32 @@ void HubScene::Update()
     UpdateEnhanceWalk();
 
     // 修練サンドバッグが壊れたら少し待って同じ場所に復活させる（無限に練習できる）
-    if (!Manager::GetGameObject<Enemy>()) {
+    // 落下・場外・長時間飛びっぱなしなど戻れない状態なら強制的に消して復活させる
+    Enemy* cur = Manager::GetGameObject<Enemy>();
+    if (cur) {
+        Player* pl = Manager::GetGameObject<Player>();
+        XMFLOAT3 p = cur->GetPosition();
+        float dx = p.x - 13.0f, dz = p.z - 14.0f;
+        bool lost = (p.y < -5.0f) || (dx * dx + dz * dz > 60.0f * 60.0f);
+        if (cur->GetEnemyState() == EnemyState::NORMAL || (pl && pl->GetGrabbedEnemy() == cur)) {
+            m_SandbagStuckTimer = 0;
+        } else if (++m_SandbagStuckTimer > 600) {
+            lost = true; // 10秒以上NORMALに戻らない
+        }
+        if (lost) {
+            cur->SetDestroy();
+            cur = nullptr;
+            m_SandbagStuckTimer = 0;
+            m_SandbagRespawnTimer = 90;
+        }
+    }
+    if (!cur) {
         if (++m_SandbagRespawnTimer >= 90) {
             m_SandbagRespawnTimer = 0;
             Enemy* dummy = Manager::AddGameObject<Enemy>();
             dummy->SetPosition(XMFLOAT3(13.0f, -0.5f, 14.0f));
             dummy->SetSandbag(true, 999999);
+            dummy->SetNoDrop(true);
         }
     } else {
         m_SandbagRespawnTimer = 0;
