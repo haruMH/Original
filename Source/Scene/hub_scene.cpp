@@ -43,8 +43,9 @@ namespace {
     const float MAGIC_RADIUS     = 2.2f;     // 魔方陣の半径
     const float ENHANCE_WALK_SPD = 0.045f;   // 歩く速さ(1フレームの移動量。ジワーっと)
     // 強化中の固定カメラ: 魔方陣の中央に立つプレイヤーを後ろから、フクロウの像に向ける
-    const XMFLOAT3 FORGE_CAM_EYE_OFFSET    = XMFLOAT3(1.0f, 2.0f, -5.0f);   // 魔方陣中央からの位置
-    const XMFLOAT3 FORGE_CAM_TARGET_OFFSET = XMFLOAT3(0.0f, 3.2f,  2.5f);   // 魔方陣中央からの注視点(フクロウ)
+    // 低い位置から見上げ、画面中央にプレイヤー(下)と像(上)が重なる構図
+    const XMFLOAT3 FORGE_CAM_EYE_OFFSET    = XMFLOAT3(0.8f, 0.7f, -4.0f);   // 魔方陣中央からの位置
+    const XMFLOAT3 FORGE_CAM_TARGET_OFFSET = XMFLOAT3(0.0f, 2.6f,  2.5f);   // 魔方陣中央からの注視点(フクロウ)
     const int   ENHANCE_FLASH_FRAMES = 150;  // 到着後に光る長さ(強化項目の表示もこの間)
     const char* ENHANCE_NAMES[] = {
         "Heavy Throw", "Giant Spin", "Quick Grab", "Dash Cancel", "Quick Turn",
@@ -533,21 +534,30 @@ void HubScene::DrawFacilityHUD()
 void HubScene::DrawWorkshopUI()
 {
     ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(620.0f, 480.0f), ImGuiCond_Appearing);
+    // 画面左上に固定(加工屋風)。プレイヤーと像が映る画面中央は空ける
+    ImGui::SetNextWindowPos(ImVec2(28.0f, 84.0f), ImGuiCond_Always, ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(440.0f, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.88f);
 
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse;
-    if (ImGui::Begin("WORKSHOP - Ability Upgrade", &m_IsWorkshopOpen, flags)) {
-        ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), "Enhance your combat techniques using collected materials.");
-        ImGui::Separator();
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
+    if (ImGui::Begin("##WorkshopUpgrade", nullptr, flags)) {
+        // 見出し帯
+        {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 wp = ImGui::GetWindowPos();
+            const float w = ImGui::GetWindowWidth();
+            dl->AddRectFilled(ImVec2(wp.x, wp.y), ImVec2(wp.x + w, wp.y + 46.0f), IM_COL32(60, 44, 24, 245));
+            dl->AddRectFilled(ImVec2(wp.x, wp.y + 44.0f), ImVec2(wp.x + w, wp.y + 48.0f), IM_COL32(235, 190, 70, 255));
+            dl->AddRectFilled(ImVec2(wp.x, wp.y), ImVec2(wp.x + 8.0f, wp.y + 48.0f), IM_COL32(235, 190, 70, 255));
+            ImGui::SetCursorPos(ImVec2(22.0f, 8.0f));
+            ImGui::SetWindowFontScale(1.45f);
+            ImGui::TextColored(ImVec4(1.0f, 0.93f, 0.7f, 1.0f), "%s", Loc::Tr("UPGRADE", "アップグレード"));
+            ImGui::SetWindowFontScale(1.0f);
+            ImGui::SetCursorPos(ImVec2(8.0f, 60.0f));
+        }
 
-        // 左右2カラム分割
-        ImGui::Columns(2, "WorkshopCols", true);
-        ImGui::SetColumnWidth(0, 260.0f);
-
-        // 左カラム：アビリティ一覧リスト
-        ImGui::Text("Abilities");
-        ImGui::Spacing();
+        // アビリティ一覧リスト
 
         for (int i = 0; i < static_cast<int>(AbilityType::COUNT); ++i) {
             AbilityType aType = static_cast<AbilityType>(i);
@@ -574,9 +584,11 @@ void HubScene::DrawWorkshopUI()
             }
         }
 
-        ImGui::NextColumn();
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
 
-        // 右カラム：選択アビリティの詳細と解放ボタン
+        // 選択アビリティの詳細と解放ボタン
         AbilityType curType = static_cast<AbilityType>(m_SelectedAbilityIndex);
         const AbilityDef& curDef = ProgressionData::GetAbilityDef(curType);
         bool isUnlocked = ProgressionManager::IsAbilityUnlocked(curType);
@@ -658,7 +670,6 @@ void HubScene::DrawWorkshopUI()
             }
         }
 
-        ImGui::Columns(1);
         ImGui::Separator();
 
         if (ImGui::Button("Close [Esc]", ImVec2(100.0f, 28.0f))) {
