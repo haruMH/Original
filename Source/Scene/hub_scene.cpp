@@ -336,6 +336,7 @@ void HubScene::UpdateEnhanceWalk()
         m_MagicFade = on ? fminf(m_MagicFade + 1.0f / 24.0f, 1.0f) : fmaxf(m_MagicFade - 1.0f / 24.0f, 0.0f);
         AuraEffect::SetMagicCircle(XMFLOAT3(MAGIC_POS.x, -1.0f + 0.03f, MAGIC_POS.z),   // 台座の下(地面)から光を出す
                                    m_MagicFade, m_EnhanceTime, m_EnhanceBurst);
+        AmbientEffect::SetSparkle(XMFLOAT3(MAGIC_POS.x, -0.9f, MAGIC_POS.z), 2.6f, m_MagicFade);   // 強化中は白い光の粒がたくさん立ちのぼる
     }
     if (!m_EnhanceWalking) return;
 

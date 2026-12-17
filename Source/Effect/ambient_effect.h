@@ -15,4 +15,7 @@ public:
     static void SetEnabled(bool enable);
     static void Update();
     static void Draw();
+
+    // 強化中の白い光の粒(魔方陣の周りから立ちのぼる)。毎フレーム呼ぶ。intensity 0〜1(0で出ない)。
+    static void SetSparkle(const XMFLOAT3& groundCenter, float radius, float intensity);
 };
