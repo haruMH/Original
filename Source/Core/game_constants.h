@@ -325,6 +325,28 @@ namespace Constants
         const float BARRICADE_HEIGHT        = 2.8f;     // バリケードの高さ
         const float BARRICADE_THICKNESS     = 2.0f;     // バリケードの厚み
 
+        // 通常ステージの起伏・遮蔽物（第一ステージのアップグレード）
+        // 中央の低い段差（飛び乗れる起伏。周囲に敵が回り込むので回転の溜め場所になる）
+        const float DAIS_POS_Z              = 8.0f;     // 中央段差のZ座標
+        const float DAIS_POS_Y              = -0.2f;    // 中央段差の中心Y座標
+        const float DAIS_WIDTH              = 6.0f;     // 中央段差のX幅
+        const float DAIS_HEIGHT             = 1.6f;     // 中央段差の高さ
+        const float DAIS_DEPTH              = 6.0f;     // 中央段差のZ奥行き
+        // 後衛シューター手前の低い遮蔽物（飛び越え可能。シューターは遮蔽越しに掴みにくい）
+        const float COVER_POS_X             = 7.0f;     // 左右遮蔽のXオフセット
+        const float COVER_POS_Y             = 0.4f;     // 遮蔽の中心Y座標
+        const float COVER_POS_Z             = 12.5f;    // 遮蔽のZ座標
+        const float COVER_WIDTH             = 5.0f;     // 遮蔽の横幅
+        const float COVER_HEIGHT            = 2.8f;     // 遮蔽の高さ
+        const float COVER_THICKNESS         = 1.5f;     // 遮蔽の厚み
+        // 前衛の外側に置く低い段差（開幕で壁際に逃げた敵を巻き込む用）
+        const float FLANK_STEP_POS_X        = 17.0f;    // 左右の外側段差のXオフセット
+        const float FLANK_STEP_POS_Y        = -0.2f;
+        const float FLANK_STEP_POS_Z        = 8.0f;
+        const float FLANK_STEP_WIDTH        = 4.0f;
+        const float FLANK_STEP_HEIGHT       = 1.6f;
+        const float FLANK_STEP_DEPTH        = 8.0f;
+
         // アイテム配置
         const float ITEM_SPAWN_Y            = 0.5f;
         const float ITEM_BOSS_VACUUM_Z      = -15.0f;

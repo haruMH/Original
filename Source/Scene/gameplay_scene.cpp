@@ -245,6 +245,23 @@ void GameplayScene::Init()
         barricadeR->SetPosition(XMFLOAT3(Constants::Stage::BARRICADE_POS_X, Constants::Stage::BARRICADE_POS_Y, Constants::Stage::BARRICADE_POS_Z));
         barricadeR->SetScale(XMFLOAT3(Constants::Stage::BARRICADE_WIDTH, Constants::Stage::BARRICADE_HEIGHT, Constants::Stage::BARRICADE_THICKNESS));
 
+        // 起伏：中央の段差と外側の段差（左右）
+        Wall* dais = Manager::AddGameObject<Wall>();
+        dais->SetPosition(XMFLOAT3(0.0f, Constants::Stage::DAIS_POS_Y, Constants::Stage::DAIS_POS_Z));
+        dais->SetScale(XMFLOAT3(Constants::Stage::DAIS_WIDTH, Constants::Stage::DAIS_HEIGHT, Constants::Stage::DAIS_DEPTH));
+
+        for (int side = -1; side <= 1; side += 2) {
+            const float s = static_cast<float>(side);
+            Wall* step = Manager::AddGameObject<Wall>();
+            step->SetPosition(XMFLOAT3(s * Constants::Stage::FLANK_STEP_POS_X, Constants::Stage::FLANK_STEP_POS_Y, Constants::Stage::FLANK_STEP_POS_Z));
+            step->SetScale(XMFLOAT3(Constants::Stage::FLANK_STEP_WIDTH, Constants::Stage::FLANK_STEP_HEIGHT, Constants::Stage::FLANK_STEP_DEPTH));
+
+            // 後衛手前の低い遮蔽物
+            Wall* cover = Manager::AddGameObject<Wall>();
+            cover->SetPosition(XMFLOAT3(s * Constants::Stage::COVER_POS_X, Constants::Stage::COVER_POS_Y, Constants::Stage::COVER_POS_Z));
+            cover->SetScale(XMFLOAT3(Constants::Stage::COVER_WIDTH, Constants::Stage::COVER_HEIGHT, Constants::Stage::COVER_THICKNESS));
+        }
+
         // プレイヤー初期位置と向き（南から北向き +Z 方向を見据える）
         player->SetPosition(XMFLOAT3(0.0f, -0.5f, Constants::Stage::PLAYER_START_POS_Z));
         player->SetRotation(XMFLOAT3(0.0f, 0.0f, 0.0f));
@@ -287,12 +304,12 @@ void GameplayScene::Init()
 
         // 4. 電撃Affix（水色グロー：投げると最大5体連鎖電撃）
         Enemy* lig1 = Manager::AddGameObject<Enemy>();
-        lig1->SetPosition(XMFLOAT3(-9.0f, -0.5f, 4.0f));
+        lig1->SetPosition(XMFLOAT3(-7.0f, -0.5f, 9.0f));
         lig1->SetLightning(true);
         totalEnemies++;
 
         Enemy* lig2 = Manager::AddGameObject<Enemy>();
-        lig2->SetPosition(XMFLOAT3(9.0f, -0.5f, 4.0f));
+        lig2->SetPosition(XMFLOAT3(7.0f, -0.5f, 9.0f));
         lig2->SetLightning(true);
         totalEnemies++;
 
@@ -304,6 +321,14 @@ void GameplayScene::Init()
         Enemy* midGuard2 = Manager::AddGameObject<Enemy>();
         midGuard2->SetPosition(XMFLOAT3(2.0f, -0.5f, 0.0f));
         totalEnemies++;
+
+        // 5b. 爆発敵の周りに密集するモブ（爆発で巻き込む群れ）と、外側段差の上の孤立モブ
+        const XMFLOAT2 clusterPos[] = { {-6.0f, 4.0f}, {6.0f, 4.0f}, {-3.0f, 4.5f}, {3.0f, 4.5f} };
+        for (const XMFLOAT2& p : clusterPos) {
+            Enemy* clusterMob = Manager::AddGameObject<Enemy>();
+            clusterMob->SetPosition(XMFLOAT3(p.x, -0.5f, p.y));
+            totalEnemies++;
+        }
 
         // 【後衛】遠距離シューター部隊（AttackingEnemy 4体 ＆ 奥護衛モブ）
         // 6. 柱奥のシューター
