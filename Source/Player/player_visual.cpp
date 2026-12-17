@@ -591,8 +591,9 @@ void PlayerVisual::Update()
                 down = (std::max)(0.0f, -jumpT);
                 const float apex = 1.0f - fabsf(jumpT);
 
-                targetRot[PB_SPINE]   = XMFLOAT3(-0.08f * up + 0.04f * apex + 0.14f * down, 0.0f, 0.0f);
-                targetRot[PB_HEAD]    = XMFLOAT3(-targetRot[PB_SPINE].x * 0.6f, 0.0f, 0.0f);
+                // 上半身・頭は前後に振らない(上昇で反り→下降で前のめりになると、うなずいて見える)
+                targetRot[PB_SPINE]   = XMFLOAT3(0.0f, 0.0f, 0.0f);
+                targetRot[PB_HEAD]    = XMFLOAT3(0.0f, 0.0f, 0.0f);
                 targetRot[PB_L_UPLEG] = XMFLOAT3(-0.55f * up - 0.25f * apex - 0.20f * down, 0.0f,  0.03f);
                 targetRot[PB_L_LEG]   = XMFLOAT3( 0.85f * up + 0.50f * apex + 0.20f * down, 0.0f,  0.0f);
                 targetRot[PB_R_UPLEG] = XMFLOAT3( 0.25f * up - 0.10f * apex - 0.12f * down, 0.0f, -0.03f);
@@ -600,8 +601,6 @@ void PlayerVisual::Update()
             } else if (!airborne && m_LandTimer > 0 && st == PlayerState::IDLE) {
                 const float landRatio = (float)m_LandTimer / 14.0f;
                 landCurve = sinf(landRatio * XM_PI);
-                targetRot[PB_SPINE].x   += 0.18f * landCurve;
-                targetRot[PB_HEAD].x    -= 0.12f * landCurve;
                 targetRot[PB_L_UPLEG].x += -0.35f * landCurve;
                 targetRot[PB_L_LEG].x   +=  0.65f * landCurve;
                 targetRot[PB_R_UPLEG].x += -0.35f * landCurve;
@@ -639,7 +638,9 @@ void PlayerVisual::Update()
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE],      lerpW(HOLD_W_SPINE, RUN_W_SPINE));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE1],     lerpW(HOLD_W_SPINE, RUN_W_SPINE));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_SPINE2],     lerpW(HOLD_W_SPINE, RUN_W_SPINE));
-            m_Model.SetNodeClipWeight(m_ProcNodes[PB_HEAD],       lerpW(HOLD_W_HEAD,  RUN_W_HEAD));
+            // 空中・着地中はジャンプクリップの首/頭の動き(うなずき)を使わない
+            const bool noHeadClip = (airborne || m_LandTimer > 0) && st == PlayerState::IDLE;
+            m_Model.SetNodeClipWeight(m_ProcNodes[PB_HEAD],       noHeadClip ? 0.0f : lerpW(HOLD_W_HEAD,  RUN_W_HEAD));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_SHOULDER], lerpW(0.25f, RUN_W_SHOULDER));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_SHOULDER], lerpW(0.25f, RUN_W_SHOULDER));
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_L_ARM],      lerpW(0.0f, 0.0f));
@@ -653,7 +654,7 @@ void PlayerVisual::Update()
             m_Model.SetNodeClipWeight(m_ProcNodes[PB_R_LEG],      lerpW(legHoldW,   RUN_W_LEG));
 
             m_Model.SetNodeClipWeight(m_LeftWristNode,            lerpW(1.0f, 0.0f));
-            m_Model.SetNodeClipWeight(m_NeckNode,                 lerpW(1.0f, 0.0f));   // 走りクリップの首は左右に大きく振れる
+            m_Model.SetNodeClipWeight(m_NeckNode,                 noHeadClip ? 0.0f : lerpW(1.0f, 0.0f));   // 走りクリップの首は左右に大きく振れる
 
             // 脚の前後差から走りの位相を取る(右足が前=+1)
             float swingTarget = 0.0f;
