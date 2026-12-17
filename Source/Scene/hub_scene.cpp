@@ -81,6 +81,20 @@ namespace {
     };
     const char* MAT_EN[6] = { "Scrap Iron", "Energy Cell", "Explosive Powder", "Lightning Core", "Titan Armor", "Titan Core" };
     const char* MAT_JA[6] = { "スクラップ", "セル", "火薬", "プラグ", "装甲", "コア" };
+    // 強化の前後比較(項目名 / 現在 / 強化後)
+    struct Delta { const char* labelEn; const char* labelJa; const char* beforeEn; const char* beforeJa; const char* afterEn; const char* afterJa; };
+    const Delta AB_DELTA[10] = {
+        { "Throw speed / range", "投げの速度・飛距離", "100%", "100%", "125%", "125%" },
+        { "Spin & suction", "スピン加速・吸引範囲", "Normal", "通常", "Boosted", "強化" },
+        { "Grab range", "掴める距離", "100%", "100%", "125%", "125%" },
+        { "Recovery after attack/spin", "攻撃・スピン後の硬直", "Stuck", "あり", "Dash cancel", "ダッシュで解除" },
+        { "Turn response", "旋回の反応", "Normal", "通常", "Improved", "向上" },
+        { "Parry shockwave", "パリィ時の衝撃波", "None", "なし", "Yes", "あり" },
+        { "Parry slow-motion", "パリィのスロー時間", "100%", "100%", "150%", "150%" },
+        { "Material pull range", "素材を引き寄せる範囲", "100%", "100%", "250%", "250%" },
+        { "Max HP", "最大HP", "3", "3", "4", "4" },
+        { "Max HP", "最大HP", "4", "4", "5", "5" },
+    };
     const char* AbName(int i) { return (i >= 0 && i < 10) ? Loc::Tr(AB_NAME_EN[i], AB_NAME_JA[i]) : "Ability"; }
 
     // 台座(メッシュ当たり判定を持つ物)も含めた、その場所の床の高さ
@@ -630,19 +644,6 @@ void HubScene::DrawWorkshopUI()
         ImGui::Spacing();
         ImGui::Separator();
 
-        // 必要素材
-        ImGui::Text("%s", Loc::Tr("Required Materials:", "必要素材"));
-        for (const auto& cost : curDef.costs) {
-            int have = SaveSystem::GetMaterialCount(cost.type);
-            bool ok = have >= cost.amount;
-
-            int mIdx = static_cast<int>(cost.type);
-            const char* mName = (mIdx >= 0 && mIdx < 6) ? Loc::Tr(MAT_EN[mIdx], MAT_JA[mIdx]) : "Material";
-
-            ImVec4 txtCol = ok ? ImVec4(0.3f, 1.0f, 0.3f, 1.0f) : ImVec4(1.0f, 0.4f, 0.4f, 1.0f);
-            ImGui::TextColored(txtCol, " - %s: %d / %d", mName, have, cost.amount);
-        }
-
         ImGui::Spacing();
         ImGui::Spacing();
 
@@ -676,6 +677,93 @@ void HubScene::DrawWorkshopUI()
             m_IsWorkshopOpen = false;
         }
 
+        ImGui::End();
+    }
+
+    // ===== 右側パネル: 前後比較 + 必要素材 (モンハンの強化画面風) =====
+    {
+        const AbilityType rType = static_cast<AbilityType>(m_SelectedAbilityIndex);
+        const AbilityDef& rDef = ProgressionData::GetAbilityDef(rType);
+        const bool rUnlocked = ProgressionManager::IsAbilityUnlocked(rType);
+        const int ai = (m_SelectedAbilityIndex >= 0 && m_SelectedAbilityIndex < 10) ? m_SelectedAbilityIndex : 0;
+        const float panelW = 380.0f;
+
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 28.0f, 84.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+        ImGui::SetNextWindowSize(ImVec2(panelW, 0.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(0.88f);
+        ImGuiWindowFlags rflags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                  ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
+                                  ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+        if (ImGui::Begin("##WorkshopCompare", nullptr, rflags)) {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 wp = ImGui::GetWindowPos();
+            auto Band = [&](const char* text, float y) {
+                dl->AddRectFilled(ImVec2(wp.x, wp.y + y), ImVec2(wp.x + panelW, wp.y + y + 30.0f), IM_COL32(60, 44, 24, 245));
+                dl->AddRectFilled(ImVec2(wp.x, wp.y + y + 28.0f), ImVec2(wp.x + panelW, wp.y + y + 31.0f), IM_COL32(235, 190, 70, 255));
+                ImGui::SetCursorPos(ImVec2(14.0f, y + 5.0f));
+                ImGui::TextColored(ImVec4(1.0f, 0.93f, 0.7f, 1.0f), "%s", text);
+            };
+
+            // --- 前後比較 ---
+            Band(Loc::Tr("EFFECT", "強化内容"), 0.0f);
+            ImGui::SetCursorPos(ImVec2(14.0f, 44.0f));
+            ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "%s", Loc::Tr(AB_DELTA[ai].labelEn, AB_DELTA[ai].labelJa));
+            ImGui::Spacing();
+
+            const float colW = (panelW - 28.0f - 40.0f) * 0.5f;
+            const ImVec2 base = ImGui::GetCursorScreenPos();
+            const float bx = base.x + 4.0f;
+            const float by = base.y + 6.0f;
+            // 現在
+            dl->AddRectFilled(ImVec2(bx, by), ImVec2(bx + colW, by + 74.0f), IM_COL32(40, 46, 66, 255), 4.0f);
+            dl->AddText(ImVec2(bx + 10.0f, by + 6.0f), IM_COL32(170, 180, 205, 255), Loc::Tr("Now", "現在"));
+            // 強化後(緑枠)
+            const float ax = bx + colW + 40.0f;
+            dl->AddRectFilled(ImVec2(ax, by), ImVec2(ax + colW, by + 74.0f), IM_COL32(28, 70, 44, 255), 4.0f);
+            dl->AddRect(ImVec2(ax, by), ImVec2(ax + colW, by + 74.0f), IM_COL32(90, 220, 120, 255), 4.0f, 0, 2.0f);
+            dl->AddText(ImVec2(ax + 10.0f, by + 6.0f), IM_COL32(150, 235, 170, 255), Loc::Tr("After", "強化後"));
+            // 矢印
+            const float my = by + 40.0f;
+            dl->AddTriangleFilled(ImVec2(bx + colW + 8.0f, my - 9.0f), ImVec2(bx + colW + 8.0f, my + 9.0f), ImVec2(bx + colW + 32.0f, my), IM_COL32(235, 190, 70, 255));
+            // 値(大きく)
+            ImFont* font = ImGui::GetFont();
+            const char* bTxt = Loc::Tr(AB_DELTA[ai].beforeEn, AB_DELTA[ai].beforeJa);
+            const char* aTxt = Loc::Tr(AB_DELTA[ai].afterEn, AB_DELTA[ai].afterJa);
+            dl->AddText(font, 28.0f, ImVec2(bx + 10.0f, by + 30.0f), IM_COL32(235, 240, 255, 255), bTxt);
+            dl->AddText(font, 28.0f, ImVec2(ax + 10.0f, by + 30.0f), IM_COL32(190, 255, 205, 255), aTxt);
+            ImGui::Dummy(ImVec2(panelW - 28.0f, 88.0f));
+
+            if (rUnlocked) {
+                ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.3f, 1.0f), "%s", Loc::Tr("Already acquired", "習得済み"));
+            } else {
+                ImGui::TextDisabled("%s", Loc::Tr("Not acquired yet", "未習得"));
+            }
+            ImGui::Spacing();
+            ImGui::Spacing();
+
+            // --- 必要素材 ---
+            const float matBandY = ImGui::GetCursorPosY();
+            Band(Loc::Tr("MATERIALS", "必要素材"), matBandY);
+            ImGui::SetCursorPos(ImVec2(14.0f, matBandY + 40.0f));
+            for (const auto& cost : rDef.costs) {
+                const int have = SaveSystem::GetMaterialCount(cost.type);
+                const bool ok = have >= cost.amount;
+                const int mIdx = static_cast<int>(cost.type);
+                const char* mName = (mIdx >= 0 && mIdx < 6) ? Loc::Tr(MAT_EN[mIdx], MAT_JA[mIdx]) : "Material";
+
+                const ImVec2 r0 = ImGui::GetCursorScreenPos();
+                const float rowW = panelW - 28.0f;
+                dl->AddRectFilled(r0, ImVec2(r0.x + rowW, r0.y + 34.0f), ok ? IM_COL32(34, 40, 58, 255) : IM_COL32(74, 30, 34, 255), 4.0f);
+                if (!ok) dl->AddRect(r0, ImVec2(r0.x + rowW, r0.y + 34.0f), IM_COL32(255, 90, 90, 255), 4.0f, 0, 1.5f);
+                dl->AddText(ImVec2(r0.x + 12.0f, r0.y + 8.0f), IM_COL32(235, 240, 255, 255), mName);
+                char num[48];
+                sprintf_s(num, "%d / %d", have, cost.amount);
+                const ImVec2 ns = font->CalcTextSizeA(22.0f, FLT_MAX, 0.0f, num);
+                dl->AddText(font, 22.0f, ImVec2(r0.x + rowW - ns.x - 12.0f, r0.y + 5.0f), ok ? IM_COL32(120, 255, 140, 255) : IM_COL32(255, 120, 120, 255), num);
+                ImGui::Dummy(ImVec2(rowW, 38.0f));
+            }
+            ImGui::Spacing();
+        }
         ImGui::End();
     }
 }
