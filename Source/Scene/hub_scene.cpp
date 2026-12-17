@@ -167,15 +167,24 @@ void HubScene::Update()
         XMFLOAT3 p = cur->GetPosition();
         float dx = p.x - 13.0f, dz = p.z - 14.0f;
         bool lost = (p.y < -5.0f) || (dx * dx + dz * dz > 60.0f * 60.0f);
-        if (cur->GetEnemyState() == EnemyState::NORMAL || (pl && pl->GetGrabbedEnemy() == cur)) {
+        const bool grabbed = (pl && pl->GetGrabbedEnemy() == cur);
+        if (cur->GetEnemyState() == EnemyState::NORMAL || grabbed) {
             m_SandbagStuckTimer = 0;
         } else if (++m_SandbagStuckTimer > 600) {
             lost = true; // 10秒以上NORMALに戻らない
         }
+        // プレイヤーが行けない場所(外周壁の外・屋根の上など)に静止していたら1.5秒で復活
+        const float LIMIT = 23.0f;      // 外周壁(±22m)の外
+        const float ROOF_Y = 4.0f;      // 屋根など高所
+        bool unreachable = !grabbed && (p.x > LIMIT || p.x < -LIMIT || p.z > LIMIT || p.z < -LIMIT || p.y < -2.0f ||
+                                        (p.y > ROOF_Y && cur->GetEnemyState() == EnemyState::NORMAL));
+        m_SandbagUnreachTimer = unreachable ? m_SandbagUnreachTimer + 1 : 0;
+        if (m_SandbagUnreachTimer > 90) lost = true;
         if (lost) {
             cur->SetDestroy();
             cur = nullptr;
             m_SandbagStuckTimer = 0;
+            m_SandbagUnreachTimer = 0;
             m_SandbagRespawnTimer = 90;
         }
     }

@@ -15,6 +15,7 @@ private:
     int  m_SelectedQuestIndex;
     int  m_SandbagRespawnTimer = 0; // 修練サンドバッグの再出現待ちフレーム
     int  m_SandbagStuckTimer = 0;   // 修練サンドバッグがNORMALに戻らない継続フレーム
+    int  m_SandbagUnreachTimer = 0; // 修練サンドバッグがプレイヤーの行けない場所にいる継続フレーム
 
     // 強化演出: ボタン→魔方陣の中央へ歩く→到着で強化を適用
     bool m_EnhanceWalking = false;   // 魔方陣へ歩行中
