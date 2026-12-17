@@ -261,16 +261,19 @@ void AuraEffect::DrawMagic()
     if (!m_MagicOn || !m_VS || !m_PS || !m_QuadVB || !m_IL || !m_DepthState) return;
     m_MagicOn = false;
 
+    // 魔方陣の台座の「下」(地面)から光があふれ出る見た目: 台座の縁の外側に光のリングが広がり、
+    // 台座の周りを光の壁がゆっくり立ち上る。台座そのものが光を遮るので、台座の下から漏れているように見える。
     const float t = m_MagicTime / 60.0f;
-    const bool burst = (m_MagicBurst >= 0 && m_MagicBurst < 45);
-    float pillar = -1.0f;
-    if (burst)                    pillar = (float)m_MagicBurst / 45.0f;
-    else if (m_MagicFade > 0.6f)  pillar = (float)(m_MagicTime % 80) / 80.0f;   // 強化中は光柱が繰り返し立ち上る
+    const bool burst = (m_MagicBurst >= 0 && m_MagicBurst < 60);
+    const float pulse = burst ? (float)m_MagicBurst / 60.0f : 1.0f;
 
-    const float pulse = burst ? (float)m_MagicBurst / 45.0f : 1.0f;
-    DrawRingAt(m_MagicPos, 2.2f, 4, m_MagicFade, t, 1.0f, pulse, pillar);                 // 外側: マゼンタ
-    DrawRingAt(m_MagicPos, 1.5f, 1, m_MagicFade, t * 1.6f + 3.0f, 0.6f, 1.0f, -1.0f);     // 内側: シアン
-    if (burst) DrawRingAt(m_MagicPos, 3.0f, 3, 1.0f, t, 1.0f, pulse, -1.0f);              // 強化の瞬間: 金の大リング
+    DrawRingAt(m_MagicPos, 2.50f, 4, m_MagicFade, t,        0.5f, pulse, -1.0f);   // 外側: 紫〜マゼンタ
+    DrawRingAt(m_MagicPos, 2.36f, 1, m_MagicFade, t * 1.4f, 0.8f, pulse, -1.0f);   // 内側(縁ぎわ): シアン
+    if (burst) {
+        // 強化の瞬間: 金の光が一気にあふれて広がる
+        const float e = 1.0f - (1.0f - pulse) * (1.0f - pulse);
+        DrawRingAt(m_MagicPos, 2.4f + 1.6f * e, 3, 1.0f - 0.6f * pulse, t * 2.0f, 1.0f, pulse, -1.0f);
+    }
 }
 
 void AuraEffect::Draw()

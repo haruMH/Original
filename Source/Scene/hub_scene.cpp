@@ -334,7 +334,7 @@ void HubScene::UpdateEnhanceWalk()
     {
         const bool on = m_EnhanceWalking || m_IsWorkshopOpen || m_EnhanceFlash > 0;
         m_MagicFade = on ? fminf(m_MagicFade + 1.0f / 24.0f, 1.0f) : fmaxf(m_MagicFade - 1.0f / 24.0f, 0.0f);
-        AuraEffect::SetMagicCircle(XMFLOAT3(MAGIC_POS.x, FloorYAt(MAGIC_POS.x, MAGIC_POS.z) + 0.04f, MAGIC_POS.z),
+        AuraEffect::SetMagicCircle(XMFLOAT3(MAGIC_POS.x, -1.0f + 0.03f, MAGIC_POS.z),   // 台座の下(地面)から光を出す
                                    m_MagicFade, m_EnhanceTime, m_EnhanceBurst);
     }
     if (!m_EnhanceWalking) return;
