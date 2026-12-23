@@ -1,6 +1,7 @@
 ﻿#include "editor_app.h"
 #include "fx/effect_json.h"
 #include "imgui.h"
+#include "ui_parts.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -50,15 +51,6 @@ namespace {
     }
 
     // ---- 値の編集部品。左に名前、右に入力欄 ----
-
-    void Label(const char* text, const char* help = nullptr)
-    {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(text);
-        if (help && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", help);
-        ImGui::SameLine(ImGui::GetFontSize() * 6.5f);
-        ImGui::SetNextItemWidth(-1.0f);
-    }
 
     void Drag(const char* label, float& v, float speed, float lo, float hi, const char* help = nullptr)
     {
@@ -154,6 +146,9 @@ bool EditorApp::Init(ID3D11Device* device, ID3D11DeviceContext* ctx, float uiSca
     m_Ctx   = ctx;
     m_Scale = uiScale;
     if (!m_System.Init(device, ctx, "") || !m_Scene.Init(device)) return false;
+    m_PoseReady = m_Pose.Init(device, ctx, uiScale);     // モデルか .cso が無ければ、プレイヤーの画面だけ使えない
+    m_OtherScene = m_Scene;
+    m_Pose.ResetCamera(m_OtherScene);
     m_PostReady = m_Post.Init(device);     // ゲームを一度もビルドしていなければ false。ポスト処理なしで続ける
 
     PollShaders();     // 閉じている間に変更された .hlsl を先に反映する
@@ -264,7 +259,10 @@ void EditorApp::RunPending()
     m_Pending = Pending::None;
     if (action == Pending::Open)  Open(m_PendingArg);
     if (action == Pending::New)   { m_NewName[0] = '\0'; m_AskNew = true; }
-    if (action == Pending::Close) m_Close = true;
+    if (action == Pending::Close) {
+        if (m_PoseReady && m_Pose.IsDirty()) m_AskPose = true;      // プレイヤー側の未保存も確かめる
+        else                                 m_Close = true;
+    }
 }
 
 void EditorApp::RequestClose() { if (m_Pending == Pending::None) Request(Pending::Close); }
@@ -310,8 +308,24 @@ void EditorApp::Restart()
     if (!m_FixedSeed) m_Seed = m_Seed % 996 + 1;
 }
 
+void EditorApp::SetPlayerMode(bool player)
+{
+    if (player == m_PlayerMode || (player && !m_PoseReady)) return;
+    m_PlayerMode = player;
+    std::swap(m_Scene, m_OtherScene);       // カメラと背景は画面ごとに覚えておく
+}
+
 void EditorApp::Update(float dt)
 {
+    if (m_PlayerMode) {
+        HandleShortcuts();
+        DrawMenu();
+        m_Pose.Update(dt, m_Scene, SceneViewport());
+        DrawViewBar();
+        DrawPopups();
+        HandleViewport();
+        return;
+    }
     HandleShortcuts();
     if (m_Playing) {
         m_Time += dt * m_Speed;
@@ -340,6 +354,7 @@ void EditorApp::BeginScene(ID3D11RenderTargetView* target, const D3D11_VIEWPORT&
     m_Viewport = viewport;
     m_PostOpen = m_PostReady && m_UsePost && m_Post.Begin(m_Ctx, viewport.Width, viewport.Height);
     m_Scene.DrawBackdrop(m_Ctx, viewport.Width / viewport.Height);
+    if (m_PlayerMode) return;
     if (m_Def.stage == fx::Stage::AfterPost) EndScene();   // ポスト処理の後に描くエフェクトは、影響を受けない
 }
 
@@ -352,6 +367,7 @@ void EditorApp::EndScene()
 void EditorApp::DrawEffect()
 {
     const float aspect = m_Viewport.Width / m_Viewport.Height;
+    if (m_PlayerMode) { m_Pose.Draw(m_Scene, aspect); return; }
     fx::EffectDef preview = m_Def;
     preview.name = PREVIEW;
     m_System.Clear();
@@ -369,22 +385,11 @@ void EditorApp::DrawEffect()
 // =================================================================
 // 画面
 // =================================================================
-namespace {
-    const ImGuiWindowFlags PANEL = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse;
-
-    bool BeginPanel(const char* title, float x, float y, float w, float h)
-    {
-        ImGui::SetNextWindowPos(ImVec2(x, y));
-        ImGui::SetNextWindowSize(ImVec2((std::max)(w, 50.0f), (std::max)(h, 50.0f)));
-        return ImGui::Begin(title, nullptr, PANEL);
-    }
-}
-
 D3D11_VIEWPORT EditorApp::SceneViewport() const
 {
     const ImVec2 d = ImGui::GetIO().DisplaySize;
     const float top = ImGui::GetFrameHeight(), left = 250.0f * m_Scale;
-    return { left, top, (std::max)(1.0f, d.x - left - 370.0f * m_Scale), (std::max)(1.0f, d.y - top - 210.0f * m_Scale), 0.0f, 1.0f };
+    return { left, top, (std::max)(1.0f, d.x - left - 370.0f * m_Scale), (std::max)(1.0f, d.y - top - (m_PlayerMode ? PoseEditor::TIMELINE_HEIGHT : 210.0f) * m_Scale), 0.0f, 1.0f };
 }
 
 void EditorApp::DrawViewBar()
@@ -400,12 +405,18 @@ void EditorApp::DrawViewBar()
             if (ImGui::RadioButton(PreviewScene::LookName(i), m_Scene.look == i)) m_Scene.look = i;
         }
         ImGui::SameLine();
-        if (ImGui::Button("全体を映す")) FrameEffect();
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("エフェクト全体が収まる距離にする(F)");
+        if (ImGui::Button("全体を映す")) FrameAll();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("全体が収まる距離にする(F)");
         ImGui::SameLine();
         ImGui::TextDisabled("1マス = 1m");
     }
     ImGui::End();
+}
+
+void EditorApp::FrameAll()
+{
+    if (m_PlayerMode) m_Pose.ResetCamera(m_Scene);
+    else              FrameEffect();
 }
 
 // 再生中に粒が通る範囲を調べる。ほとんど見えない粒は数えない
@@ -452,21 +463,27 @@ void EditorApp::DrawShaderErrors()
 void EditorApp::DrawMenu()
 {
     if (!ImGui::BeginMainMenuBar()) return;
+    // 画面の切り替え
+    if (ImGui::RadioButton("エフェクト", !m_PlayerMode)) SetPlayerMode(false);
+    ImGui::BeginDisabled(!m_PoseReady);
+    if (ImGui::RadioButton("プレイヤー", m_PlayerMode)) SetPlayerMode(true);
+    ImGui::EndDisabled();
+    ImGui::Separator();
     if (ImGui::BeginMenu("ファイル")) {
-        if (ImGui::MenuItem("新規...", "Ctrl+N")) Request(Pending::New);
-        if (ImGui::MenuItem("保存", "Ctrl+S"))    Save();
+        if (ImGui::MenuItem("新規...", "Ctrl+N", false, !m_PlayerMode)) Request(Pending::New);
+        if (ImGui::MenuItem("保存", "Ctrl+S"))    SaveCurrent();
         ImGui::Separator();
         if (ImGui::MenuItem("終了"))              Request(Pending::Close);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("編集")) {
-        if (ImGui::MenuItem("元に戻す", "Ctrl+Z", false, m_HistoryPos > 0)) StepHistory(-1);
-        if (ImGui::MenuItem("やり直し", "Ctrl+Y", false, m_HistoryPos + 1 < (int)m_History.size())) StepHistory(1);
+        if (ImGui::MenuItem("元に戻す", "Ctrl+Z", false, m_PlayerMode ? m_Pose.CanStep(-1) : m_HistoryPos > 0)) StepCurrent(-1);
+        if (ImGui::MenuItem("やり直し", "Ctrl+Y", false, m_PlayerMode ? m_Pose.CanStep(1) : m_HistoryPos + 1 < (int)m_History.size())) StepCurrent(1);
         ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("表示")) {
-        if (ImGui::MenuItem("エフェクト全体を映す", "F")) FrameEffect();
-        if (ImGui::MenuItem("カメラを戻す", "Home")) m_Scene.ResetCamera();
+        if (ImGui::MenuItem("全体を映す", "F")) FrameAll();
+        if (ImGui::MenuItem("カメラを戻す", "Home")) ResetCamera();
         ImGui::MenuItem("ゲームと同じポスト処理", nullptr, &m_UsePost, m_PostReady);
         ImGui::Separator();
         for (int i = 0; i < PreviewScene::LOOK_COUNT; ++i) {
@@ -476,11 +493,16 @@ void EditorApp::DrawMenu()
         ImGui::EndMenu();
     }
     ImGui::Separator();
-    ImGui::Text("%s%s", m_Def.name.c_str(), IsDirty() ? " *未保存" : "");
+    const bool dirty = m_PlayerMode ? m_Pose.IsDirty() : IsDirty();
+    ImGui::Text("%s%s", m_PlayerMode ? "プレイヤーの姿勢" : m_Def.name.c_str(), dirty ? " *未保存" : "");
     ImGui::Separator();
-    ImGui::TextDisabled("%s", m_Status.c_str());
+    ImGui::TextDisabled("%s", (m_PlayerMode ? m_Pose.Status() : m_Status).c_str());
     ImGui::EndMainMenuBar();
 }
+
+void EditorApp::SaveCurrent()          { if (m_PlayerMode) m_Pose.Save(); else Save(); }
+void EditorApp::StepCurrent(int step)  { if (m_PlayerMode) m_Pose.StepHistory(step); else StepHistory(step); }
+void EditorApp::ResetCamera()          { if (m_PlayerMode) m_Pose.ResetCamera(m_Scene); else m_Scene.ResetCamera(); }
 
 void EditorApp::DrawFileAndLayers()
 {
@@ -771,6 +793,17 @@ void EditorApp::DrawPopups()
         ImGui::EndPopup();
     }
 
+    if (m_AskPose) { ImGui::OpenPopup("姿勢の保存の確認"); m_AskPose = false; }
+    if (ImGui::BeginPopupModal("姿勢の保存の確認", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("プレイヤーの姿勢は保存されていません。");
+        if (ImGui::Button("保存する"))   { ImGui::CloseCurrentPopup(); m_Close = m_Pose.Save(); }
+        ImGui::SameLine();
+        if (ImGui::Button("保存しない")) { ImGui::CloseCurrentPopup(); m_Close = true; }
+        ImGui::SameLine();
+        if (ImGui::Button("キャンセル")) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+
     if (m_AskNew) { ImGui::OpenPopup("新しいエフェクト"); m_AskNew = false; }
     if (ImGui::BeginPopupModal("新しいエフェクト", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
@@ -789,7 +822,7 @@ void EditorApp::DrawPopups()
 void EditorApp::HandleViewport()
 {
     const ImGuiIO& io = ImGui::GetIO();
-    if (io.WantCaptureMouse) return;
+    if (io.WantCaptureMouse || (m_PlayerMode && m_Pose.IsDragging())) return;
     if (ImGui::IsMouseDown(0) || ImGui::IsMouseDown(1)) m_Scene.Orbit(io.MouseDelta.x, io.MouseDelta.y);
     if (ImGui::IsMouseDown(2)) m_Scene.Pan(io.MouseDelta.x, io.MouseDelta.y);
     if (io.MouseWheel != 0.0f) m_Scene.Zoom(io.MouseWheel);
@@ -800,18 +833,19 @@ void EditorApp::HandleShortcuts()
     const ImGuiIO& io = ImGui::GetIO();
     if (io.WantTextInput || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) return;
     if (io.KeyCtrl) {
-        if (ImGui::IsKeyPressed(ImGuiKey_S, false)) Save();
-        if (ImGui::IsKeyPressed(ImGuiKey_N, false)) Request(Pending::New);
-        if (ImGui::IsKeyPressed(ImGuiKey_Z)) StepHistory(-1);
-        if (ImGui::IsKeyPressed(ImGuiKey_Y)) StepHistory(1);
+        if (ImGui::IsKeyPressed(ImGuiKey_S, false)) SaveCurrent();
+        if (ImGui::IsKeyPressed(ImGuiKey_N, false) && !m_PlayerMode) Request(Pending::New);
+        if (ImGui::IsKeyPressed(ImGuiKey_Z)) StepCurrent(-1);
+        if (ImGui::IsKeyPressed(ImGuiKey_Y)) StepCurrent(1);
         return;
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
+    if (m_PlayerMode) m_Pose.HandleShortcuts();
+    else if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) {
         m_Playing = !m_Playing;
         if (m_Playing && m_Time >= Length()) Restart();
     }
-    if (ImGui::IsKeyPressed(ImGuiKey_Home, false)) m_Scene.ResetCamera();
-    if (ImGui::IsKeyPressed(ImGuiKey_F, false))    FrameEffect();
+    if (ImGui::IsKeyPressed(ImGuiKey_Home, false)) ResetCamera();
+    if (ImGui::IsKeyPressed(ImGuiKey_F, false))    FrameAll();
     for (int i = 0; i < PreviewScene::LOOK_COUNT; ++i) {
         if (ImGui::IsKeyPressed((ImGuiKey)(ImGuiKey_1 + i), false)) m_Scene.look = i;
     }

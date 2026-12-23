@@ -441,6 +441,26 @@ void SkinnedModel::Play(int clip, bool loop, float fadeSec, float speed, float s
     m_FadeTotal = m_FadeLeft = (m_Prev >= 0) ? (std::max)(0.0f, fadeSec) : 0.0f;
 }
 
+void SkinnedModel::ResetPlayback()
+{
+    m_Cur = m_Prev = -1;
+    m_Time = m_PrevTime = 0.0f;
+    m_Speed = m_PrevSpeed = 1.0f;
+    m_Loop = true;
+    m_HoldTime = -1.0f;
+    m_FadeLeft = m_FadeTotal = 0.0f;
+    m_FadeFromPose = false;
+    m_LastPose = Pose();
+    std::fill(m_ProcRot.begin(), m_ProcRot.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    std::fill(m_ProcTrans.begin(), m_ProcTrans.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    std::fill(m_ClipWeight.begin(), m_ClipWeight.end(), 1.0f);
+    m_ArmIK[0].weight = m_ArmIK[1].weight = 0.0f;
+    m_GripWeight = 0.0f;
+    m_Hair.Reset();
+    m_HairWorldSet = false;
+    if (m_Loaded) BuildBones(m_Rest);
+}
+
 void SkinnedModel::SamplePose(int clip, float time, Pose& out) const
 {
     out = m_Rest;
@@ -703,6 +723,27 @@ void SkinnedModel::RotateSubtree(std::vector<XMMATRIX>& global, int root, FXMVEC
     for (size_t i = 0; i < global.size(); ++i) {
         if (inTree[i]) global[i] = global[i] * m;
     }
+}
+
+bool SkinnedModel::GetArmTarget(int slot, XMFLOAT3& hand) const
+{
+    if (slot < 0 || slot > 1 || m_IKHips < 0 || m_IKLArm < 0 || m_IKRArm < 0) return false;
+    const ArmIK& ik = m_ArmIK[slot];
+    if (ik.weight <= 0.05f || ik.lower < 0) return false;
+    // 胸フレームは ApplyArmIK と同じ(両肩と腰は IK で動かない)
+    const XMVECTOR pl = GetNodeMatrix(m_IKLArm).r[3], pr = GetNodeMatrix(m_IKRArm).r[3];
+    const float unit = XMVectorGetX(XMVector3Length(XMVectorSubtract(pr, pl)));
+    if (unit < 1e-6f) return false;
+    const XMVECTOR xr  = XMVectorScale(XMVectorSubtract(pr, pl), 1.0f / unit);
+    const XMVECTOR mid = XMVectorScale(XMVectorAdd(pl, pr), 0.5f);
+    XMVECTOR up = XMVectorSubtract(mid, GetNodeMatrix(m_IKHips).r[3]);
+    up = XMVector3Normalize(XMVectorSubtract(up, XMVectorScale(xr, XMVectorGetX(XMVector3Dot(up, xr)))));
+    const XMVECTOR fw = XMVector3Normalize(XMVector3Cross(xr, up));
+    auto dir = [&](const XMFLOAT3& v) {
+        return XMVectorAdd(XMVectorAdd(XMVectorScale(xr, v.x), XMVectorScale(up, v.y)), XMVectorScale(fw, v.z));
+    };
+    XMStoreFloat3(&hand, XMVectorAdd(mid, XMVectorScale(dir(ik.target), unit)));
+    return true;
 }
 
 void SkinnedModel::ApplyArmIK(std::vector<XMMATRIX>& g) const

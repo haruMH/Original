@@ -1,0 +1,386 @@
+{
+  "idle": {
+    "rHand": [
+      1.3,
+      -1.0,
+      0.85
+    ],
+    "rPole": [
+      0.1,
+      -1.0,
+      -0.6
+    ],
+    "rWrist": [
+      -0.72,
+      -0.02,
+      0.53
+    ],
+    "lArm": [
+      0.0,
+      0.0,
+      -0.25
+    ]
+  },
+  "run": {
+    "rHand": [
+      1.0,
+      -1.3,
+      0.5
+    ],
+    "lHand": [
+      -0.2,
+      -0.3,
+      1.0
+    ],
+    "rPole": [
+      0.45,
+      -0.3,
+      -1.0
+    ],
+    "lPole": [
+      -0.8,
+      -1.0,
+      -0.1
+    ],
+    "lean": 0.08,
+    "headPitch": -0.24,
+    "twist": 0.04,
+    "hipYaw": -0.03,
+    "headYaw": -0.05,
+    "hipsLift": 0.05,
+    "thighBack": 0.24,
+    "legAdduct": 0.05,
+    "heelKick": 0.45,
+    "handSway": 0.03,
+    "handBob": 0.18,
+    "footSpread": 0.65,
+    "staffTop": 1.02,
+    "wHips": 0.2,
+    "wSpine": 0.2,
+    "wHead": 0.1,
+    "wShoulder": 0.3,
+    "wUpLeg": 0.9,
+    "wLeg": 0.7
+  },
+  "jump": {
+    "lUpLeg": [
+      -0.55,
+      -0.25,
+      -0.2
+    ],
+    "lLeg": [
+      0.85,
+      0.5,
+      0.2
+    ],
+    "rUpLeg": [
+      0.25,
+      -0.1,
+      -0.12
+    ],
+    "rLeg": [
+      0.45,
+      0.35,
+      0.18
+    ],
+    "legOpen": 0.03,
+    "handUp": 0.18,
+    "handDown": 0.1,
+    "speedRange": 0.22
+  },
+  "land": {
+    "frames": 14.0,
+    "upLeg": -0.35,
+    "leg": 0.65,
+    "hips": -0.14,
+    "hand": -0.14
+  },
+  "hold": {
+    "rHand": [
+      1.3,
+      -0.2,
+      1.15
+    ],
+    "lHand": [
+      -0.55,
+      -1.45,
+      1.15
+    ],
+    "rPole": [
+      0.25,
+      -1.0,
+      -0.35
+    ],
+    "lPole": [
+      -0.75,
+      -0.6,
+      -0.3
+    ],
+    "staffTop": 0.78,
+    "wHips": 0.15,
+    "wSpine": 0.15,
+    "wHead": 0.2,
+    "wShoulder": 0.25,
+    "wUpLeg": 0.78,
+    "wLeg": 0.9,
+    "legCut": 0.8
+  },
+  "guard": {
+    "rHand": [
+      0.75,
+      0.25,
+      1.45
+    ],
+    "lHand": [
+      -0.75,
+      -0.35,
+      1.45
+    ],
+    "rPole": [
+      0.55,
+      -0.7,
+      -0.35
+    ],
+    "lPole": [
+      -0.55,
+      -0.7,
+      -0.35
+    ],
+    "spine": [
+      0.14,
+      -0.22,
+      0.0
+    ],
+    "spine1": [
+      0.06,
+      -0.1,
+      0.0
+    ],
+    "head": [
+      -0.14,
+      0.28,
+      0.0
+    ],
+    "lUpLeg": [
+      -0.28,
+      0.0,
+      0.06
+    ],
+    "lLeg": [
+      0.42,
+      0.0,
+      0.0
+    ],
+    "rUpLeg": [
+      0.18,
+      0.0,
+      -0.06
+    ],
+    "rLeg": [
+      0.32,
+      0.0,
+      0.0
+    ],
+    "hips": -0.09,
+    "parryFrames": 18.0,
+    "parryLean": 0.1,
+    "parryTwist": 0.3,
+    "parryRHand": [
+      0.0,
+      0.2,
+      0.65
+    ],
+    "parryLHand": [
+      0.0,
+      0.1,
+      0.65
+    ]
+  },
+  "cast": {
+    "rHand": [
+      0.35,
+      0.45,
+      1.5
+    ],
+    "lHand": [
+      -0.45,
+      -0.25,
+      1.35
+    ],
+    "rPole": [
+      0.65,
+      -0.55,
+      -0.25
+    ],
+    "lPole": [
+      -0.65,
+      -0.55,
+      -0.25
+    ],
+    "spine": [
+      0.08,
+      0.0,
+      0.0
+    ],
+    "spine1": [
+      0.04,
+      0.0,
+      0.0
+    ],
+    "head": [
+      -0.08,
+      0.0,
+      0.0
+    ],
+    "lUpLeg": [
+      -0.22,
+      0.0,
+      0.05
+    ],
+    "lLeg": [
+      0.36,
+      0.0,
+      0.0
+    ],
+    "rUpLeg": [
+      0.14,
+      0.0,
+      -0.05
+    ],
+    "rLeg": [
+      0.28,
+      0.0,
+      0.0
+    ],
+    "hips": -0.07,
+    "swayRate": 4.5,
+    "bobRate": 9.0,
+    "spineSway": 0.08,
+    "spine1Sway": 0.05,
+    "spineBob": 0.03,
+    "headSway": -0.06,
+    "hipsBob": 0.015,
+    "rHandSway": 0.08,
+    "rHandBob": 0.06,
+    "lHandSway": 0.05,
+    "lHandBob": 0.04,
+    "beatFrames": 12.0,
+    "beatTwist": 0.12,
+    "beatHips": 0.03,
+    "beatHandX": 0.14,
+    "beatHandY": 0.12,
+    "beatLeft": 0.6
+  },
+  "finish": {
+    "frames": 22.0,
+    "rHand": [
+      0.0,
+      0.15,
+      0.85
+    ],
+    "lHand": [
+      0.0,
+      0.05,
+      0.7
+    ],
+    "spine": [
+      0.24,
+      0.22,
+      0.0
+    ],
+    "spine1": [
+      0.08,
+      0.1,
+      0.0
+    ],
+    "head": [
+      -0.16,
+      -0.18,
+      0.0
+    ],
+    "lUpLeg": [
+      -0.42,
+      0.0,
+      0.05
+    ],
+    "lLeg": [
+      0.55,
+      0.0,
+      0.0
+    ],
+    "rUpLeg": [
+      0.26,
+      0.0,
+      -0.05
+    ],
+    "rLeg": [
+      0.3,
+      0.0,
+      0.0
+    ],
+    "hips": -0.1
+  },
+  "throwing": {
+    "rHandUp": [
+      1.1,
+      1.35,
+      0.25
+    ],
+    "rHandFront": [
+      0.55,
+      0.15,
+      1.9
+    ],
+    "rPoleUp": [
+      0.9,
+      -0.4,
+      -0.2
+    ],
+    "rPoleFront": [
+      0.65,
+      -0.55,
+      -0.25
+    ],
+    "staffPitchUp": -0.25,
+    "staffPitchFront": 1.25,
+    "leanUp": -0.06,
+    "leanFront": 0.14,
+    "twistUp": -0.18,
+    "twistFront": 0.22,
+    "headFollow": -0.6,
+    "lArm": [
+      0.0,
+      0.0,
+      -0.25
+    ],
+    "swingFrames": 8.0,
+    "frames": 44.0
+  },
+  "clip": {
+    "runSpeed": 1.3,
+    "dashSpeed": 1.75,
+    "slowSpeed": 0.65,
+    "fullMove": 0.1,
+    "airSpeed": 0.3,
+    "fadeMove": 0.3,
+    "fadeJump": 0.12,
+    "fadeGuard": 0.1,
+    "fadeCast": 0.12,
+    "fadeOther": 0.22
+  },
+  "ease": {
+    "action": 0.26,
+    "air": 0.22,
+    "move": 0.1,
+    "grip": 0.12,
+    "throwArm": 0.22,
+    "armSwing": 0.35,
+    "carry": 0.18,
+    "tilt": 0.15,
+    "idleYaw": 0.12,
+    "toGuard": 0.1,
+    "toCast": 0.12,
+    "toHold": 0.2,
+    "toIdle": 0.28
+  }
+}

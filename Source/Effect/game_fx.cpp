@@ -29,13 +29,7 @@ namespace {
         OutputDebugStringA(("[GameFx] " + message + "\n").c_str());
     }
 
-    void Report(const std::string& message)
-    {
-        const ULONGLONG now = GetTickCount64();
-        if (message != g_Message || now >= g_MessageUntil) Log(message);
-        g_Message      = message;
-        g_MessageUntil = now + MESSAGE_MS;
-    }
+    using GameFx::Report;
 
     bool IsLiveRequested()
     {
@@ -93,6 +87,16 @@ namespace {
         ReloadShaderIfChanged(fx::EffectSystem::VERTEX_SHADER);
         for (const auto& s : g_System.GetShaders().All()) ReloadShaderIfChanged(s->name);
     }
+}
+
+bool GameFx::IsLive() { return g_Live; }
+
+void GameFx::Report(const std::string& message)
+{
+    const ULONGLONG now = GetTickCount64();
+    if (message != g_Message || now >= g_MessageUntil) Log(message);
+    g_Message      = message;
+    g_MessageUntil = now + MESSAGE_MS;
 }
 
 bool GameFx::Init()

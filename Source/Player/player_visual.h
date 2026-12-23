@@ -2,6 +2,8 @@
 #include <directxmath.h>
 #include "skinned_model.h"
 #include "player_hat.h"
+#include "player_pose.h"
+#include <filesystem>
 #include <vector>
 
 class Player;
@@ -31,59 +33,19 @@ private:
     SkinnedModel m_Model;
     bool    m_ModelOk = false;
     SkinnedModel m_StaffModel;
-    bool    m_StaffOk = false;
     PlayerHat m_Hat;
     int     m_HairPreview = -1;
     bool    m_HatVisible = true;
-    bool    m_StaffVisible = true;
-    int     m_ClipIdleBase = -1, m_ClipIdleNoStaff = -1;   // 杖あり/なしの待機クリップ
-    int     m_RightHandNode = -1;
-    int     m_LeftHandNode = -1;
-    int     m_LeftWristNode = -1;       // 腕IKの終端（左手首）
-    float   m_StaffRunBlend = 0.0f;
-    float   m_StaffRunT = 0.0f;         // 待機⇔走りの持ち替え進行度(0〜1, SmoothStep用)
-    int     m_ClipIdle = -1, m_ClipRun = -1, m_ClipDash = -1, m_ClipGrab = -1, m_ClipSpin = -1, m_ClipHit = -1, m_ClipThrow = -1, m_ClipCast = -1;
-    int     m_ForcedClip = -1;          // 表示専用シーン(ゲームオーバー等)が指定したクリップ
-    bool    m_ForcedLoop = true;
-    bool    m_DisplayGrab = false;      // 表示専用シーン用: 掴み構えの姿勢を出す
-    float   m_DisplayThrowK = 0.0f;
-    float   m_DisplayArmW = 0.0f;
-    int     m_DisplayThrowTimer = 0;    // 表示専用シーン用: 投げ(振り抜き)の残りフレーム
-    int     m_LandTimer = 0;            // 着地のモーションを出す残りフレーム
-    int     m_ParryTimer = 0;           // パリィ成功時の弾き返しモーション残りフレーム
-    int     m_CastFinishTimer = 0;      // 詠唱完了時の突き出しフィニッシュ残りフレーム
-    int     m_CastBeatTimer = 0;        // 詠唱リズム成功時の揺れ反応残りフレーム
-    int     m_CastBeatDir = 1;          // 詠唱リズム成功時の左右振り向き符号
-    int     m_LastCastCombo = 0;        // 前フレームの詠唱成功コンボ数
-    float   m_CastAnimTime = 0.0f;      // 詠唱中の揺らぎ用経過時間
-    bool    m_WasAirborne = false;      // 前フレームに空中だったか
-    bool    m_WasGuarding = false;      // 前フレームにガード中だったか
-    bool    m_JumpIntro = false;        // 跳び始め(Jump_Start)のモーション中
-    int     m_ClipJumpStart = -1, m_ClipJumpIdle = -1, m_ClipJumpLand = -1;
-    int     m_PrevPlayerState = -1;
+    PlayerPose m_Pose;              // 姿勢の計算と調整値(エディタと共用)
 
-    // --- プロシージャルポーズ制御（クリップ0件のモデル用） ---
-    enum ProcBone {
-        PB_HIPS = 0, PB_SPINE, PB_SPINE1, PB_SPINE2, PB_HEAD,
-        PB_L_SHOULDER, PB_R_SHOULDER,
-        PB_L_ARM, PB_L_FOREARM, PB_R_ARM, PB_R_FOREARM, PB_R_HAND,
-        PB_L_UPLEG, PB_L_LEG, PB_R_UPLEG, PB_R_LEG,
-        PB_COUNT
-    };
-    int     m_ProcNodes[PB_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
-    DirectX::XMFLOAT3 m_ProcCurRot[PB_COUNT] = {};
-    DirectX::XMFLOAT3 m_ProcCurHipsOffset = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
-    float m_IdleTrim = 0.0f;   // 待機クリップ中だけ1に近づく(待機の向きの微調整を急に切り替えないため)
-    int   m_FistNodes[4] = { -1, -1, -1, -1 };   // 右手の握り中心を求める指ボーン
-    float m_IdleGrip = 0.0f;  // 待機で杖の柄を握る右腕IKの効き(0〜1)
-    float m_TiltScale = 1.0f; // 移動の体の傾きを見た目に反映する割合(立ち止まると0へ)
-    int   m_NeckNode = -1;
-    int   m_FootNodes[2] = { -1, -1 };   // 左足・右足(走りの位相を取る)
-    int   m_LeftFistNodes[4] = { -1, -1, -1, -1 };   // 左手の握り中心を求める指ボーン
-    float m_RunCarry = 0.0f;  // 両手の構え方: 0=ジャンプ等の構え 1=走りの抱え持ち
-    float m_ArmSwing = 0.0f;  // 走りの位相(-1〜1。+は右足が前)
-    float m_HipsYawComp = DirectX::XM_PIDIV2;  // 走り・杖構え時に腰へ足すyaw補正。腰の静止回転が-90度の骨(witch_girl.glb系)用。静止回転が単位のモデルは0
-    float   m_ProcAnimTime = 0.0f;
+    // 姿勢の調整値(Assets/anim/player_pose.json)
+    std::filesystem::file_time_type m_PoseFileTime{};   // 読み込めたファイルの更新日時
+    unsigned long long m_NextPosePoll = 0;
+    void LoadPoseIfChanged();       // 前に読んだときから変わっていれば読む
+    void PollPoseFile();            // エディタで保存した内容を、起動中でも反映する
+
+    PoseInput     MakePoseInput() const;
+    PosePlacement MakePlacement() const;
 
 public:
     // 描画専用の変形スケール/オフセット（当たり判定には影響しない）
@@ -100,7 +62,7 @@ public:
     // 表示専用シーン用: 帽子の表示切り替え
     void SetHatVisible(bool visible) { m_HatVisible = visible; }
     // 表示専用シーン用: 杖の表示切り替え(隠すと握る姿勢もやめる)
-    void SetStaffVisible(bool visible) { m_StaffVisible = visible; if (m_ClipIdleBase >= 0) m_ClipIdle = (visible || m_ClipIdleNoStaff < 0) ? m_ClipIdleBase : m_ClipIdleNoStaff; }
+    void SetStaffVisible(bool visible) { m_Pose.SetStaffVisible(visible); }
     // 表示専用シーン用: 本編と同じ掴み構え → 投げのモーションを出す
     void StartDisplayGrab();
     void PlayDisplayThrow();

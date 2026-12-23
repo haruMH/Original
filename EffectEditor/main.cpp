@@ -1,4 +1,5 @@
 ﻿#include "editor_app.h"
+#include "pose_editor.h"
 #include "fx/effect_json.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -154,6 +155,49 @@ namespace {
         }
         PostPreview post;
         if (!post.Init(dev.Get()) || !post.Begin(ctx.Get(), 64.0f, 64.0f)) ++failed;
+
+        // 姿勢: JSON の往復で値が変わらず、全部の動きが最後まで計算できる
+        PoseParams a, b;
+        for (const PoseField& f : PoseFields()) for (int i = 0; i < f.Count(); ++i) f.Get(a)[i] = (f.min + f.max * 2.0f) / 3.0f;
+        if (!ParsePose(PoseToJson(a), b) || memcmp(&a, &b, sizeof(a)) != 0) ++failed;
+        if (ParsePose("{\"run\":{\"lean\":\"x\"}}", b) || ParsePose("{\"run\":", b) || ParsePose("{\"run\":{\"lean\":99}}", b) || memcmp(&a, &b, sizeof(a)) != 0) ++failed;
+        std::error_code ec;
+        if (fs::exists("Assets/anim/player_pose.json", ec) && !LoadPose("Assets/anim/player_pose.json", b)) ++failed;
+        PoseEditor pose;
+        if (!pose.Init(dev.Get(), ctx.Get(), 1.0f)) return failed + 1;
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) {
+            pose.SelectMotion(m);
+            for (const PoseParams& p : { PoseParams(), a }) {       // 初期値と、端に寄せた値
+                pose.SetParams(p);
+                pose.Seek(1000);
+                if (!pose.CheckPose()) ++failed;
+            }
+        }
+        // 体の点を引っ張ると、数値の逆算で点が近づく
+        int dragged = 0;
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) for (int h = 0; h < PoseEditor::HandleCount(); ++h) for (int axis : { 1, 2 }) {
+            pose.SelectMotion(m);
+            pose.SetParams(PoseParams());
+            pose.Seek(40);
+            const float rest = pose.TryDrag(h, axis, 0.05f);
+            if (rest < 0.0f) continue;
+            ++dragged;
+            const bool precise = strstr(PoseEditor::HandleName(h), "足") || strcmp(PoseEditor::HandleName(h), "右手") == 0;   // 自由に動かせる点は、ほぼ目標どおりになる
+            if (rest > (precise ? 0.002f : 0.0501f) || !pose.CheckPose()) ++failed;
+        }
+        if (dragged == 0) ++failed;
+        // 骨を輪で回すと、輪の軸のまわりに、回した角度だけ回る
+        int turned = 0;
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) for (int frame : { 40, 60, 90 }) for (int h = 0; h < PoseEditor::HandleCount(); ++h) for (int axis = 0; axis < 3; ++axis) {
+            pose.SelectMotion(m);
+            pose.SetParams(PoseParams());
+            pose.Seek(frame);
+            const float rest = pose.TryTurn(h, axis, m == 0 ? 1.0f : 0.1f);     // 待機は3軸の角度だけなので、大きく回しても範囲に収まる
+            if (rest < 0.0f) continue;
+            ++turned;
+            if (rest > 0.02f || !pose.CheckPose()) ++failed;
+        }
+        if (turned == 0) ++failed;
         return tested == 0 ? 1 : failed;
     }
 }
@@ -213,6 +257,7 @@ int APIENTRY WinMain(_In_ HINSTANCE inst, _In_opt_ HINSTANCE, _In_ LPSTR cmd, _I
     int result = 0;
     if (app->Init(g_Device.Get(), g_Context.Get(), scale) && timer.Init(g_Device.Get())) {
         g_App = app.get();
+        if (strstr(cmd, "-player")) app->SetPlayerMode(true);     // プレイヤーの画面から始める
         ShowWindow(hwnd, SW_SHOWDEFAULT);
 
         auto last = std::chrono::steady_clock::now();

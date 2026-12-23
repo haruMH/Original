@@ -108,3 +108,14 @@
 - エディタの表示: 床は1m市松、背景4種(1〜4キー: 暗い/中間/明るい/昼の草原)、F キーでエフェクト全体を映す(preview_scene)。
 - 残り: エディタだけで作った新エフェクト1個をゲームへ入れる、計測表の作成(Step 6)。
 - 次: 新旧の見比べが済んだら fx_check.h と hit_impact_effect.cpp の旧実装(g_Impacts、Draw、hit_impact_ps.hlsl)、dust_system.cpp の旧実装を削除。
+
+### プレイヤーのポーズ調整エディタ(feature/player-pose-editor。進行中)
+- 目的: ポーズの数値をエディタで見ながら調整し、保存したらゲームに反映する。計画: C:\Users\HARU17\.claude\plans\player-pose-editor.md(Step 1〜5)。feature/effect-lib から分岐。
+- Step 1 実装済み: 姿勢の計算と調整値を Source/Player/player_pose.h/.cpp(PlayerPose / PoseParams)へ移した。Player や Manager を参照せず、PoseInput で受け取る(エディタと共用するため)。PlayerVisual は状態を渡して呼ぶだけ。旧実装と全モーション 5692 フレームで骨・杖の行列が完全一致。
+- 姿勢の数値はエディタで変える(旧 HOLD_* / RUN_* / GUARD_* / CAST_* / THROW_* は廃止)。
+- エディタのプレイヤー画面を実装済み: EffectEditor のメニュー左端「プレイヤー」、または起動引数 `-player`。pose_editor(動きの一覧・数値・再生・履歴・見比べ)と editor_renderer(ゲームの renderer.h の宣言のうち、モデル描画に要る関数だけをエディタ用に実装。skinned_model.cpp 等はゲームと同じファイルをビルド)。
+- 項目を増やすとき: pose_params.h の PoseParams に変数、pose_params.cpp の一覧表に1行。JSON とエディタの欄は自動で増える。
+- Step 2・3 実装済み: 値は Assets/anim/player_pose.json(無ければ PoseParams の初期値)。PlayerVisual が 0.5秒ごとに見て読み直す(Debug は常時、Release は `-fxlive`)。保存→起動中のゲームへの反映を確認済み。**JSON がある間は、初期値を変えても効かない**。
+- 体の点を矢印で動かす操作を実装済み(pose_editor の FindSlots / SolveDrag / UpdateHandles)。手・肘・膝・足・腰を引っ張ると、対応する数値を逆算する(数値を少し動かして点の動きを調べる減衰付き最小二乗法)。どの点がどの項目を動かすかは FindSlots に書く。走りの膝・足は項目が無いので対象外。待機と投げに脚・腰の項目を追加(初期値0)。
+- 回転モードを実装済み(W=移動 / E=回転。pose_editor の FindRings / MeasureRings / Turn / UpdateRings)。骨の点を選ぶと輪が出て、回した分だけ角度の項目を直す。どの骨がどの項目かは FindRings に書く。走りの太もも・膝は左右共通の項目なので両脚に効く。投げの右手首は待機と同じ値を使うため輪を出さない。
+- 残り(余力): 動きに合わせてエフェクトを出す。操作感と各ポーズの見た目はユーザーの確認待ち。

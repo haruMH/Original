@@ -17,6 +17,7 @@ cbuffer CB : register(b0)
     matrix InvViewProj;
     float4 Eye;
     float4 SkyTop, SkyHorizon, GroundA, GroundB, Line;
+    float4 Shadow;
 };
 struct VO { float4 pos : SV_POSITION; float2 ndc : TEXCOORD; };
 VO vs(uint id : SV_VertexID)
@@ -48,6 +49,8 @@ float4 ps(VO i) : SV_TARGET
     c = lerp(c, float3(0.75f, 0.22f, 0.20f), LineMask(abs(p.y), w.y, 0.018f));    // X軸 = 赤
     c = lerp(c, float3(0.20f, 0.38f, 0.85f), LineMask(abs(p.x), w.x, 0.018f));    // Z軸 = 青
 
+    c *= 1.0f - Shadow.w * smoothstep(1.0f, 0.25f, length(p - Shadow.xy) / max(Shadow.z, 1e-3f));
+
     return float4(lerp(c, SkyHorizon.rgb, smoothstep(15.0f, 90.0f, length(p - Eye.xz))), 1);
 }
 )";
@@ -56,6 +59,7 @@ float4 ps(VO i) : SV_TARGET
         XMFLOAT4X4 invViewProj;
         XMFLOAT4   eye;
         XMFLOAT4   skyTop, skyHorizon, groundA, groundB, line;
+        XMFLOAT4   shadow;
     };
 
     // どれも 0.95 未満にして、背景そのものがブルームで光らないようにする
@@ -103,7 +107,7 @@ bool PreviewScene::Init(ID3D11Device* device)
 void PreviewScene::DrawBackdrop(ID3D11DeviceContext* ctx, float aspect)
 {
     const Colors& l = LOOKS[look];
-    BackdropCB cb = { {}, {}, l.skyTop, l.skyHorizon, l.groundA, l.groundB, l.line };
+    BackdropCB cb = { {}, {}, l.skyTop, l.skyHorizon, l.groundA, l.groundB, l.line, shadow };
     XMStoreFloat4x4(&cb.invViewProj, XMMatrixTranspose(XMMatrixInverse(nullptr, View() * Projection(aspect))));
     XMStoreFloat4(&cb.eye, Eye());
     ctx->UpdateSubresource(m_CB.Get(), 0, nullptr, &cb, 0, 0);
@@ -125,16 +129,25 @@ void PreviewScene::Frame(const XMFLOAT3& center, float radius)
     m_Distance = (std::max)(2.5f, (std::min)(radius * 1.15f / sinf(FOV_Y * 0.5f), 60.0f));
 }
 
+XMVECTOR PreviewScene::Target() const { return XMLoadFloat3(&m_Target) + XMLoadFloat3(&follow); }
+
+XMFLOAT3 PreviewScene::EyePosition() const
+{
+    XMFLOAT3 e;
+    XMStoreFloat3(&e, Eye());
+    return e;
+}
+
 XMVECTOR PreviewScene::Eye() const
 {
     const float c = cosf(m_Pitch);
-    return XMLoadFloat3(&m_Target)
+    return Target()
          + XMVectorSet(-sinf(m_Yaw) * c, sinf(m_Pitch), -cosf(m_Yaw) * c, 0.0f) * m_Distance;
 }
 
 XMMATRIX PreviewScene::View() const
 {
-    return XMMatrixLookAtLH(Eye(), XMLoadFloat3(&m_Target), XMVectorSet(0, 1, 0, 0));
+    return XMMatrixLookAtLH(Eye(), Target(), XMVectorSet(0, 1, 0, 0));
 }
 
 XMMATRIX PreviewScene::Projection(float aspect) const

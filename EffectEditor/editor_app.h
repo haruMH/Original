@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "fx/effect_system.h"
+#include "pose_editor.h"
 #include "post_preview.h"
 #include "preview_scene.h"
 #include "shader_watcher.h"
@@ -23,6 +24,8 @@ public:
     void EndScene();
     D3D11_VIEWPORT SceneViewport() const;        // パネルに囲まれた中央の領域
     void SetGpuMs(float ms) { m_GpuMs = ms; }
+
+    void SetPlayerMode(bool player);             // true = プレイヤーの姿勢、false = エフェクト
 
     void RequestClose();                         // 未保存なら確認を出す
     bool ShouldClose() const { return m_Close; }
@@ -56,6 +59,10 @@ private:
     void DrawShaderErrors();
     void DrawViewBar();                          // シーンの左下: 背景の切替と全体表示
     void FrameEffect();                          // エフェクト全体が収まるようにカメラを寄せる
+    void FrameAll();                             // 今の画面で見ているもの全体を映す
+    void ResetCamera();
+    void SaveCurrent();                          // 今の画面で編集しているものを保存する
+    void StepCurrent(int step);
     void HandleViewport();
     void HandleShortcuts();
 
@@ -67,6 +74,11 @@ private:
     fx::EffectSystem     m_System;
     PreviewScene         m_Scene;
     PostPreview          m_Post;
+    PoseEditor           m_Pose;                   // プレイヤーの姿勢の編集
+    PreviewScene         m_OtherScene;             // 表示していないほうの画面のカメラと背景
+    bool                 m_PoseReady  = false;
+    bool                 m_PlayerMode = false;
+    bool                 m_AskPose    = false;
     bool                 m_PostReady = false;      // シェーダーを読み込めた
     bool                 m_UsePost   = true;
     bool                 m_PostOpen  = false;      // このフレームで、まだポスト処理をかけていない

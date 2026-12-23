@@ -13,6 +13,7 @@ public:
     void Load(const std::string& path, const SkinnedModel& body);
     // 毎フレーム、プレイヤーの位置を渡す(移動の速さからなびきを計算する)
     void Update(const DirectX::XMFLOAT3& playerPos);
+    void Reset() { m_HasPrevPos = false; m_Bend = m_BendVelocity = {}; m_Time = 0.0f; }
     // bodyScale はプレイヤーモデルの拡大率(モデル座標 → ワールド[m])
     void Draw(const SkinnedModel& body, const DirectX::XMMATRIX& bodyWorld, float bodyScale, int pass);
 

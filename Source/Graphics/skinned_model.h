@@ -43,6 +43,7 @@ public:
     void SetHoldTime(float t) { m_HoldTime = t; }   // 0以上なら、再生位置がこの秒数を超えないよう止める(-1で解除)
     bool IsFinished() const { return !m_Loop && m_Cur >= 0 && m_Time >= m_Clips[m_Cur].duration; }
     void Update(float dt);                   // 時間を進めてボーン行列を更新する
+    void ResetPlayback();                    // 再生と姿勢の状態を、読み込んだ直後に戻す
 
     // 髪の揺れ(スプリングボーン): "hair_<束>_<段>" という名前のノードがあれば自動で動く。world はモデル空間→ワールド(毎フレーム Update の前に渡す)
     void SetHairWorld(const DirectX::XMMATRIX& world) { DirectX::XMStoreFloat4x4(&m_HairWorld, world); m_HairWorldSet = true; }
@@ -78,6 +79,8 @@ public:
     // 両手の握り: 指の付け根の並び(小指→人差し指)を、右拳→左拳の軸へ向ける。腕IKのslot0=右 slot1=左が前提
     // 指ボーンは { 人差し指1, 人差し指3, 小指1, 小指3 } の順
     void SetGripAlign(const int (&rightFingers)[4], const int (&leftFingers)[4], float weight);
+    // 腕IKの目標(手首)をモデル空間で返す。効いていなければ false
+    bool GetArmTarget(int slot, DirectX::XMFLOAT3& hand) const;
 
     // pass: 0=通常 1=シャドウ 2=アウトライン。world はモデルの足元を原点とした行列
     void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);

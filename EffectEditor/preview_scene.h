@@ -22,10 +22,17 @@ public:
     void ResetCamera();
     void Frame(const DirectX::XMFLOAT3& center, float radius);   // 向きは変えず、球が収まる距離にする
 
+    void SetAngle(float yaw, float pitch) { m_Yaw = yaw; m_Pitch = pitch; }
+
+    DirectX::XMFLOAT3 follow = { 0.0f, 0.0f, 0.0f };          // カメラがこの分だけ平行移動する(動く相手を追う)
+    DirectX::XMFLOAT4 shadow = { 0.0f, 0.0f, 0.0f, 0.0f };    // 床の丸い影。中心のxとz、半径、濃さ(0で無し)
+
+    DirectX::XMFLOAT3 EyePosition() const;
     DirectX::XMMATRIX View() const;
     DirectX::XMMATRIX Projection(float aspect) const;
 
 private:
+    DirectX::XMVECTOR Target() const;
     DirectX::XMVECTOR Eye() const;
 
     float             m_Yaw = 0.35f, m_Pitch = 0.25f, m_Distance = 14.0f;

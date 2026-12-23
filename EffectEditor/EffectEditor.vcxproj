@@ -43,7 +43,7 @@
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)..\EffectLib\Include;$(ProjectDir)..\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\EffectLib\Include;$(ProjectDir)..\imgui;$(ProjectDir)..\Source\Core;$(ProjectDir)..\Source\Graphics;$(ProjectDir)..\Source\Player;$(ProjectDir)..\Source\Effect;$(ProjectDir)..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -66,10 +66,17 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="editor_app.cpp" />
+    <ClCompile Include="editor_renderer.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="pose_editor.cpp" />
     <ClCompile Include="post_preview.cpp" />
     <ClCompile Include="preview_scene.cpp" />
     <ClCompile Include="shader_watcher.cpp" />
+    <!-- ゲームと同じファイルを使う(Renderer は editor_renderer.cpp で差し替え) -->
+    <ClCompile Include="..\Source\Graphics\skinned_model.cpp" />
+    <ClCompile Include="..\Source\Player\player_hat.cpp" />
+    <ClCompile Include="..\Source\Player\player_pose.cpp" />
+    <ClCompile Include="..\Source\Player\pose_params.cpp" />
     <ClCompile Include="..\imgui\imgui.cpp" />
     <ClCompile Include="..\imgui\imgui_draw.cpp" />
     <ClCompile Include="..\imgui\imgui_impl_dx11.cpp" />
@@ -79,9 +86,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="editor_app.h" />
+    <ClInclude Include="editor_renderer.h" />
+    <ClInclude Include="pose_editor.h" />
     <ClInclude Include="post_preview.h" />
     <ClInclude Include="preview_scene.h" />
     <ClInclude Include="shader_watcher.h" />
+    <ClInclude Include="ui_parts.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EffectLib\EffectLib.vcxproj">
