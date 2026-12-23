@@ -2,6 +2,8 @@
 #include "aura_effect.h"
 #include "renderer.h"
 #include "game_constants.h"
+#include "game_fx.h"
+#include "fx_check.h"
 #include <cmath>
 #include <algorithm>
 
@@ -113,6 +115,17 @@ void HitImpactEffect::Uninit()
 
 void HitImpactEffect::Spawn(const XMFLOAT3& pos, const XMFLOAT3& dir, float power)
 {
+    if (FxCheck::UseNew()) {
+        fx::PlayParams p;
+        p.pos   = pos;
+        p.dir   = dir;
+        p.power = (std::max)(0.0f, (std::min)(power, 1.0f));
+        p.level = TierFromPower(p.power);
+        p.color = AuraEffect::StageColor(p.level);
+        GameFx::Play("hit_impact", p);
+        return;
+    }
+
     // 空きスロット、無ければ最も古いものを上書きする
     Impact* slot = nullptr;
     for (Impact& im : g_Impacts) {
@@ -189,6 +202,7 @@ void HitImpactEffect::Draw()
                                    * camRot
                                    * XMMatrixTranslation(c.x, c.y, c.z));
             ctx->Draw(4, 0);
+            FxCheck::CountDraw();
         };
 
         // --- 衝撃リング（段階3で2本、段階4で3本。少しずつ遅れて広がる） ---

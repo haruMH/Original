@@ -95,3 +95,16 @@
 
 ### 投げアニメの本編適用(feature/ingame-throw-anim。コミット済み・手触り確認待ち)
 - 掴み/回転中は右手を上げ、放すと前へ振り出す(タイトルと同じ姿勢。player_visual.cpp の DISPLAY_THROW_FRAMES=44)。脚は移動クリップのまま。
+
+### エフェクトエディタ(feature/effect-lib。進行中)
+- 計画: C:\Users\HARU17\.claude\plans\valiant-painting-gosling.md（部品の組み合わせ方式。Step 0〜6）
+- 進捗: Step 1(EffectLib の土台)と Step 2(命中エフェクトの移行と JSON 読込)を実装済み。ビルド成功、旧実装との画素比較は一致。**ゲーム内の見た目と計測はユーザーの確認待ち**。
+- 構成: EffectLib/(静的lib。Renderer を知らない) / Source/Effect/game_fx(ゲーム側の窓口) / Assets/effect/*.json / external/nlohmann/json.hpp。部品シェーダーは EffectLib/Shaders/fx_*_ps.hlsl で、調整値は cbuffer FxParams(b9) に初期値付きで書く。
+- 確認用キー(Source/Effect/fx_check.h): F7=命中エフェクトを出す(段階0〜4) / F8=新旧の計測(約12秒。exe と同じフォルダの fx_bench.txt) / F9=新旧切替。
+- Step 3 実装済み: EffectEditor/(x64\Release\EffectEditor.exe。空のシーンで作成・編集・保存。`-selftest` で自動チェック)。シェーダー項目の自動生成と @range、保存時の Release への書き込み(Step 4・5 の一部)も入れた。
+- Step 4 実装済み: GameFx::PollReload が 0.5秒ごとに Assets/effect/*.json の更新日時を見て読み直す(Debug は常時、Release は起動引数 `-fxlive`)。壊れた JSON は前の内容で継続し、画面左下に理由を出す。
+- Step 5 実装済み: エディタの shader_watcher が EffectLib/Shaders の .hlsl/.hlsli を監視してコンパイルし、.cso をプロジェクト直下と Release に書く。ゲームは PollReload で .cso も読み直す。失敗時は前のシェーダーで継続。新しい *_ps.hlsl は自動で一覧に出るが、ビルド対象にするには EffectLib.vcxproj への追加が必要。
+- Step 6 の砂埃とブルームを実装済み: dust_run/land/dash.json(fx_puff_ps。旧 DustSystem と分布・画素で一致を確認)。形式に emit(箱・輪)、lifeRandom、lift、motion の flat/normalize/damping/rise を追加。エディタの post_preview がゲームの postEffect の .cso でブルーム等をかける(SSAO・輪郭線・時間帯の色は無し)。砂埃も F9 で新旧が切り替わる。
+- エディタの表示: 床は1m市松、背景4種(1〜4キー: 暗い/中間/明るい/昼の草原)、F キーでエフェクト全体を映す(preview_scene)。
+- 残り: エディタだけで作った新エフェクト1個をゲームへ入れる、計測表の作成(Step 6)。
+- 次: 新旧の見比べが済んだら fx_check.h と hit_impact_effect.cpp の旧実装(g_Impacts、Draw、hit_impact_ps.hlsl)、dust_system.cpp の旧実装を削除。
