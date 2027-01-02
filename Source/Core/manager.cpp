@@ -28,6 +28,7 @@
 #include "projectile_fx.h"
 #include "barrier_effect.h"
 #include "hit_impact_effect.h"
+#include "game_fx.h"
 #include "dust_system.h"
 #include "fire_effect.h"
 #include "ambient_effect.h"
@@ -146,6 +147,7 @@ void Manager::Init()
     ProjectileFx::Init(Renderer::GetDevice());
     BarrierEffect::Init(Renderer::GetDevice());
     HitImpactEffect::Init(Renderer::GetDevice());
+    GameFx::Init();
 
     // 砂埃パーティクルシステムの初期化
     DustSystem::Init();
@@ -206,6 +208,7 @@ void Manager::Uninit()
 
     // 衝撃波システムの終了処理
     ShockwaveSystem::Uninit();
+    GameFx::Uninit();
     HitImpactEffect::Uninit();
     AuraEffect::Uninit();
     ProjectileFx::Uninit();
@@ -267,6 +270,9 @@ void Manager::Update()
         Renderer::SetAnisotropy(aniso);
     }
 
+    // エディタで保存したエフェクトの反映（ポーズ中も反映）
+    GameFx::PollReload();
+
     // オプション画面が開いている間は、背後のゲームプレイ更新を一時停止（ポーズ）する
     if (OptionUI::IsOpen()) {
         return;
@@ -286,6 +292,7 @@ void Manager::Update()
     FireEffect::Update();
     AmbientEffect::Update();
     BarrierEffect::Update();
+    GameFx::Update();
     GrassSystem::Update();
 
     // アイテム入手通知HUDのタイマー更新
@@ -465,6 +472,7 @@ void Manager::Draw(float alpha)
     FireEffect::Draw();
     BarrierEffect::Draw();   // ガードのバリア（半透明なのでプレイヤーなど不透明物の後）
     AmbientEffect::Draw();
+    GameFx::Draw(fx::Stage::BeforePost);
     ScoreHUD::Draw();
 
     // シーン固有の3D描画（リザルト画面の巨石など）のため、深度ステートを確実に有効状態にセット
@@ -540,6 +548,7 @@ void Manager::TransitionToBossStage()
     m_SlowMotionTimer = 0;
     m_SlowMotionDuration = 0;
     ShockwaveSystem::Clear();
+    GameFx::Clear();
     DustSystem::Clear();
     ScorePopupSystem::Clear();
 
@@ -758,6 +767,7 @@ void Manager::ExecuteChangeScene(Scene nextScene)
 
     // シーン遷移時に衝撃波・砂埃・ポップアップを完全クリア（前シーンのエフェクト残存防止）
     ShockwaveSystem::Clear();
+    GameFx::Clear();
     DustSystem::Clear();
     FireEffect::Clear();
     AmbientEffect::Clear();

@@ -1,4 +1,5 @@
 ﻿#include "gameplay_scene.h"
+#include <cmath>
 #include "event_system.h"
 #include "event_types.h"
 #include "score_popup.h"
@@ -245,25 +246,6 @@ void GameplayScene::Init()
         barricadeR->SetPosition(XMFLOAT3(Constants::Stage::BARRICADE_POS_X, Constants::Stage::BARRICADE_POS_Y, Constants::Stage::BARRICADE_POS_Z));
         barricadeR->SetScale(XMFLOAT3(Constants::Stage::BARRICADE_WIDTH, Constants::Stage::BARRICADE_HEIGHT, Constants::Stage::BARRICADE_THICKNESS));
 
-        // 起伏：中央の段差と外側の段差（左右）
-        Wall* dais = Manager::AddGameObject<Wall>();
-        dais->SetPosition(XMFLOAT3(0.0f, Constants::Stage::DAIS_POS_Y, Constants::Stage::DAIS_POS_Z));
-        dais->SetScale(XMFLOAT3(Constants::Stage::DAIS_WIDTH, Constants::Stage::DAIS_HEIGHT, Constants::Stage::DAIS_DEPTH));
-        dais->SetWalkable(true);
-
-        for (int side = -1; side <= 1; side += 2) {
-            const float s = static_cast<float>(side);
-            Wall* step = Manager::AddGameObject<Wall>();
-            step->SetPosition(XMFLOAT3(s * Constants::Stage::FLANK_STEP_POS_X, Constants::Stage::FLANK_STEP_POS_Y, Constants::Stage::FLANK_STEP_POS_Z));
-            step->SetScale(XMFLOAT3(Constants::Stage::FLANK_STEP_WIDTH, Constants::Stage::FLANK_STEP_HEIGHT, Constants::Stage::FLANK_STEP_DEPTH));
-            step->SetWalkable(true);
-
-            // 後衛手前の低い遮蔽物
-            Wall* cover = Manager::AddGameObject<Wall>();
-            cover->SetPosition(XMFLOAT3(s * Constants::Stage::COVER_POS_X, Constants::Stage::COVER_POS_Y, Constants::Stage::COVER_POS_Z));
-            cover->SetScale(XMFLOAT3(Constants::Stage::COVER_WIDTH, Constants::Stage::COVER_HEIGHT, Constants::Stage::COVER_THICKNESS));
-        }
-
         // ステージ内の壁・段差・遮蔽は全て上に乗れる(高さ有限)。外周壁(高さ8.5m)は対象外のまま無限の高さ
         for (GameObject* obj : Manager::GetCategoryList(ObjectType::Wall)) {
             Wall* w = static_cast<Wall*>(obj);
@@ -331,7 +313,7 @@ void GameplayScene::Init()
         totalEnemies++;
 
         // 5b. 爆発敵の周りに密集するモブ（爆発で巻き込む群れ）と、外側段差の上の孤立モブ
-        const XMFLOAT2 clusterPos[] = { {-6.0f, 4.0f}, {6.0f, 4.0f}, {-3.0f, 4.5f}, {3.0f, 4.5f} };
+        const XMFLOAT2 clusterPos[] = { {-6.0f, 4.0f}, {6.0f, 4.0f}, {-3.0f, 4.0f}, {3.0f, 4.0f} };
         for (const XMFLOAT2& p : clusterPos) {
             Enemy* clusterMob = Manager::AddGameObject<Enemy>();
             clusterMob->SetPosition(XMFLOAT3(p.x, -0.5f, p.y));
@@ -365,6 +347,30 @@ void GameplayScene::Init()
         Enemy* backGuard2 = Manager::AddGameObject<Enemy>();
         backGuard2->SetPosition(XMFLOAT3(0.0f, -0.5f, 22.0f));
         totalEnemies++;
+
+        // 配置した敵が壁・段差・遮蔽物にめり込んでいたら、いちばん近い外側へ押し出す(埋まって動けなくなるのを防ぐ)
+        {
+            const float MARGIN = 0.4f;   // 壁との隙間
+            for (int iter = 0; iter < 4; ++iter) {
+                for (GameObject* eo : Manager::GetCategoryList(ObjectType::Enemy)) {
+                    XMFLOAT3 ep = eo->GetPosition();
+                    const float eHx = eo->GetSize().x * eo->GetScale().x * 0.5f + MARGIN;
+                    const float eHz = eo->GetSize().z * eo->GetScale().z * 0.5f + MARGIN;
+                    for (GameObject* wo : Manager::GetCategoryList(ObjectType::Wall)) {
+                        const XMFLOAT3 wp = wo->GetPosition();
+                        const float wHx = wo->GetSize().x * wo->GetScale().x * 0.5f;
+                        const float wHz = wo->GetSize().z * wo->GetScale().z * 0.5f;
+                        const float dx = ep.x - wp.x, dz = ep.z - wp.z;
+                        const float penX = (wHx + eHx) - std::fabs(dx);
+                        const float penZ = (wHz + eHz) - std::fabs(dz);
+                        if (penX <= 0.0f || penZ <= 0.0f) continue;
+                        if (penX < penZ) ep.x += (dx >= 0.0f ? penX : -penX);
+                        else             ep.z += (dz >= 0.0f ? penZ : -penZ);
+                    }
+                    eo->SetPosition(ep);
+                }
+            }
+        }
 
         GameRule::SetTotalEnemies(totalEnemies);
     }

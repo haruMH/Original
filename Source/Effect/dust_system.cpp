@@ -2,9 +2,29 @@
 #include "renderer.h"
 #include "resource_manager.h"
 #include "camera.h"
+#include "game_fx.h"
+#include "fx_check.h"
 #include <vector>
 #include <cmath>
 #include <algorithm>
+
+// =================================================================
+// 新方式(EffectLib)での再生
+// =================================================================
+namespace {
+    const float DUST_GROUND_Y = -1.0f;   // 地面のワールドY座標
+
+    // dir は長さも意味を持つ(走りの砂埃は移動量をそのまま渡し、遅いほど弱く流れる)
+    bool PlayDust(const char* name, const XMFLOAT3& footPos, const XMFLOAT3& dir)
+    {
+        if (!FxCheck::UseNew()) return false;
+        fx::PlayParams p;
+        p.pos = XMFLOAT3(footPos.x, DUST_GROUND_Y, footPos.z);
+        p.dir = XMFLOAT3(dir.x, 0.0f, dir.z);
+        GameFx::Play(name, p);
+        return true;
+    }
+}
 
 // =================================================================
 // 静的メンバの実体定義
@@ -275,6 +295,8 @@ void DustSystem::Draw()
 // =================================================================
 void DustSystem::AddRunDust(const XMFLOAT3& footPos, const XMFLOAT3& moveDir)
 {
+    if (PlayDust("dust_run", footPos, moveDir)) return;
+
     const float GROUND_Y = -1.0f; // 地面のワールドY座標
 
     // 空きスロットを探す
@@ -322,6 +344,9 @@ void DustSystem::AddRunDust(const XMFLOAT3& footPos, const XMFLOAT3& moveDir)
 // =================================================================
 void DustSystem::AddLandDust(const XMFLOAT3& footPos, int count)
 {
+    // 新方式の粒の数は dust_land.json で決める(今の呼び出し元はすべて 8 個)
+    if (PlayDust("dust_land", footPos, XMFLOAT3(0.0f, 0.0f, 0.0f))) return;
+
     const float GROUND_Y = -1.0f;
 
     for (int k = 0; k < count; ++k) {
@@ -365,6 +390,8 @@ void DustSystem::AddLandDust(const XMFLOAT3& footPos, int count)
 // =================================================================
 void DustSystem::AddDashDust(const XMFLOAT3& footPos, const XMFLOAT3& dashDir)
 {
+    if (PlayDust("dust_dash", footPos, dashDir)) return;
+
     const float GROUND_Y = -1.0f;
 
     for (int k = 0; k < 4; ++k) {

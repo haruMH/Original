@@ -95,3 +95,30 @@
 
 ### 投げアニメの本編適用(feature/ingame-throw-anim。コミット済み・手触り確認待ち)
 - 掴み/回転中は右手を上げ、放すと前へ振り出す(タイトルと同じ姿勢。player_visual.cpp の DISPLAY_THROW_FRAMES=44)。脚は移動クリップのまま。
+
+### エフェクトエディタ(feature/effect-lib。進行中)
+- 計画: C:\Users\HARU17\.claude\plans\valiant-painting-gosling.md（部品の組み合わせ方式。Step 0〜6）
+- 進捗: Step 1(EffectLib の土台)と Step 2(命中エフェクトの移行と JSON 読込)を実装済み。ビルド成功、旧実装との画素比較は一致。**ゲーム内の見た目と計測はユーザーの確認待ち**。
+- 構成: EffectLib/(静的lib。Renderer を知らない) / Source/Effect/game_fx(ゲーム側の窓口) / Assets/effect/*.json / external/nlohmann/json.hpp。部品シェーダーは EffectLib/Shaders/fx_*_ps.hlsl で、調整値は cbuffer FxParams(b9) に初期値付きで書く。
+- 確認用キー(Source/Effect/fx_check.h): F7=命中エフェクトを出す(段階0〜4) / F8=新旧の計測(約12秒。exe と同じフォルダの fx_bench.txt) / F9=新旧切替。
+- Step 3 実装済み: EffectEditor/(x64\Release\EffectEditor.exe。空のシーンで作成・編集・保存。`-selftest` で自動チェック)。シェーダー項目の自動生成と @range、保存時の Release への書き込み(Step 4・5 の一部)も入れた。
+- Step 4 実装済み: GameFx::PollReload が 0.5秒ごとに Assets/effect/*.json の更新日時を見て読み直す(Debug は常時、Release は起動引数 `-fxlive`)。壊れた JSON は前の内容で継続し、画面左下に理由を出す。
+- Step 5 実装済み: エディタの shader_watcher が EffectLib/Shaders の .hlsl/.hlsli を監視してコンパイルし、.cso をプロジェクト直下と Release に書く。ゲームは PollReload で .cso も読み直す。失敗時は前のシェーダーで継続。新しい *_ps.hlsl は自動で一覧に出るが、ビルド対象にするには EffectLib.vcxproj への追加が必要。
+- Step 6 の砂埃とブルームを実装済み: dust_run/land/dash.json(fx_puff_ps。旧 DustSystem と分布・画素で一致を確認)。形式に emit(箱・輪)、lifeRandom、lift、motion の flat/normalize/damping/rise を追加。エディタの post_preview がゲームの postEffect の .cso でブルーム等をかける(SSAO・輪郭線・時間帯の色は無し)。砂埃も F9 で新旧が切り替わる。
+- エディタの表示: 床は1m市松、背景4種(1〜4キー: 暗い/中間/明るい/昼の草原)、F キーでエフェクト全体を映す(preview_scene)。
+- 残り: エディタだけで作った新エフェクト1個をゲームへ入れる、計測表の作成(Step 6)。
+- 次: 新旧の見比べが済んだら fx_check.h と hit_impact_effect.cpp の旧実装(g_Impacts、Draw、hit_impact_ps.hlsl)、dust_system.cpp の旧実装を削除。
+
+### プレイヤーのポーズ調整エディタ(feature/player-pose-editor。進行中)
+- 目的: ポーズの数値をエディタで見ながら調整し、保存したらゲームに反映する。計画: C:\Users\HARU17\.claude\plans\player-pose-editor.md(Step 1〜5)。feature/effect-lib から分岐。
+- Step 1 実装済み: 姿勢の計算と調整値を Source/Player/player_pose.h/.cpp(PlayerPose / PoseParams)へ移した。Player や Manager を参照せず、PoseInput で受け取る(エディタと共用するため)。PlayerVisual は状態を渡して呼ぶだけ。旧実装と全モーション 5692 フレームで骨・杖の行列が完全一致。
+- 姿勢の数値はエディタで変える(旧 HOLD_* / RUN_* / GUARD_* / CAST_* / THROW_* は廃止)。
+- エディタのプレイヤー画面を実装済み: EffectEditor のメニュー左端「プレイヤー」、または起動引数 `-player`。pose_editor(動きの一覧・数値・再生・履歴・見比べ)と editor_renderer(ゲームの renderer.h の宣言のうち、モデル描画に要る関数だけをエディタ用に実装。skinned_model.cpp 等はゲームと同じファイルをビルド)。
+- 項目を増やすとき: pose_params.h の PoseParams に変数、pose_params.cpp の一覧表に1行。JSON とエディタの欄は自動で増える。
+- Step 2・3 実装済み: 値は Assets/anim/player_pose.json(無ければ PoseParams の初期値)。PlayerVisual が 0.5秒ごとに見て読み直す(Debug は常時、Release は `-fxlive`)。保存→起動中のゲームへの反映を確認済み。**JSON がある間は、初期値を変えても効かない**。
+- 体の点を矢印で動かす操作を実装済み(pose_editor の FindSlots / SolveDrag / UpdateHandles)。手・肘・膝・足・腰を引っ張ると、対応する数値を逆算する(数値を少し動かして点の動きを調べる減衰付き最小二乗法)。どの点がどの項目を動かすかは FindSlots に書く。走りの膝・足は項目が無いので対象外。待機と投げに脚・腰の項目を追加(初期値0)。
+- 回転モードを実装済み(W=移動 / E=回転。pose_editor の FindRings / MeasureRings / Turn / UpdateRings)。骨の点を選ぶと輪が出て、回した分だけ角度の項目を直す。どの骨がどの項目かは FindRings に書く。走りの太もも・膝は左右共通の項目なので両脚に効く。投げの右手首は待機と同じ値を使うため輪を出さない。
+- 杖と腰を実装済み: 杖だけの移動・回転は各グループの staffPos / staffRot(投げは Up / Front の2組。詠唱の締めは cast を使う)。計算は PlayerPose::StaffAdjust、回転の中心は右手の握り(StaffGrip)。手は付いてこない。腰の左右・前後・回転は hipsSide / hipsFront / hipsRot(足はその場に残る。SkinnedModel::SetLegPin が膝の曲がりで合わせる。高さは初期値から変えた分だけ足に伝えない)。足首の回転は各グループの lFoot / rFoot。足の移動は膝をその場に止める(pose_editor の HeldKnee / DragError)。Shift を押す間は膝も動く(m_FreeKnee)。パリィはキーフレーム方式(下の項目)。
+- パリィのキーフレームを実装済み: 弾いてからのコマ+ポーズ一式を1個のキーとして最大16個(PoseParams::Parry、JSON の parry.keys)。計算は Source/Player/parry_keys(単調3次補間。杖の向きは方角・傾き・ひねりに分け、方角を -135〜225度で表して必ず体の前を通す)。始まりと終わりは guard の構え。最初のキー〜最後のキーの間は杖を左手だけで持つ。キーは構えからの差ではなく絶対値。エディタでは、止めて点を動かすと、そのコマにキーが自動でできる(pose_editor の EnsureKey)。◆の列は DrawKeys、キーの項目は pose_params.cpp の KEY_FIELDS。「右手/左手をならす」= TidyParryArm(6コマより近いキーをまとめ、手を前後と平均し、肘を外・後ろ向きにする。肘の向きが腕と平行に近いと反転してガクつく)。他の動きは次の項目。
+- 全動作のキーを実装済み: パリィ以外は PoseParams::tracks[PoseTrack](JSON の keys.run など。0の項目は省略)。値は**元の動きからのずれ**で、キーが無ければ元のまま。PlayerPose::SelectTrack / UpdateTrack が列とコマを決め、m_KeyNow を PoseWithClips と StaffAdjust の最後に足す。種類は KindOf: Loop(待機・走り。クリップの位置に同期) / Hold(ダッシュ・ジャンプ・ガード・詠唱・掴み。最後のキーを保つ) / Once(着地・締め・投げ。最後はずれ0に戻る)。エディタは左の「動かしたときの保存先」で「今のコマ(◆)」と「動き全体」(従来の数値)を切替。◆の位置は FindSegments が動きを1回流して求める。
+- 残り(余力): 動きに合わせてエフェクトを出す。操作感と各ポーズの見た目はユーザーの確認待ち。

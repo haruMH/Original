@@ -5,6 +5,7 @@
 #include "math_helper.h"
 #include "collision.h"
 #include "spatial_grid.h"
+#include <cmath>
 
 // ─────────────────────────────────────────────
 // 初期化
@@ -145,6 +146,23 @@ void AttackingEnemy::Update()
 
             // XZ軸の移動先で衝突判定
             bool hasCollision = Collision::CheckAABBCollision(this, nextPos, Manager::GetGameObjectList());
+
+            // 斜め移動が壁・段差に塞がれたら、壁に沿って滑る(X軸だけ・Z軸だけの移動を試す)。引っかかって動けなくなるのを防ぐ
+            if (hasCollision)
+            {
+                XMFLOAT3 slideX = m_Position;
+                slideX.x += vel.x;
+                XMFLOAT3 slideZ = m_Position;
+                slideZ.z += vel.z;
+                const bool canX = std::fabs(vel.x) > 0.0001f && !Collision::CheckAABBCollision(this, slideX, Manager::GetGameObjectList());
+                const bool canZ = std::fabs(vel.z) > 0.0001f && !Collision::CheckAABBCollision(this, slideZ, Manager::GetGameObjectList());
+                if (canX || canZ)
+                {
+                    nextPos = canX ? slideX : slideZ;
+                    if (canX && canZ && std::fabs(vel.z) > std::fabs(vel.x)) nextPos = slideZ;   // 速い成分の軸を優先
+                    hasCollision = false;
+                }
+            }
 
             if (!hasCollision)
             {

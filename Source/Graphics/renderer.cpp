@@ -2,6 +2,7 @@
 #include "aura_effect.h"
 #include "world_look.h"
 #include "hit_impact_effect.h"
+#include "fx_check.h"
 #include "manager.h"
 #include "main.h"
 #include "wall.h"
@@ -982,7 +983,10 @@ void Renderer::End() {
     m_DeviceContext->OMSetRenderTargets(1, &overlayRTV, m_DepthStencilView.Get());
     m_DeviceContext->RSSetState(m_RasterizerStateCullBack.Get());
     AuraEffect::Draw();
+    FxCheck::BeginDraw();
     HitImpactEffect::Draw();
+    GameFx::Draw(fx::Stage::AfterPost);
+    FxCheck::EndDraw();
     // フェード描画のためポストプロセス直後と同じパイプライン状態へ戻す
     m_DeviceContext->OMSetRenderTargets(1, m_RenderTargetView.GetAddressOf(), NULL);
     m_DeviceContext->IASetInputLayout(NULL);

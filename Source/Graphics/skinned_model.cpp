@@ -127,6 +127,7 @@ void SkinnedModel::Release()
     m_Hair.Clear(); m_HairWorldSet = false;
     m_ProcRot.clear(); m_ProcTrans.clear(); m_ClipWeight.clear(); m_ProcModelYaw = 0.0f; m_HasProcOffsets = false;
     for (auto& ik : m_ArmIK) ik = ArmIK();
+    for (auto& pin : m_LegPin) pin = LegPin();
     m_IKHips = m_IKLArm = m_IKRArm = -1;
     m_Rest = Pose();
     m_Cur = m_Prev = -1;
@@ -441,6 +442,27 @@ void SkinnedModel::Play(int clip, bool loop, float fadeSec, float speed, float s
     m_FadeTotal = m_FadeLeft = (m_Prev >= 0) ? (std::max)(0.0f, fadeSec) : 0.0f;
 }
 
+void SkinnedModel::ResetPlayback()
+{
+    m_Cur = m_Prev = -1;
+    m_Time = m_PrevTime = 0.0f;
+    m_Speed = m_PrevSpeed = 1.0f;
+    m_Loop = true;
+    m_HoldTime = -1.0f;
+    m_FadeLeft = m_FadeTotal = 0.0f;
+    m_FadeFromPose = false;
+    m_LastPose = Pose();
+    std::fill(m_ProcRot.begin(), m_ProcRot.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    std::fill(m_ProcTrans.begin(), m_ProcTrans.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
+    std::fill(m_ClipWeight.begin(), m_ClipWeight.end(), 1.0f);
+    m_ArmIK[0].weight = m_ArmIK[1].weight = 0.0f;
+    for (auto& pin : m_LegPin) pin = LegPin();
+    m_GripWeight = 0.0f;
+    m_Hair.Reset();
+    m_HairWorldSet = false;
+    if (m_Loaded) BuildBones(m_Rest);
+}
+
 void SkinnedModel::SamplePose(int clip, float time, Pose& out) const
 {
     out = m_Rest;
@@ -525,6 +547,7 @@ void SkinnedModel::BuildBones(const Pose& pose)
             }
         }
     }
+    ApplyLegPin(global, pose, toChar, fromChar);
     ApplyArmIK(global);
     XMMATRIX invMesh = XMMatrixIdentity();
     if (m_MeshNode >= 0) invMesh = XMMatrixInverse(nullptr, global[m_MeshNode]);
@@ -587,6 +610,7 @@ void SkinnedModel::ClearProceduralOffsets()
     std::fill(m_ProcTrans.begin(), m_ProcTrans.end(), XMFLOAT3(0.0f, 0.0f, 0.0f));
     std::fill(m_ClipWeight.begin(), m_ClipWeight.end(), 1.0f);
     for (auto& ik : m_ArmIK) ik.weight = 0.0f;
+    for (auto& pin : m_LegPin) pin = LegPin();
     m_GripWeight = 0.0f;
     m_HasProcOffsets = false;
 }
@@ -629,6 +653,81 @@ void SkinnedModel::SetArmIK(int slot, int upperNode, int lowerNode, int endNode,
     ik.upper = upperNode; ik.lower = lowerNode; ik.end = endNode;
     ik.target = target; ik.pole = poleDir;
     ik.weight = (std::max)(0.0f, (std::min)(1.0f, weight));
+}
+
+void SkinnedModel::SetLegPin(int slot, int upperNode, int lowerNode, int footNode, const XMFLOAT3& shift, const XMFLOAT4& undoTurn)
+{
+    if (slot < 0 || slot >= 2) return;
+    LegPin& pin = m_LegPin[slot];
+    pin.upper = upperNode; pin.lower = lowerNode; pin.foot = footNode;
+    pin.shift = shift;
+    pin.undoTurn = undoTurn;
+}
+
+void SkinnedModel::ApplyLegPin(std::vector<XMMATRIX>& g, const Pose& pose, CXMMATRIX toChar, CXMMATRIX fromChar) const
+{
+    const int n = (int)g.size();
+    if (m_IKHips < 0 || m_IKHips >= n) return;
+    const XMVECTOR hips = g[m_IKHips].r[3];
+    for (const LegPin& pin : m_LegPin) {
+        if (pin.upper < 0 || pin.lower < 0 || pin.foot < 0 || pin.upper >= n || pin.lower >= n || pin.foot >= n) continue;
+        const XMVECTOR shift = XMVector3TransformNormal(XMLoadFloat3(&pin.shift), fromChar);
+        const bool turned = XMVectorGetX(XMVector3LengthSq(XMLoadFloat4(&pin.undoTurn))) > 1e-10f;
+        if (!turned && XMVectorGetX(XMVector3LengthSq(shift)) < 1e-10f) continue;
+        const XMMATRIX undo = turned ? toChar * XMMatrixRotationQuaternion(XMLoadFloat4(&pin.undoTurn)) * fromChar : XMMatrixIdentity();
+        const XMVECTOR A = g[pin.upper].r[3], B = g[pin.lower].r[3], C = g[pin.foot].r[3];
+        const float a = XMVectorGetX(XMVector3Length(B - A)), b = XMVectorGetX(XMVector3Length(C - B));
+        // 腰を動かさなかったときの脚。骨に足す角度は体の向きが基準なので、今の脚を回し戻すだけでは求められない
+        XMMATRIX ref = g[m_IKHips] * XMMatrixTranslationFromVector(-hips) * undo * XMMatrixTranslationFromVector(hips - shift);
+        XMVECTOR refHip = ref.r[3], refKnee = ref.r[3];
+        int path[8], count = 0;
+        for (int i = pin.foot; i >= 0 && i != m_IKHips && count < 8; i = m_Nodes[i].parent) path[count++] = i;
+        while (count > 0) {
+            const int i = path[--count];
+            const XMFLOAT3& e = m_ProcRot[i];
+            ref = XMMatrixScalingFromVector(XMLoadFloat3(&pose.s[i])) * XMMatrixRotationQuaternion(XMLoadFloat4(&pose.r[i]))
+                * XMMatrixTranslationFromVector(XMLoadFloat3(&pose.t[i])) * ref;
+            const XMVECTOR at = ref.r[3];
+            ref = ref * (toChar * XMMatrixRotationRollPitchYaw(e.x, e.y, e.z) * fromChar);
+            ref.r[3] = at;
+            if (i == pin.upper) refHip  = at;
+            if (i == pin.lower) refKnee = at;
+        }
+        const XMVECTOR at = ref.r[3] - A;
+        const float dRaw = XMVectorGetX(XMVector3Length(at));
+        if (a < 1e-6f || b < 1e-6f || dRaw < 1e-6f) continue;
+        const XMVECTOR dir = at / dRaw;
+        const float d = (std::max)(fabsf(a - b) + 1e-4f, (std::min)(a + b - 1e-4f, dRaw));   // 脚が届かないときは伸ばしきる
+
+        // 膝は今の姿勢と同じ側へ曲げる。ほぼ伸びきった脚では向きが決まらないので前へ
+        const XMVECTOR old = XMVector3Normalize(C - A);
+        XMVECTOR pole = (B - A) - old * XMVector3Dot(B - A, old);
+        if (XMVectorGetX(XMVector3Length(pole)) < a * 0.01f) pole = XMVector3TransformNormal(g_XMIdentityR2, fromChar);
+        if (turned) {                                            // 膝は、腰に付いていく向きと元の向きの中間へ
+            const XMVECTOR line = XMVector3Normalize(ref.r[3] - refHip);
+            const XMVECTOR side = (refKnee - refHip) - line * XMVector3Dot(refKnee - refHip, line);
+            if (XMVectorGetX(XMVector3Length(side)) > a * 0.01f) pole = XMVector3Normalize(pole) + XMVector3Normalize(side);
+        }
+        pole = XMVector3Normalize(pole - dir * XMVector3Dot(pole, dir));
+        const float cosA = (std::max)(-1.0f, (std::min)(1.0f, (a * a + d * d - b * b) / (2.0f * a * d)));
+        const XMVECTOR knee = A + dir * (a * cosA) + pole * (a * sqrtf((std::max)(0.0f, 1.0f - cosA * cosA)));
+
+        const std::vector<XMMATRIX> before = g;
+        RotateSubtree(g, pin.upper, A, B - A, knee - A, 1.0f);
+        RotateSubtree(g, pin.lower, g[pin.lower].r[3], g[pin.foot].r[3] - g[pin.lower].r[3], A + dir * d - knee, 1.0f);
+
+        // 足首から先は元の向きのまま運ぶ(足の裏が傾かない)
+        const XMVECTOR ankle = g[pin.foot].r[3];
+        XMMATRIX carry = XMMatrixInverse(nullptr, before[pin.foot]) * ref;
+        carry.r[3] = XMVectorSetW(ankle - XMVector3TransformNormal(C, carry), 1.0f);
+        std::vector<char> inFoot(g.size(), 0);
+        inFoot[pin.foot] = 1;
+        for (int i : m_Order) {
+            const int p = m_Nodes[i].parent;
+            if (p >= 0 && inFoot[p]) inFoot[i] = 1;
+            if (inFoot[i]) g[i] = before[i] * carry;
+        }
+    }
 }
 
 void SkinnedModel::SetGripAlign(const int (&rightFingers)[4], const int (&leftFingers)[4], float weight)
@@ -703,6 +802,27 @@ void SkinnedModel::RotateSubtree(std::vector<XMMATRIX>& global, int root, FXMVEC
     for (size_t i = 0; i < global.size(); ++i) {
         if (inTree[i]) global[i] = global[i] * m;
     }
+}
+
+bool SkinnedModel::GetArmTarget(int slot, XMFLOAT3& hand) const
+{
+    if (slot < 0 || slot > 1 || m_IKHips < 0 || m_IKLArm < 0 || m_IKRArm < 0) return false;
+    const ArmIK& ik = m_ArmIK[slot];
+    if (ik.weight <= 0.05f || ik.lower < 0) return false;
+    // 胸フレームは ApplyArmIK と同じ(両肩と腰は IK で動かない)
+    const XMVECTOR pl = GetNodeMatrix(m_IKLArm).r[3], pr = GetNodeMatrix(m_IKRArm).r[3];
+    const float unit = XMVectorGetX(XMVector3Length(XMVectorSubtract(pr, pl)));
+    if (unit < 1e-6f) return false;
+    const XMVECTOR xr  = XMVectorScale(XMVectorSubtract(pr, pl), 1.0f / unit);
+    const XMVECTOR mid = XMVectorScale(XMVectorAdd(pl, pr), 0.5f);
+    XMVECTOR up = XMVectorSubtract(mid, GetNodeMatrix(m_IKHips).r[3]);
+    up = XMVector3Normalize(XMVectorSubtract(up, XMVectorScale(xr, XMVectorGetX(XMVector3Dot(up, xr)))));
+    const XMVECTOR fw = XMVector3Normalize(XMVector3Cross(xr, up));
+    auto dir = [&](const XMFLOAT3& v) {
+        return XMVectorAdd(XMVectorAdd(XMVectorScale(xr, v.x), XMVectorScale(up, v.y)), XMVectorScale(fw, v.z));
+    };
+    XMStoreFloat3(&hand, XMVectorAdd(mid, XMVectorScale(dir(ik.target), unit)));
+    return true;
 }
 
 void SkinnedModel::ApplyArmIK(std::vector<XMMATRIX>& g) const

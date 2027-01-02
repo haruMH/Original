@@ -40,9 +40,12 @@ public:
 
     void Play(int clip, bool loop = true, float fadeSec = 0.2f, float speed = 1.0f, float startTime = 0.0f);   // startTime: 再生を始める位置[秒]
     int  GetCurrentClip() const { return m_Cur; }
+    float GetTime() const { return m_Time; }        // 再生位置[秒]
+    float GetClipDuration(int i) const { return (i >= 0 && i < (int)m_Clips.size()) ? m_Clips[i].duration : 0.0f; }
     void SetHoldTime(float t) { m_HoldTime = t; }   // 0以上なら、再生位置がこの秒数を超えないよう止める(-1で解除)
     bool IsFinished() const { return !m_Loop && m_Cur >= 0 && m_Time >= m_Clips[m_Cur].duration; }
     void Update(float dt);                   // 時間を進めてボーン行列を更新する
+    void ResetPlayback();                    // 再生と姿勢の状態を、読み込んだ直後に戻す
 
     // 髪の揺れ(スプリングボーン): "hair_<束>_<段>" という名前のノードがあれば自動で動く。world はモデル空間→ワールド(毎フレーム Update の前に渡す)
     void SetHairWorld(const DirectX::XMMATRIX& world) { DirectX::XMStoreFloat4x4(&m_HairWorld, world); m_HairWorldSet = true; }
@@ -77,7 +80,12 @@ public:
                   const DirectX::XMFLOAT3& target, const DirectX::XMFLOAT3& poleDir, float weight);
     // 両手の握り: 指の付け根の並び(小指→人差し指)を、右拳→左拳の軸へ向ける。腕IKのslot0=右 slot1=左が前提
     // 指ボーンは { 人差し指1, 人差し指3, 小指1, 小指3 } の順
+    // 腰の移動と回転を脚に伝えない: 足を shift のぶん戻し、腰を中心に undoTurn(四元数)だけ回し戻して、膝の曲がりで合わせる。
+    // 向きは SetNodeTranslationOffset と同じ
+    void SetLegPin(int slot, int upperNode, int lowerNode, int footNode, const DirectX::XMFLOAT3& shift, const DirectX::XMFLOAT4& undoTurn);
     void SetGripAlign(const int (&rightFingers)[4], const int (&leftFingers)[4], float weight);
+    // 腕IKの目標(手首)をモデル空間で返す。効いていなければ false
+    bool GetArmTarget(int slot, DirectX::XMFLOAT3& hand) const;
 
     // pass: 0=通常 1=シャドウ 2=アウトライン。world はモデルの足元を原点とした行列
     void Draw(const DirectX::XMMATRIX& world, int pass, float outlineWidth = 0.02f);
@@ -129,6 +137,7 @@ private:
     void BuildBones(const Pose& pose);
     void ApplyArmIK(std::vector<DirectX::XMMATRIX>& global) const;
     void ApplyGripAlign(std::vector<DirectX::XMMATRIX>& global) const;
+    void ApplyLegPin(std::vector<DirectX::XMMATRIX>& global, const Pose& pose, DirectX::CXMMATRIX toChar, DirectX::CXMMATRIX fromChar) const;
     void RotateSubtree(std::vector<DirectX::XMMATRIX>& global, int root, DirectX::FXMVECTOR pivot,
                        DirectX::FXMVECTOR from, DirectX::FXMVECTOR to, float weight = 1.0f) const;
 
@@ -139,6 +148,12 @@ private:
         float weight = 0.0f;
     };
     ArmIK m_ArmIK[2];
+    struct LegPin {
+        int upper = -1, lower = -1, foot = -1;
+        DirectX::XMFLOAT3 shift{ 0.0f, 0.0f, 0.0f };
+        DirectX::XMFLOAT4 undoTurn{ 0.0f, 0.0f, 0.0f, 1.0f };
+    };
+    LegPin m_LegPin[2];
     int   m_IKHips = -1, m_IKLArm = -1, m_IKRArm = -1;
     int   m_GripNodes[2][4] = { { -1, -1, -1, -1 }, { -1, -1, -1, -1 } };   // [0]=右手 [1]=左手
     float m_GripWeight = 0.0f;

@@ -5,6 +5,10 @@ VisualStudioVersion = 17.14.36518.9 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GM31_0421", "GM31_0421.vcxproj", "{B4A2CB33-9C06-463D-9FD5-71D2125E0AF3}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EffectLib", "EffectLib\EffectLib.vcxproj", "{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "EffectEditor", "EffectEditor\EffectEditor.vcxproj", "{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -21,6 +25,18 @@ Global
 		{B4A2CB33-9C06-463D-9FD5-71D2125E0AF3}.Release|x64.Build.0 = Release|x64
 		{B4A2CB33-9C06-463D-9FD5-71D2125E0AF3}.Release|x86.ActiveCfg = Release|Win32
 		{B4A2CB33-9C06-463D-9FD5-71D2125E0AF3}.Release|x86.Build.0 = Release|Win32
+		{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}.Debug|x64.ActiveCfg = Debug|x64
+		{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}.Debug|x64.Build.0 = Debug|x64
+		{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}.Debug|x86.ActiveCfg = Debug|x64
+		{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}.Release|x64.ActiveCfg = Release|x64
+		{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}.Release|x64.Build.0 = Release|x64
+		{7C1E5B2A-3D64-4F0B-9A57-2E8D61C4F310}.Release|x86.ActiveCfg = Release|x64
+		{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}.Debug|x64.ActiveCfg = Debug|x64
+		{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}.Debug|x64.Build.0 = Debug|x64
+		{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}.Debug|x86.ActiveCfg = Debug|x64
+		{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}.Release|x64.ActiveCfg = Release|x64
+		{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}.Release|x64.Build.0 = Release|x64
+		{B52D90E4-61FA-4C0E-8F13-9A4BE07D25C6}.Release|x86.ActiveCfg = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

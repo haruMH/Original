@@ -111,6 +111,15 @@
     <ClCompile Include="Source\Player\player_visual.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Player\player_pose.cpp">
+      <Filter>Source\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Player\pose_params.cpp">
+      <Filter>Source\Player</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Player\parry_keys.cpp">
+      <Filter>Source\Player</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Player\player_hat.cpp">
       <Filter>Source\Player</Filter>
     </ClCompile>
@@ -391,6 +400,15 @@
       <Filter>Source\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\player_visual.h">
+      <Filter>Source\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Player\player_pose.h">
+      <Filter>Source\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Player\pose_params.h">
+      <Filter>Source\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Player\parry_keys.h">
       <Filter>Source\Player</Filter>
     </ClInclude>
     <ClInclude Include="Source\Player\player_hat.h">
