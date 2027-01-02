@@ -13,7 +13,7 @@
 // 停止中に値を変えたときは、動きの最初から今のコマまで計算し直す。
 class PoseEditor {
 public:
-    static constexpr float TIMELINE_HEIGHT = 104.0f;
+    float TimelineHeight() const;    // 再生の欄の高さ。キーを並べるパリィでは高くする
 
     bool Init(ID3D11Device* device, ID3D11DeviceContext* ctx, float uiScale);
     ~PoseEditor();
@@ -30,6 +30,7 @@ public:
     const std::string& Status() const { return m_Status; }
 
     static int MotionCount();
+    static int TestFrame(int motion);                // 自動チェックで調べるコマ。形が決まっているところ
     static const char* MotionName(int motion);
     void SelectMotion(int motion);
     void Seek(int frame);            // 最初から計算し直して、このコマの姿勢にする
@@ -37,11 +38,16 @@ public:
     // 点を矢印の向き(0〜2)へ distance[m] 引っ張り、残ったずれ[m]を返す。動かせない点なら負(自動チェック用)
     static int HandleCount();
     static const char* HandleName(int handle);
-    float TryDrag(int handle, int axis, float distance);
+    float TryDrag(int handle, int axis, float distance, bool freeKnee = false);
     // 骨を輪(0〜2)で angle[rad] 回し、実際に回った向きと量のずれ[rad]を返す。輪が無ければ負(自動チェック用)
     float TryTurn(int handle, int axis, float angle);
+    DirectX::XMFLOAT3 PointOf(int handle) const { DirectX::XMFLOAT3 p; DirectX::XMStoreFloat3(&p, HandlePoint(handle)); return p; }   // 点の位置(自動チェック用)
     bool CheckPose() const;          // 今の姿勢に壊れた数値が無いか(自動チェック用)
     void SetParams(const PoseParams& p) { m_Params = p; m_Pose.params = p; }
+    const PoseParams& Params() const { return m_Params; }
+    void AddKey();                   // 今のコマの形をキーにする
+    void SetKeyMode(bool on) { m_KeyMode = on; }     // true = 点を動かすとキーになる。false = 動き全体の数値を変える(パリィは常にキー)
+    int  KeyCount() const;           // 選んだ動きのキーの合計
 
 private:
     void Restart();                  // 立った状態から、選んだ動きの最初へ
@@ -51,8 +57,38 @@ private:
 
     void DrawMotions(const D3D11_VIEWPORT& view);
     void DrawFields(const D3D11_VIEWPORT& view);
-    void DrawField(const PoseField& field);
+    // saved = 保存済みの値、initial = 右クリックで戻せる値。無ければ nullptr
+    void DrawField(const PoseField& field, const float* saved, const float* initial, const char* initialLabel);
     void DrawTimeline(const D3D11_VIEWPORT& view);
+
+    // --- キー ---
+    // 選んだ動きの中の、キーを置ける区間。1つの動きに「掴み」と「投げ」のように複数あることも、走りのように同じ列が繰り返されることもある
+    struct Segment {
+        int   track = TRACK_NONE, start = 0, end = 0;    // 画面のコマ。start から end まで
+        float first = 0.0f, rate = 1.0f;                 // start での、キーの列の中のコマと、1コマごとに進む量
+        float ToFrame(float key) const { return start + (key - first) / rate; }
+        float ToKey(float frame) const { return first + (frame - start) * rate; }
+    };
+    void  FindSegments();                            // 動きを最初から最後まで流して調べる
+    bool  Editing() const;                           // 選んだ動きで、キーを使うモードか
+    bool  UsesTrack(int track) const;                // 選んだ動きの列か(ガードの前の待機などは触らせない)
+    int   CurrentTrack() const;                      // 今のコマで置けるキーの列。無ければ TRACK_NONE
+    float CurrentTime() const;                       // その列の中でのコマ
+    const ParryKey* Keys(int track) const;
+    int   Count(int track) const;
+    float KeyEnd(int track, int key) const;
+    float KeyLength(int track) const { return m_Pose.TrackLength(m_Body, track); }
+    int   PutKey(int track, const ParryKey& key);
+    int   CurrentKey() const;                        // 今のコマのキー。無ければ -1
+    bool CanAddKey() const;
+    bool EnsureKey();                                // 今のコマの数値を直せるようにする。キーが無ければ、今の形のまま作る
+    void JumpKey(int step);                          // 前後のキーのコマへ
+    void DeleteKey();
+    void CopyKey();
+    void PasteKey();
+    void DrawKeyFields();
+    void DrawKeyButtons();
+    void DrawKeys(float left, float width);          // ◆の並び。left と width はスライダーの位置
 
     // --- 体の点を矢印で動かす ---
     // 点(手・肘・膝・足・腰)を引っ張ると、その点を動かせる数値を逆算して書き換える
@@ -62,6 +98,9 @@ private:
     int  FindSlots(int handle, Slot out[6]) const;   // 今のコマで、この点を動かせる数値。0なら動かせない
     DirectX::XMVECTOR HandlePoint(int handle) const;
     DirectX::XMVECTOR DragWeight() const;            // どの向きのずれを重く見るか
+    int   HeldKnee() const;
+    void  HoldKnee();                                // 膝の今の位置を覚える(動かし始めに呼ぶ)
+    float DragError(float out[6]) const;
     bool SolveDrag();                                // m_DragTarget へ近づくよう数値を1回直す。直せなければ false
     void UpdateHandles(const PreviewScene& scene, const D3D11_VIEWPORT& view);
 
@@ -78,6 +117,7 @@ private:
     void MeasureRings();                             // 選んだ骨の gain と dir を、数値を少し動かして調べる
     void Turn(int axis, float angle);                // m_DragParams の姿勢から angle[rad] 回した数値にする
     DirectX::XMMATRIX HandleRotation(int handle) const;
+    DirectX::XMVECTOR RingCenter() const;            // 輪を出す場所。杖だけは、点ではなく握りを中心に回る
     struct Screen;
     int  UpdateRings(const Screen& screen, bool canPick, bool& onRing);   // 輪を描き、マウスが指す輪を返す
 
@@ -114,8 +154,21 @@ private:
 
     int   m_Selected = -1;           // 選んでいる点
     int   m_DragAxis = -1;           // 0〜2 = 矢印のx,y,z  3 = 画面に沿って自由に  -1 = 動かしていない
-    DirectX::XMFLOAT3 m_DragStart{}, m_DragTarget{};
+    DirectX::XMFLOAT3 m_DragStart{}, m_DragTarget{}, m_KneeHold{};
+    bool  m_FreeKnee = false;                        // 足を動かすとき、膝も付いてこさせる(Shift)
     float m_DragMouse[2] = {};
+    bool  m_DragMoved = false;                       // つかんでから、マウスが動いたか(触っただけではキーを作らない)
+
+    int      m_KeyDrag = -1, m_KeyDragSegment = -1;  // 動かしている◆と、その区間
+    bool     m_KeyMode = true;
+    std::vector<Segment> m_Segments;
+    PoseParams::Clip m_SegmentClip;                  // m_Segments を調べたときの値
+    float    m_SegmentLengths[3] = { -1.0f, -1.0f, -1.0f };
+    int      m_SegmentMotion = -1;
+    int      m_KeyShownTrack = TRACK_NONE, m_CopyTrack = TRACK_NONE;
+    int      m_KeyShown = -1;                        // 数値の欄に出しているキー
+    ParryKey m_KeyCopy;
+    bool     m_HasCopy = false;
 
     bool  m_Rotate = false;          // 回転モード(E)。false なら移動モード(W)
     Ring  m_Rings[3];

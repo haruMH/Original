@@ -130,7 +130,8 @@ bool PlayerPose::Load(SkinnedModel& body, SkinnedModel& staff, PlayerHat& hat)
         "mixamorig:Hips", "mixamorig:Spine", "mixamorig:Spine1", "mixamorig:Spine2", "mixamorig:Head",
         "mixamorig:LeftShoulder", "mixamorig:RightShoulder",
         "mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand",
-        "mixamorig:LeftUpLeg", "mixamorig:LeftLeg", "mixamorig:RightUpLeg", "mixamorig:RightLeg"
+        "mixamorig:LeftUpLeg", "mixamorig:LeftLeg", "mixamorig:RightUpLeg", "mixamorig:RightLeg",
+        "mixamorig:LeftFoot", "mixamorig:RightFoot"
     };
     for (int i = 0; i < BONE_COUNT; ++i) m_Nodes[i] = body.FindNode(names[i]);
     m_LeftWristNode = body.FindNode("mixamorig:LeftHand");
@@ -159,11 +160,75 @@ PoseEvents PlayerPose::Update(SkinnedModel& body, const PoseInput& in, const Pos
 {
     PoseEvents ev;
     SelectClip(body, in, ev);
+    if (m_ParryTimer > 0 && !m_Parrying) KeepParryStart(body, place);   // 骨はまだ前のフレームの構え
+    UpdateTrack(body, in);
+    m_Parrying = m_ParryTimer > 0;
+    if (m_Parrying) {
+        m_ParryNow  = SampleParry(params, ParryElapsed());
+        m_ParryHeld = ParryHeld(params, ParryElapsed());
+    }
     if (body.GetClipCount() == 0) PoseWithoutClips(body, in);
     else                          PoseWithClips(body, in, place);
     body.SetHairWorld(BodyWorld(body, place));   // 髪の揺れ(体の加速度を求めるため)
     body.Update(FRAME);
     return ev;
+}
+
+// どのキーの列を使うか。順番は PoseWithClips の場合分けと合わせる
+int PlayerPose::SelectTrack(const PoseInput& in) const
+{
+    if (m_ForcedClip >= 0 || in.hurt) return TRACK_NONE;
+    if (m_DisplayGrab || in.state == PoseState::Grabbed || in.state == PoseState::Spinning) return TRACK_GRAB;
+    if (m_ThrowTimer > 0)                  return TRACK_THROW;
+    if (in.state == PoseState::Casting)    return TRACK_CAST;
+    if (m_CastFinishTimer > 0)             return TRACK_FINISH;
+    if (m_ParryTimer > 0)                  return TRACK_NONE;            // パリィは専用のキーで姿勢を決める
+    if (in.guard)                          return TRACK_GUARD;
+    if (in.airborne)                       return TRACK_JUMP;
+    if (m_LandTimer > 0)                   return TRACK_LAND;
+    if (in.dashing)                        return TRACK_DASH;
+    return in.moveSpeed > MOVE_THRESHOLD ? TRACK_RUN : TRACK_IDLE;
+}
+
+float PlayerPose::TrackLength(const SkinnedModel& body, int track) const
+{
+    switch (track) {
+    case TRACK_IDLE:   return (std::max)(2.0f, roundf(body.GetClipDuration(m_ClipIdle) * 60.0f));
+    case TRACK_RUN:    return (std::max)(2.0f, roundf(body.GetClipDuration(m_ClipRun) * 60.0f / (std::max)(0.05f, params.clip.runSpeed)));
+    case TRACK_LAND:   return (float)(int)params.land.frames;
+    case TRACK_FINISH: return (float)(int)params.finish.frames;
+    case TRACK_THROW:  return (float)(int)params.throwing.frames;
+    default:           return 0.0f;
+    }
+}
+
+void PlayerPose::UpdateTrack(const SkinnedModel& body, const PoseInput& in)
+{
+    const float FADE = 10.0f;
+    const int track = SelectTrack(in);
+    if (track != m_Track) {
+        m_Track     = track;
+        m_TrackTime = 0.0f;
+        m_TrackFade = 0;
+        m_KeyFrom   = m_KeyNow;
+    }
+    if (m_TrackFade < (int)FADE) ++m_TrackFade;
+    const float w = m_TrackFade / FADE, in_ = w * w * (3.0f - 2.0f * w);
+    ParryKey target = SampleTrack({}, TrackKind::Hold, 0.0f, 0.0f);
+    bool loop = false;
+    if (track != TRACK_NONE) {
+        const TrackKind kind = KindOf(track);
+        const float length = TrackLength(body, track);
+        loop = kind == TrackKind::Loop;
+        // 繰り返す動きは足運びに合わせる。走り始めは再生が遅いので、コマ数ではなくクリップの位置から求める
+        const float duration = body.GetClipDuration(body.GetCurrentClip());
+        m_TrackTime = !loop ? m_TrackTime + 1.0f : duration > 0.0f ? (std::min)(body.GetTime() / duration, 0.9999f) * length : 0.0f;
+        target = SampleTrack(params.tracks[track], kind, length, m_TrackTime);
+    }
+    // 前の動きのずれを消しながら、今のずれへつなぐ。繰り返す動き以外は、ずれ無しから始まるのでそのまま足せる
+    const float *from = &m_KeyFrom.frame, *to = &target.frame;
+    float* out = &m_KeyNow.frame;
+    for (int i = 0; i < (int)(sizeof(ParryKey) / sizeof(float)); ++i) out[i] = from[i] * (1.0f - in_) + to[i] * (loop ? in_ : 1.0f);
 }
 
 // 状態に合わせてクリップを選んで再生する
@@ -196,7 +261,12 @@ void PlayerPose::SelectClip(SkinnedModel& body, const PoseInput& in, PoseEvents&
         // 掴み直し・詠唱・ガード・被弾では投げの残りを打ち切る
         if (st != PoseState::Idle || in.guard || in.hurt) m_ThrowTimer = 0;
         if (m_LandTimer > 0) m_LandTimer--;
-        if (m_ParryTimer > 0) m_ParryTimer--;
+        if (m_ParryTimer > 0) {
+            m_ParryTimer--;
+            // 振り終えたあとに歩き出したら、早めに切り上げる(構えた脚のまま滑らないように)
+            if (!in.guard && in.moveSpeed > MOVE_THRESHOLD && ParryElapsed() > ParryKeyEnd(params, (int)params.parry.count - 1)) m_ParryTimer = (std::max)(0, m_ParryTimer - 2);
+        }
+        if (st != PoseState::Idle) m_ParryTimer = 0;             // 詠唱や掴みに移ったら、そちらの動きに譲る
         if (m_CastFinishTimer > 0) m_CastFinishTimer--;
         if (m_CastBeatTimer > 0) m_CastBeatTimer--;
 
@@ -282,14 +352,34 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
     if (twoHands) {
         const float carryTarget = running ? 1.0f : 0.0f;
         m_RunCarry = (m_StaffT <= 0.0f) ? carryTarget : m_RunCarry + (carryTarget - m_RunCarry) * p.ease.carry;
+        // 杖のずらしも同じように、待機から入るときは即座に決め、構えどうしの切り替えではなめらかにつなぐ
+        const bool cast = casting || castFinishing, block = guarding || parrying;
+        const XMFLOAT3& pos = cast ? p.cast.staffPos : block ? p.guard.staffPos : running ? p.run.staffPos : p.hold.staffPos;
+        const XMFLOAT3& ang = cast ? p.cast.staffRot : block ? p.guard.staffRot : running ? p.run.staffRot : p.hold.staffRot;
+        const float rate = (m_StaffT <= 0.0f) ? 1.0f : p.ease.carry;
+        XMStoreFloat3(&m_StaffMove, XMVectorLerp(XMLoadFloat3(&m_StaffMove), XMLoadFloat3(&pos), rate));
+        XMStoreFloat4(&m_StaffTurn, XMQuaternionSlerp(XMLoadFloat4(&m_StaffTurn), XMQuaternionRotationRollPitchYawFromVector(XMLoadFloat3(&ang)), rate));
     }
     const float carry = m_RunCarry;
     m_StaffT = twoHands ? (std::min)(1.0f, m_StaffT + step) : (std::max)(0.0f, m_StaffT - step);
     m_StaffBlend = m_StaffT * m_StaffT * (3.0f - 2.0f * m_StaffT);
     const float rb = m_StaffBlend;
 
-    float up = 0.0f, down = 0.0f, landCurve = 0.0f, thrust = 0.0f;
+    float up = 0.0f, down = 0.0f, landCurve = 0.0f;
+    const ParryKey guard = parrying ? m_ParryNow : GuardAsKey(p.guard);      // 弾く間は、キーの間をつないだ形
     float castSway = 0.0f, castBob = 0.0f, castBeat = 0.0f, castFin = 0.0f;
+
+    // 腰を動かした分は足に伝えない。高さは、脚の角度が初期値の高さに合わせて作ってあるので、そこから変えた分だけ
+    static const PoseParams base;
+    XMFLOAT3 pin(0.0f, 0.0f, 0.0f);
+    const auto shiftHips = [&](const auto& pose, float raised, float rate) {
+        hips.x += pose.hipsSide * rate;
+        hips.z += pose.hipsFront * rate;
+        AddScaled(rot[HIPS],   pose.hipsRot, rate);
+        AddScaled(rot[L_FOOT], pose.lFoot,   rate);              // 足首も、どの動きでも同じように足す
+        AddScaled(rot[R_FOOT], pose.rFoot,   rate);
+        pin = XMFLOAT3(pin.x + pose.hipsSide * rate, pin.y + raised * rate, pin.z + pose.hipsFront * rate);
+    };
 
     // --- 体と脚の角度 ---
     if (throwAct) {
@@ -306,6 +396,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
             rot[R_UPLEG] = p.throwing.rUpLeg;
             rot[R_LEG  ] = p.throwing.rLeg;
             hips.y = p.throwing.hips;
+            shiftHips(p.throwing, p.throwing.hips - base.throwing.hips, 1.0f);
         }
     } else if (casting) {
         const PoseParams::Cast& c = p.cast;
@@ -324,6 +415,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
         rot[SPINE1].y += c.spine1Sway * castSway;
         rot[HEAD].y   += c.headSway * castSway;
         hips.y = c.hips + c.hipsBob * castBob + c.beatHips * castBeat;
+        shiftHips(c, c.hips - base.cast.hips, 1.0f);
     } else if (castFinishing) {
         castFin = Hump(m_CastFinishTimer, p.finish.frames);
         auto swing = [&](const XMFLOAT3& v) { return XMFLOAT3(v.x * castFin, v.y * castFin, v.z); };
@@ -335,20 +427,17 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
         rot[R_UPLEG] = swing(p.finish.rUpLeg);
         rot[R_LEG]   = swing(p.finish.rLeg);
         hips.y = p.finish.hips * castFin;
+        shiftHips(p.finish, p.finish.hips - base.finish.hips, castFin);
     } else if ((guarding || parrying) && idleState) {
-        rot[SPINE]   = p.guard.spine;
-        rot[SPINE1]  = p.guard.spine1;
-        rot[HEAD]    = p.guard.head;
-        rot[L_UPLEG] = p.guard.lUpLeg;
-        rot[L_LEG]   = p.guard.lLeg;
-        rot[R_UPLEG] = p.guard.rUpLeg;
-        rot[R_LEG]   = p.guard.rLeg;
-        hips.y = p.guard.hips;
-        if (parrying) {
-            thrust = Hump(m_ParryTimer, p.guard.parryFrames);
-            rot[SPINE].x += p.guard.parryLean * thrust;
-            rot[SPINE].y += p.guard.parryTwist * thrust;
-        }
+        rot[SPINE]   = guard.spine;
+        rot[SPINE1]  = guard.spine1;
+        rot[HEAD]    = guard.head;
+        rot[L_UPLEG] = guard.lUpLeg;
+        rot[L_LEG]   = guard.lLeg;
+        rot[R_UPLEG] = guard.rUpLeg;
+        rot[R_LEG]   = guard.rLeg;
+        hips.y = guard.hips;
+        shiftHips(guard, guard.hips - base.guard.hips, 1.0f);
     } else if (in.airborne && idleState) {
         // 上半身・頭は前後に振らない(上昇で反り→下降で前のめりになると、うなずいて見える)
         const float jumpT = Clamp(in.velocityY / (std::max)(0.001f, p.jump.speedRange), -1.0f, 1.0f);
@@ -360,6 +449,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
         rot[L_LEG]   = XMFLOAT3(phase(p.jump.lLeg),   0.0f,  0.0f);
         rot[R_UPLEG] = XMFLOAT3(phase(p.jump.rUpLeg), 0.0f, -p.jump.legOpen);
         rot[R_LEG]   = XMFLOAT3(phase(p.jump.rLeg),   0.0f,  0.0f);
+        shiftHips(p.jump, 0.0f, 1.0f);
     } else if (!in.airborne && landing && idleState) {
         landCurve = sinf(landRatio * XM_PI);
         rot[L_UPLEG].x += p.land.upLeg * landCurve;
@@ -367,6 +457,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
         rot[R_UPLEG].x += p.land.upLeg * landCurve;
         rot[R_LEG].x   += p.land.leg * landCurve;
         hips.y = p.land.hips * landCurve;
+        shiftHips(p.land, p.land.hips - base.land.hips, landCurve);
     } else if (m_Clip == m_ClipIdle && idleState) {
         if (body.HasHairSway()) {
             if (m_StaffVisible) {
@@ -384,6 +475,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
             rot[R_UPLEG] = p.idle.rUpLeg;
             rot[R_LEG  ] = p.idle.rLeg;
             hips.y = p.idle.hips;
+            shiftHips(p.idle, p.idle.hips - base.idle.hips, 1.0f);
         }
     } else if (running) {
         rot[SPINE] = XMFLOAT3(p.run.lean, 0.0f, 0.0f);
@@ -395,6 +487,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
         rot[L_UPLEG].z += p.run.legAdduct;
         rot[R_UPLEG].z -= p.run.legAdduct;
         hips.y += p.run.hipsLift;
+        shiftHips(p.run, p.run.hipsLift - base.run.hipsLift, 1.0f);
     }
 
     // --- クリップの効き具合（走行時は歩幅・上半身の揺れを上品に抑え、空中・ガード時は脚をプロシージャルポーズへ譲る）---
@@ -460,9 +553,7 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
             AddScaled(lHand, p.finish.lHand, castFin);
         }
     } else if (guarding || parrying) {
-        rHand = p.guard.rHand; lHand = p.guard.lHand; rPole = p.guard.rPole; lPole = p.guard.lPole;
-        AddScaled(rHand, p.guard.parryRHand, thrust);
-        AddScaled(lHand, p.guard.parryLHand, thrust);
+        rHand = guard.rHand; lHand = guard.lHand; rPole = guard.rPole; lPole = guard.lPole;
     } else {
         const float handOffsetY = p.jump.handUp * up + p.jump.handDown * down + p.land.hand * landCurve;
         rHand.y += handOffsetY;
@@ -489,27 +580,55 @@ void PlayerPose::PoseWithClips(SkinnedModel& body, const PoseInput& in, const Po
         XMStoreFloat3(&rHand, XMVectorLerp(XMLoadFloat3(&rHand), hand, m_ThrowArmW));
         XMStoreFloat3(&rPole, XMVectorLerp(XMLoadFloat3(&rPole), pole, m_ThrowArmW));
     }
+    AddScaled(rHand, m_KeyNow.rHand, 1.0f);
+    AddScaled(lHand, m_KeyNow.lHand, 1.0f);
+    AddScaled(rPole, m_KeyNow.rPole, 1.0f);
+    AddScaled(lPole, m_KeyNow.lPole, 1.0f);
     body.SetArmIK(0, m_Nodes[R_ARM], m_Nodes[R_FOREARM], m_Nodes[R_HAND], rHand, rPole, rWeight);
     body.SetArmIK(1, m_Nodes[L_ARM], m_Nodes[L_FOREARM], m_LeftWristNode, lHand, lPole, rb);
     // 走りでは両拳の指の並びを杖の軸に沿わせる(持ち替え途中は両手が交差するので効かせない)
     body.SetGripAlign(m_FistNodes, m_LeftFistNodes, (std::max)(0.0f, (carry - 0.6f) / 0.4f) * rb);
 
     // --- 骨へ渡す ---
-    const float blend = (throwAct || guarding || parrying || casting || castFinishing) ? p.ease.action : ((in.airborne || landing) ? p.ease.air : p.ease.move);
+    float blend = (throwAct || guarding || parrying || casting || castFinishing) ? p.ease.action : ((in.airborne || landing) ? p.ease.air : p.ease.move);
+    if (parrying && idleState) blend = (std::max)(blend, (std::min)(1.0f, ParryElapsed() / 8.0f));      // キーの形に遅れないよう、すぐに追いつかせる
     const float gait = m_ArmSwing * carry * rb;                // 足に合わせて周期的に動く分は、なまらせずにそのまま足す
+    const float hipsYaw = p.run.hipYaw * gait + m_HipsYawComp * (1.0f - Lerp(p.hold.wHips, p.run.wHips, carry)) * rb;
+    // キーのずれは、なまらせずに最後に重ねる(置いたコマで、置いたとおりの形にするため)
+    XMFLOAT3 keyRot[BONE_COUNT] = {};
+    keyRot[HIPS]    = m_KeyNow.hipsRot; keyRot[SPINE]  = m_KeyNow.spine;  keyRot[SPINE1] = m_KeyNow.spine1; keyRot[HEAD]   = m_KeyNow.head;
+    keyRot[L_UPLEG] = m_KeyNow.lUpLeg;  keyRot[L_LEG]  = m_KeyNow.lLeg;   keyRot[R_UPLEG] = m_KeyNow.rUpLeg; keyRot[R_LEG] = m_KeyNow.rLeg;
+    keyRot[L_FOOT]  = m_KeyNow.lFoot;   keyRot[R_FOOT] = m_KeyNow.rFoot;  keyRot[L_ARM]  = m_KeyNow.lArm;   keyRot[R_HAND] = m_KeyNow.rWrist;
+    const auto turns = [](const XMFLOAT3& r) { return fabsf(r.x) + fabsf(r.y) + fabsf(r.z) > 1e-6f; };
+    const auto angle = [](const XMFLOAT3& r) { return XMQuaternionRotationRollPitchYaw(r.x, r.y, r.z); };
     for (int i = 0; i < BONE_COUNT; ++i) {
         Approach(m_CurRot[i], rot[i], blend);
         XMFLOAT3 out = m_CurRot[i];
-        if (i == HIPS)  out.y += p.run.hipYaw * gait;
+        if (i == HIPS)  out.y += hipsYaw;
         if (i == SPINE) out.y += p.run.twist * gait;
         if (i == HEAD)  out.y += p.run.headYaw * gait;
         if (i == L_LEG) out.x += p.run.heelKick * (std::max)(0.0f,  gait);
         if (i == R_LEG) out.x += p.run.heelKick * (std::max)(0.0f, -gait);
-        if (i == HIPS)  out.y += m_HipsYawComp * (1.0f - Lerp(p.hold.wHips, p.run.wHips, carry)) * rb;
+        if (turns(keyRot[i])) out = ToRollPitchYaw(XMQuaternionMultiply(angle(out), angle(keyRot[i])));
         body.SetNodeRotationOffset(m_Nodes[i], out);
     }
     Approach(m_CurHips, hips, blend);
-    body.SetNodeTranslationOffset(m_Nodes[HIPS], m_CurHips);
+    const XMFLOAT3 keyHips(m_KeyNow.hipsSide, m_KeyNow.hips, m_KeyNow.hipsFront);
+    XMFLOAT3 hipsOut = m_CurHips;
+    AddScaled(hipsOut, keyHips, 1.0f);
+    body.SetNodeTranslationOffset(m_Nodes[HIPS], hipsOut);
+    Approach(m_CurPin, pin, blend);
+    XMFLOAT3 pinOut = m_CurPin;
+    AddScaled(pinOut, keyHips, 1.0f);
+    // 腰の回転も足に伝えない。走りで足に合わせてひねる分(hipsYaw)は、元の動きなので残す
+    const XMFLOAT3& turn = m_CurRot[HIPS];
+    XMFLOAT4 undo(0.0f, 0.0f, 0.0f, 1.0f);
+    if (fabsf(turn.x) + fabsf(turn.y) + fabsf(turn.z) > 1e-5f || turns(keyRot[HIPS])) {
+        const XMVECTOR all = XMQuaternionMultiply(XMQuaternionRotationRollPitchYaw(turn.x, turn.y + hipsYaw, turn.z), angle(keyRot[HIPS]));
+        XMStoreFloat4(&undo, XMQuaternionMultiply(XMQuaternionConjugate(all), XMQuaternionRotationRollPitchYaw(0.0f, hipsYaw, 0.0f)));
+    }
+    body.SetLegPin(0, m_Nodes[L_UPLEG], m_Nodes[L_LEG], m_FootNodes[0], pinOut, undo);
+    body.SetLegPin(1, m_Nodes[R_UPLEG], m_Nodes[R_LEG], m_FootNodes[1], pinOut, undo);
 }
 
 // クリップが0件のモデル（witch_girl.glb 等）はプロシージャルにポーズ・アニメを付ける。今のモデルでは通らない
@@ -635,17 +754,124 @@ XMMATRIX PlayerPose::BodyWorld(const SkinnedModel& body, const PosePlacement& pl
          * XMMatrixTranslation(place.position.x, worldY, place.position.z);
 }
 
-// 右手ボーンへ杖を付ける（ボーン未検出時は右手概算位置へフォールバック）
-XMMATRIX PlayerPose::StaffWorld(const SkinnedModel& body, const SkinnedModel& staff, const PosePlacement& place) const
+// 右手の、杖の軸が通る点（ボーン未検出時は右手概算位置へフォールバック）
+XMVECTOR PlayerPose::RightGrip(const SkinnedModel& body, const PosePlacement& place) const
 {
-    const PoseParams& p = params;
-    const XMMATRIX bodyWorld = BodyWorld(body, place);
     const float sc = (std::max)(BodyScale(body), 0.0001f);
     XMMATRIX handMat = (m_RightHandNode >= 0) ? body.GetNodeMatrix(m_RightHandNode)
                                               : XMMatrixTranslation(0.45f / sc, -0.05f / sc, 0.08f / sc);
     // 髪入りモデルは、握り拳の中心を杖の軸が通る点にする
     if (body.HasHairSway() && HasFist(m_FistNodes)) handMat.r[3] = FistCenter(body, m_FistNodes);
-    const XMVECTOR rPos = (handMat * bodyWorld).r[3];
+    return (handMat * BodyWorld(body, place)).r[3];
+}
+
+XMVECTOR PlayerPose::LeftGrip(const SkinnedModel& body, const PosePlacement& place) const
+{
+    if (m_LeftHandNode < 0) return RightGrip(body, place);
+    const XMVECTOR hand = HasFist(m_LeftFistNodes) ? FistCenter(body, m_LeftFistNodes) : body.GetNodeMatrix(m_LeftHandNode).r[3];
+    return XMVector3TransformCoord(hand, BodyWorld(body, place));
+}
+
+void PlayerPose::StaffAdjust(float yaw, XMVECTOR& move, XMVECTOR& turn) const
+{
+    const auto angle = [](const XMFLOAT3& r) { return XMQuaternionRotationRollPitchYaw(r.x, r.y, r.z); };
+    const PoseParams::Throw& t = params.throwing;
+    // 待機 → 両手持ち → 投げ の順に重ねる
+    move = XMLoadFloat3(&params.idle.staffPos) * m_IdleGrip;
+    turn = XMQuaternionSlerp(XMQuaternionIdentity(), angle(params.idle.staffRot), m_IdleGrip);
+    move = XMVectorLerp(move, XMLoadFloat3(&m_StaffMove), m_StaffBlend);
+    turn = XMQuaternionSlerp(turn, XMLoadFloat4(&m_StaffTurn), m_StaffBlend);
+    if (m_ThrowArmW > 0.001f) {
+        move = XMVectorLerp(move, XMVectorLerp(XMLoadFloat3(&t.staffPosUp), XMLoadFloat3(&t.staffPosFront), m_ThrowK), m_ThrowArmW);
+        turn = XMQuaternionSlerp(turn, XMQuaternionSlerp(angle(t.staffRotUp), angle(t.staffRotFront), m_ThrowK), m_ThrowArmW);
+    }
+    move += XMLoadFloat3(&m_KeyNow.staffPos);
+    turn  = XMQuaternionMultiply(turn, angle(m_KeyNow.staffRot));
+    // 体の向きを基準にした量なので、ワールドの向きに直す
+    const XMVECTOR facing = XMQuaternionRotationRollPitchYaw(0.0f, yaw, 0.0f);
+    move = XMVector3Rotate(move, facing);
+    turn = XMQuaternionMultiply(XMQuaternionMultiply(XMQuaternionConjugate(facing), turn), facing);
+}
+
+XMVECTOR PlayerPose::StaffGrip(const SkinnedModel& body, const PosePlacement& place) const
+{
+    XMVECTOR move, turn;
+    StaffAdjust(place.rotation.y, move, turn);
+    const XMVECTOR grip = RightGrip(body, place) + move;
+    if (!m_Parrying) return grip;
+    return XMVectorLerp(grip, LeftGrip(body, place) + XMVector3Rotate(XMLoadFloat3(&m_ParryNow.staffPos), XMQuaternionRotationRollPitchYaw(0.0f, place.rotation.y, 0.0f)), ParryGate());
+}
+
+void PlayerPose::KeepParryStart(const SkinnedModel& body, const PosePlacement& place)
+{
+    XMVECTOR turn, center;
+    HandsStaff(body, place, turn, center);
+    const XMVECTOR facing = XMQuaternionRotationRollPitchYaw(0.0f, place.rotation.y, 0.0f);
+    XMStoreFloat4(&m_ParryFrom, XMQuaternionMultiply(turn, XMQuaternionConjugate(facing)));
+    XMStoreFloat3(&m_ParryGrip, XMVector3InverseRotate(center - LeftGrip(body, place), turn));
+}
+
+// キーの間をつないだ向きに、左手を中心にして杖を置く
+void PlayerPose::ParryStaff(const SkinnedModel& body, const PosePlacement& place, FXMVECTOR handsTurn, FXMVECTOR handsCenter, XMVECTOR& turn, XMVECTOR& center) const
+{
+    const float    elapsed = ParryElapsed(), held = m_ParryHeld;
+    const XMVECTOR facing  = XMQuaternionRotationRollPitchYaw(0.0f, place.rotation.y, 0.0f);
+    const XMVECTOR hand    = LeftGrip(body, place);
+    const XMVECTOR start   = XMLoadFloat4(&m_ParryFrom);
+    XMVECTOR end = start, grip = XMLoadFloat3(&m_ParryGrip);
+    // 戻りの終わりは、両手が構えに戻ってくるので、今の手の位置へつなぐ
+    if (held < 0.25f && elapsed > ParryKeyEnd(params, (int)params.parry.count - 1)) {
+        const float live = 1.0f - held * 4.0f;
+        end  = XMQuaternionSlerp(end, XMQuaternionMultiply(handsTurn, XMQuaternionConjugate(facing)), live);
+        grip = XMVectorLerp(grip, XMVector3InverseRotate(handsCenter - hand, handsTurn), live);
+    }
+    turn = SampleParryStaff(start, end, params, elapsed);
+    // 構えに入りきる前に弾いても、動き出してすぐ左手へ収める
+    grip = XMVectorLerp(grip, XMVectorSet(0.0f, m_ParryNow.staffTop - STAFF_HEIGHT * 0.5f, 0.0f, 0.0f), 1.0f - (1.0f - held) * (1.0f - held));
+    center = hand + XMVector3Rotate(XMLoadFloat3(&m_ParryNow.staffPos) + XMVector3Rotate(grip, turn), facing);
+}
+
+bool PlayerPose::ParryKeyNow(const SkinnedModel& body, const PosePlacement& place, ParryKey& out) const
+{
+    if (!m_Parrying) return false;
+    XMVECTOR turn, center;
+    HandsStaff(body, place, turn, center);
+    ParryStaff(body, place, turn, center, turn, center);
+    out       = m_ParryNow;
+    out.frame = roundf(ParryElapsed());
+    out.hold  = 0.0f;
+    out.staffRot = ToRollPitchYaw(turn);
+    // 最初のキーの前は、杖がまだ左手に収まりきっていない。今の場所に見えるように、ずらしで合わせる
+    const XMVECTOR facing = XMQuaternionRotationRollPitchYaw(0.0f, place.rotation.y, 0.0f);
+    const XMVECTOR grip   = XMVectorSet(0.0f, out.staffTop - STAFF_HEIGHT * 0.5f, 0.0f, 0.0f);
+    XMStoreFloat3(&out.staffPos, XMVector3InverseRotate(center - LeftGrip(body, place), facing) - XMVector3Rotate(grip, turn));
+    return true;
+}
+
+// 右手に杖を付ける。パリィで弾く間だけは左手に付け、左手を軸に薙ぎ払う
+XMMATRIX PlayerPose::StaffWorld(const SkinnedModel& body, const SkinnedModel& staff, const PosePlacement& place) const
+{
+    XMVECTOR q, center;
+    HandsStaff(body, place, q, center);
+    if (m_Parrying) {
+        XMVECTOR turn, hold;
+        ParryStaff(body, place, q, center, turn, hold);
+        turn   = XMQuaternionMultiply(turn, XMQuaternionRotationRollPitchYaw(0.0f, place.rotation.y, 0.0f));
+        q      = XMQuaternionSlerp(q, turn, ParryGate());
+        center = XMVectorLerp(center, hold, ParryGate());
+    }
+    const float staffSc = StaffScale(staff);
+    return XMMatrixTranslation(-STAFF_SHAFT_X, -staff.GetBindCenterY(), 0.0f)
+         * XMMatrixScaling(staffSc * STAFF_WIDTH, staffSc, staffSc * STAFF_WIDTH)
+         * XMMatrixRotationQuaternion(q)
+         * XMMatrixTranslationFromVector(center);
+}
+
+void PlayerPose::HandsStaff(const SkinnedModel& body, const PosePlacement& place, XMVECTOR& outTurn, XMVECTOR& center) const
+{
+    const PoseParams& p = params;
+    const XMMATRIX bodyWorld = BodyWorld(body, place);
+    const XMVECTOR rPos = RightGrip(body, place);
     const XMFLOAT3 rot = place.rotation;
 
     // 待機時（縦持ち）の目標姿勢
@@ -703,10 +929,8 @@ XMMATRIX PlayerPose::StaffWorld(const SkinnedModel& body, const SkinnedModel& st
         q = XMQuaternionSlerp(q, XMQuaternionRotationRollPitchYaw(pitch, rot.y, 0.0f), m_ThrowArmW);
         gripOffset += (p.hold.staffTop - STAFF_HEIGHT * 0.5f - offset) * m_ThrowArmW;
     }
-    const XMVECTOR pos = XMVectorAdd(rPos, XMVectorScale(XMVector3Rotate(XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f), q), gripOffset));
-    const float staffSc = StaffScale(staff);
-    return XMMatrixTranslation(-STAFF_SHAFT_X, -staff.GetBindCenterY(), 0.0f)
-         * XMMatrixScaling(staffSc * STAFF_WIDTH, staffSc, staffSc * STAFF_WIDTH)
-         * XMMatrixRotationQuaternion(q)
-         * XMMatrixTranslationFromVector(pos);
+    XMVECTOR move, turn;
+    StaffAdjust(rot.y, move, turn);
+    outTurn = XMQuaternionMultiply(q, turn);
+    center  = rPos + move + XMVectorScale(XMVector3Rotate(g_XMIdentityR1, outTurn), gripOffset);
 }

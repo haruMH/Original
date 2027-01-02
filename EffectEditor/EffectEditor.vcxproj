@@ -77,6 +77,7 @@
     <ClCompile Include="..\Source\Player\player_hat.cpp" />
     <ClCompile Include="..\Source\Player\player_pose.cpp" />
     <ClCompile Include="..\Source\Player\pose_params.cpp" />
+    <ClCompile Include="..\Source\Player\parry_keys.cpp" />
     <ClCompile Include="..\imgui\imgui.cpp" />
     <ClCompile Include="..\imgui\imgui_draw.cpp" />
     <ClCompile Include="..\imgui\imgui_impl_dx11.cpp" />

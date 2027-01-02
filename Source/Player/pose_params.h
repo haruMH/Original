@@ -56,6 +56,11 @@ struct PoseParams {
         V3 rUpLeg{ 0.0f, 0.0f, 0.0f };
         V3 rLeg  { 0.0f, 0.0f, 0.0f };
         float hips = 0.0f;                      // [m]
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
+        // 杖だけを手からずらす量[m]と、握りを中心に回す角度。向きは体の右・上・前(どの構えでも同じ)
+        V3 staffPos{ 0.0f, 0.0f, 0.0f };
+        V3 staffRot{ 0.0f, 0.0f, 0.0f };
     } idle;
 
     // ジャンプ・着地などで杖を両手で斜めに抱える構え
@@ -68,6 +73,8 @@ struct PoseParams {
         V3 rPole{ 0.25f, -1.00f, -0.35f };
         V3 lPole{ -0.75f, -0.60f, -0.30f };
         float staffTop = 0.78f;                 // 右手から杖の先端(宝石)までの長さ[m]
+        V3 staffPos{ 0.0f, 0.0f, 0.0f };
+        V3 staffRot{ 0.0f, 0.0f, 0.0f };
     } hold;
 
     // 走り: 杖を右腰から左肩の上へ、体の前を斜めに横切らせて小走りする
@@ -77,6 +84,8 @@ struct PoseParams {
         float wShoulder = 0.30f, wUpLeg = 0.90f;
         float wLeg = 0.70f;                     // 膝(曲げすぎるとしゃがみ歩きに見える)
         float hipsLift  = 0.05f;                // 腰を持ち上げる量。大きすぎると足が浮く
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         float lean      = 0.08f;                // 背骨の前傾
         float headPitch = -0.24f;               // 前を見るように頭を起こす
         float footSpread = 0.65f;               // 体の揺れが最大になる両足の前後差[m]
@@ -93,6 +102,8 @@ struct PoseParams {
         float handSway = 0.03f;                 // 杖ごと左右に揺れる量(肩幅単位)
         float handBob  = 0.18f;                 // 上下の弾み
         float staffTop = 1.02f;                 // 右手から杖の先端までの長さ[m]
+        V3 staffPos{ 0.0f, 0.0f, 0.0f };
+        V3 staffRot{ 0.0f, 0.0f, 0.0f };
     } run;
 
     // ジャンプ: 脚の角度は x=上昇中 y=頂点 z=下降中
@@ -103,6 +114,8 @@ struct PoseParams {
         V3 rUpLeg{ 0.25f, -0.10f, -0.12f };
         V3 rLeg  { 0.45f, 0.35f, 0.18f };
         float legOpen  = 0.03f;                 // 脚を左右に開く
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         float handUp   = 0.18f;                 // 上昇中に手を上げる量
         float handDown = 0.10f;                 // 下降中
     } jump;
@@ -112,6 +125,8 @@ struct PoseParams {
         float frames = 14.0f;
         float upLeg = -0.35f, leg = 0.65f;
         float hips = -0.14f;                    // [m]
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         float hand = -0.14f;
     } land;
 
@@ -125,16 +140,35 @@ struct PoseParams {
         V3 rUpLeg{ 0.18f, 0.0f, -0.06f };
         V3 rLeg  { 0.32f, 0.0f, 0.0f };
         float hips = -0.09f;
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         V3 rHand{ 0.75f, 0.25f, 1.45f };
         V3 lHand{ -0.75f, -0.35f, 1.45f };
         V3 rPole{ 0.55f, -0.70f, -0.35f };
         V3 lPole{ -0.55f, -0.70f, -0.35f };
-        float parryFrames = 18.0f;
-        float parryLean  = 0.10f;               // 弾き返しで上体を倒す・ひねる量
-        float parryTwist = 0.30f;
-        V3 parryRHand{ 0.0f, 0.20f, 0.65f };    // 弾き返しで手を突き出す量
-        V3 parryLHand{ 0.0f, 0.10f, 0.65f };
+        V3 staffPos{ 0.0f, 0.0f, 0.0f };
+        V3 staffRot{ 0.0f, 0.0f, 0.0f };
     } guard;
+
+    // パリィの弾き返し。構えから始まり、キー(コマとポーズ)を順に通って、構えに戻る。計算は parry_keys
+    struct Parry {
+        static constexpr int MAX_KEYS = 16;
+        struct Key {
+            float frame = 1.0f;                 // 弾いてからのコマ数(整数)
+            float hold  = 0.0f;                 // この形で止めておく長さ
+            V3 rHand{}, lHand{}, rPole{}, lPole{};
+            float staffTop = 1.42f;             // 弾く間は杖を左手だけで持つ。左手から杖の先端までの長さ[m]
+            V3 staffPos{}, staffRot{};          // 左手からのずらしと、杖の向き(体に対して決める。0 = 縦)
+            V3 spine{}, spine1{}, head{}, hipsRot{};
+            float hips = 0.0f, hipsSide = 0.0f, hipsFront = 0.0f;
+            V3 lUpLeg{}, lLeg{}, rUpLeg{}, rLeg{}, lFoot{}, rFoot{};
+            V3 lArm{}, rWrist{};                // パリィ以外で使う。腕の角度で動く左腕(待機・掴み・投げ)と、右手首
+        };
+        Key   keys[MAX_KEYS];                   // コマの順。使わない分は Key() のまま
+        float count = 0.0f;                     // 使っているキーの数。1 以上
+        float back  = 28.0f;                    // 最後のキーから構えに戻るまでの長さ
+        Parry();                                // 初期のキー(溜め・途中・振り切り)を入れる
+    } parry;
 
     // 詠唱(杖を体の前でやや斜め上に両手で構えて集中)
     struct Cast {
@@ -146,6 +180,8 @@ struct PoseParams {
         V3 rUpLeg{ 0.14f, 0.0f, -0.05f };
         V3 rLeg  { 0.28f, 0.0f, 0.0f };
         float hips = -0.07f;
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         V3 rHand{ 0.35f, 0.45f, 1.50f };
         V3 lHand{ -0.45f, -0.25f, 1.35f };
         V3 rPole{ 0.65f, -0.55f, -0.25f };
@@ -156,6 +192,8 @@ struct PoseParams {
         float beatFrames = 12.0f;               // 成功したときの反応
         float beatTwist = 0.12f, beatHips = 0.03f, beatHandX = 0.14f, beatHandY = 0.12f;
         float beatLeft  = 0.6f;                 // 左手の反応(右手に対する割合)
+        V3 staffPos{ 0.0f, 0.0f, 0.0f };
+        V3 staffRot{ 0.0f, 0.0f, 0.0f };
     } cast;
 
     // 詠唱の締め(突き出し)。z(左右の開き)以外は突き出しの勢いに合わせて出入りする
@@ -169,6 +207,8 @@ struct PoseParams {
         V3 rUpLeg{ 0.26f, 0.0f, -0.05f };
         V3 rLeg  { 0.30f, 0.0f, 0.0f };
         float hips = -0.10f;
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         V3 rHand{ 0.0f, 0.15f, 0.85f };         // 詠唱の構えから手を突き出す量
         V3 lHand{ 0.0f, 0.05f, 0.70f };
     } finish;
@@ -187,11 +227,23 @@ struct PoseParams {
         V3 rUpLeg{ 0.0f, 0.0f, 0.0f };
         V3 rLeg  { 0.0f, 0.0f, 0.0f };
         float hips = 0.0f;                      // [m]
+        float hipsSide = 0.0f, hipsFront = 0.0f;   // 腰の左右(右が正)・前後(前が正) [m]
+        V3 hipsRot{ 0.0f, 0.0f, 0.0f }, lFoot{ 0.0f, 0.0f, 0.0f }, rFoot{ 0.0f, 0.0f, 0.0f };   // 腰と足首の回転
         float leanUp  = -0.06f, leanFront  = 0.14f;
         float twistUp = -0.18f, twistFront = 0.22f;
         float headFollow = -0.6f;               // 上体のひねりに対する頭の割合
         float staffPitchUp = -0.25f, staffPitchFront = 1.25f;   // 杖の傾き。正で先端が前
+        V3 staffPosUp{ 0.0f, 0.0f, 0.0f };
+        V3 staffRotUp{ 0.0f, 0.0f, 0.0f };
+        V3 staffPosFront{ 0.0f, 0.0f, 0.0f };
+        V3 staffRotFront{ 0.0f, 0.0f, 0.0f };
     } throwing;
+
+    // パリィ以外の動きのキー。番号は PoseTrack
+    struct Track {
+        Parry::Key keys[Parry::MAX_KEYS];       // コマの順。使わない分は Key() のまま
+        float count = 0.0f;
+    } tracks[10];
 };
 
 // 値の種類(エディタでの見せ方)
@@ -205,6 +257,7 @@ enum class PoseUnit {
     Frames,      // [フレーム]
     Seconds,
     Meters,
+    Offset,      // ずらす量 [m](右・上・前)
 };
 
 struct PoseField {
@@ -216,12 +269,22 @@ struct PoseField {
     float       min, max;   // 入力できる範囲(角度も[rad])
     const char* help;
 
-    int Count() const { return (unit == PoseUnit::Rotation || unit == PoseUnit::Hand || unit == PoseUnit::Phase) ? 3 : 1; }
+    int Count() const { return (unit == PoseUnit::Rotation || unit == PoseUnit::Hand || unit == PoseUnit::Phase || unit == PoseUnit::Offset) ? 3 : 1; }
     float*       Get(PoseParams& p) const       { return reinterpret_cast<float*>(reinterpret_cast<char*>(&p) + offset); }
     const float* Get(const PoseParams& p) const { return reinterpret_cast<const float*>(reinterpret_cast<const char*>(&p) + offset); }
 };
 
 const std::vector<PoseField>& PoseFields();
+// パリィ以外の動きに置くキー。値は「元の動きからのずれ」で、0 なら元の動きのまま。計算は parry_keys の SampleTrack
+enum PoseTrack {
+    TRACK_NONE = -1,
+    TRACK_IDLE, TRACK_RUN, TRACK_DASH, TRACK_JUMP, TRACK_LAND, TRACK_GUARD, TRACK_CAST, TRACK_FINISH, TRACK_GRAB, TRACK_THROW,
+    TRACK_COUNT,
+    TRACK_PARRY = TRACK_COUNT,                  // PoseParams::parry のこと
+};
+const char* TrackLabel(int track);
+const std::vector<PoseField>& TrackKeyFields(int track, int key);   // track の key 番目のキーの項目。TRACK_PARRY も可
+const std::vector<PoseField>& ParryKeyFields(int key);          // パリィの key 番目のキーの項目。グループ名は "key"
 const char* PoseGroupLabel(const char* group);
 
 // JSON。読めなければ false で、out は変えない。書かれていない項目は初期値になる

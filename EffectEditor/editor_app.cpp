@@ -389,7 +389,7 @@ D3D11_VIEWPORT EditorApp::SceneViewport() const
 {
     const ImVec2 d = ImGui::GetIO().DisplaySize;
     const float top = ImGui::GetFrameHeight(), left = 250.0f * m_Scale;
-    return { left, top, (std::max)(1.0f, d.x - left - 370.0f * m_Scale), (std::max)(1.0f, d.y - top - (m_PlayerMode ? PoseEditor::TIMELINE_HEIGHT : 210.0f) * m_Scale), 0.0f, 1.0f };
+    return { left, top, (std::max)(1.0f, d.x - left - 370.0f * m_Scale), (std::max)(1.0f, d.y - top - (m_PlayerMode ? m_Pose.TimelineHeight() : 210.0f) * m_Scale), 0.0f, 1.0f };
 }
 
 void EditorApp::DrawViewBar()

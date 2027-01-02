@@ -193,6 +193,7 @@
     <ClCompile Include="Source\Player\player_visual.cpp" />
     <ClCompile Include="Source\Player\player_pose.cpp" />
     <ClCompile Include="Source\Player\pose_params.cpp" />
+    <ClCompile Include="Source\Player\parry_keys.cpp" />
     <!-- Enemy -->
     <ClCompile Include="Source\Enemy\enemy.cpp" />
     <ClCompile Include="Source\Enemy\enemy_affix.cpp" />
@@ -297,6 +298,7 @@
     <ClInclude Include="Source\Player\player_visual.h" />
     <ClInclude Include="Source\Player\player_pose.h" />
     <ClInclude Include="Source\Player\pose_params.h" />
+    <ClInclude Include="Source\Player\parry_keys.h" />
     <!-- Enemy -->
     <ClInclude Include="Source\Enemy\enemy.h" />
     <ClInclude Include="Source\Enemy\enemy_affix.h" />

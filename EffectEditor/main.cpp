@@ -157,40 +157,72 @@ namespace {
         if (!post.Init(dev.Get()) || !post.Begin(ctx.Get(), 64.0f, 64.0f)) ++failed;
 
         // 姿勢: JSON の往復で値が変わらず、全部の動きが最後まで計算できる
-        PoseParams a, b;
+        static PoseParams a, b;                                     // 大きいので、スタックに置かない
+        static const PoseParams initial;
         for (const PoseField& f : PoseFields()) for (int i = 0; i < f.Count(); ++i) f.Get(a)[i] = (f.min + f.max * 2.0f) / 3.0f;
+        a.parry.count = (float)PoseParams::Parry::MAX_KEYS;
+        for (int k = 0; k < PoseParams::Parry::MAX_KEYS; ++k) {
+            a.parry.keys[k].frame = 1.0f + 6.0f * k;
+            for (const PoseField& f : ParryKeyFields(k)) for (int i = 0; i < f.Count(); ++i) f.Get(a)[i] = (f.min + f.max * 2.0f) / 3.0f;
+        }
+        for (int n = 0; n < TRACK_COUNT; ++n) {
+            a.tracks[n].count = (float)PoseParams::Parry::MAX_KEYS;
+            for (int k = 0; k < PoseParams::Parry::MAX_KEYS; ++k) {
+                a.tracks[n].keys[k].frame = 1.0f + 2.0f * k;
+                for (const PoseField& f : TrackKeyFields(n, k)) for (int i = 0; i < f.Count(); ++i) f.Get(a)[i] = (f.min + f.max * 2.0f) / 3.0f;
+            }
+        }
         if (!ParsePose(PoseToJson(a), b) || memcmp(&a, &b, sizeof(a)) != 0) ++failed;
         if (ParsePose("{\"run\":{\"lean\":\"x\"}}", b) || ParsePose("{\"run\":", b) || ParsePose("{\"run\":{\"lean\":99}}", b) || memcmp(&a, &b, sizeof(a)) != 0) ++failed;
         std::error_code ec;
         if (fs::exists("Assets/anim/player_pose.json", ec) && !LoadPose("Assets/anim/player_pose.json", b)) ++failed;
         PoseEditor pose;
         if (!pose.Init(dev.Get(), ctx.Get(), 1.0f)) return failed + 1;
+        pose.SetKeyMode(false);                                     // まず、動き全体の数値を調べる
         for (int m = 0; m < PoseEditor::MotionCount(); ++m) {
             pose.SelectMotion(m);
-            for (const PoseParams& p : { PoseParams(), a }) {       // 初期値と、端に寄せた値
-                pose.SetParams(p);
+            for (const PoseParams* p : { &initial, (const PoseParams*)&a }) {       // 初期値と、端に寄せた値
+                pose.SetParams(*p);
                 pose.Seek(1000);
                 if (!pose.CheckPose()) ++failed;
             }
         }
         // 体の点を引っ張ると、数値の逆算で点が近づく
         int dragged = 0;
-        for (int m = 0; m < PoseEditor::MotionCount(); ++m) for (int h = 0; h < PoseEditor::HandleCount(); ++h) for (int axis : { 1, 2 }) {
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) for (int h = 0; h < PoseEditor::HandleCount(); ++h) for (int axis : { 0, 1, 2 }) {
+            if (axis == 0 && strcmp(PoseEditor::HandleName(h), "腰") != 0) continue;
             pose.SelectMotion(m);
-            pose.SetParams(PoseParams());
-            pose.Seek(40);
+            pose.SetParams(initial);
+            pose.Seek(PoseEditor::TestFrame(m));
+            const bool foot = strstr(PoseEditor::HandleName(h), "足") != nullptr;
+            const int  knee = foot ? h - 2 : h;                                 // 点の並びは 右膝・左膝・右足・左足
+            const DirectX::XMFLOAT3 k = pose.PointOf(knee), f = pose.PointOf(h);
             const float rest = pose.TryDrag(h, axis, 0.05f);
             if (rest < 0.0f) continue;
             ++dragged;
-            const bool precise = strstr(PoseEditor::HandleName(h), "足") || strcmp(PoseEditor::HandleName(h), "右手") == 0;   // 自由に動かせる点は、ほぼ目標どおりになる
-            if (rest > (precise ? 0.002f : 0.0501f) || !pose.CheckPose()) ++failed;
+            if (foot) {                                                         // 足だけが動き、膝はその場に残る
+                const auto far_ = [](const DirectX::XMFLOAT3& a, const DirectX::XMFLOAT3& b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); };
+                const float slip = far_(k, pose.PointOf(knee)), moved = far_(f, pose.PointOf(h));
+                if (slip > 0.003f || (axis == 2 && moved < 0.03f)) { printf("foot: motion %d %s axis %d knee %.4f foot %.4f\n", m, PoseEditor::HandleName(h), axis, slip, moved); ++failed; }
+                if (axis != 0) {                                                // Shift を押したときは、膝も使って大きく動く
+                    pose.SetParams(initial);
+                    pose.Seek(PoseEditor::TestFrame(m));
+                    pose.TryDrag(h, axis, 0.15f, true);
+                    const DirectX::XMFLOAT3 to = pose.PointOf(h);
+                    const float gained = axis == 1 ? to.y - f.y : to.z - f.z;
+                    if (gained < 0.1f || !pose.CheckPose()) { printf("free foot: motion %d %s axis %d %.4f\n", m, PoseEditor::HandleName(h), axis, gained); ++failed; }
+                }
+            }
+            const bool precise = strcmp(PoseEditor::HandleName(h), "右手") == 0 || strcmp(PoseEditor::HandleName(h), "杖") == 0;   // 自由に動かせる点は、ほぼ目標どおりになる
+            const bool waist = strcmp(PoseEditor::HandleName(h), "腰") == 0 && axis != 1;      // 前後と左右はどの動きでも動かせる
+            if (rest > (precise || waist ? 0.002f : 0.0501f) || !pose.CheckPose()) ++failed;
         }
         if (dragged == 0) ++failed;
         // 骨を輪で回すと、輪の軸のまわりに、回した角度だけ回る
         int turned = 0;
         for (int m = 0; m < PoseEditor::MotionCount(); ++m) for (int frame : { 40, 60, 90 }) for (int h = 0; h < PoseEditor::HandleCount(); ++h) for (int axis = 0; axis < 3; ++axis) {
             pose.SelectMotion(m);
-            pose.SetParams(PoseParams());
+            pose.SetParams(initial);
             pose.Seek(frame);
             const float rest = pose.TryTurn(h, axis, m == 0 ? 1.0f : 0.1f);     // 待機は3軸の角度だけなので、大きく回しても範囲に収まる
             if (rest < 0.0f) continue;
@@ -198,6 +230,65 @@ namespace {
             if (rest > 0.02f || !pose.CheckPose()) ++failed;
         }
         if (turned == 0) ++failed;
+        // 腰を動かしても足はその場に残る。脚が伸びきって届かない分だけは浮くので、腰を下げた状態で調べる
+        using namespace DirectX;
+        const auto handle = [](const char* name) { int h = 0; while (strcmp(PoseEditor::HandleName(h), name) != 0) ++h; return h; };
+        const int waistPoint = handle("腰"), feet[2] = { handle("左足"), handle("右足") };
+        const auto gap = [](const XMFLOAT3& a, const XMFLOAT3& b) { return XMVectorGetX(XMVector3Length(XMLoadFloat3(&a) - XMLoadFloat3(&b))); };
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) for (int axis = 0; axis < 6; ++axis) {      // 0〜2 = 移動、3〜5 = 回転
+            pose.SelectMotion(m);
+            pose.SetParams(initial);
+            pose.Seek(PoseEditor::TestFrame(m));
+            const XMFLOAT3 l = pose.PointOf(feet[0]), r = pose.PointOf(feet[1]);
+            pose.TryDrag(waistPoint, 1, -0.06f);
+            if (axis >= 3) { if (pose.TryTurn(waistPoint, axis - 3, 0.2f) < 0.0f) ++failed; }
+            else if (axis != 1) pose.TryDrag(waistPoint, axis, 0.05f);
+            const float slip = (std::max)(gap(l, pose.PointOf(feet[0])), gap(r, pose.PointOf(feet[1])));
+            if (slip > 0.005f || !pose.CheckPose()) { printf("waist: motion %d axis %d slip %.4f\n", m, axis, slip); ++failed; }
+        }
+        // 杖は、どの動きでも動かせて回せる
+        const int staff = PoseEditor::HandleCount() - 1;
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) {
+            pose.SelectMotion(m);
+            pose.SetParams(initial);
+            pose.Seek(PoseEditor::TestFrame(m));
+            if (pose.TryDrag(staff, 0, 0.05f) < 0.0f || pose.TryTurn(staff, 0, 0.1f) < 0.0f) ++failed;
+        }
+        // パリィのキー: 間のコマにキーを足しても、そのコマの形は変わらない。点を動かすとキーが増える
+        int parry = 0;
+        while (strcmp(PoseEditor::MotionName(parry), "パリィ") != 0) ++parry;
+        for (int e : { 5, 20, 35, 60 }) {
+            pose.SelectMotion(parry);
+            pose.SetParams(initial);
+            pose.Seek(30 + e);
+            std::vector<XMFLOAT3> before;
+            for (int h = 0; h < PoseEditor::HandleCount(); ++h) before.push_back(pose.PointOf(h));
+            pose.AddKey();
+            float moved = 0.0f;
+            for (int h = 0; h < PoseEditor::HandleCount(); ++h) moved = (std::max)(moved, gap(before[h], pose.PointOf(h)));
+            if (pose.Params().parry.count != 4.0f || ParryFrames(pose.Params()) != ParryFrames(initial) || moved > 0.003f) { printf("key: %d moved %.4f\n", e, moved); ++failed; }
+            pose.SetParams(initial);
+            pose.Seek(30 + e);
+            if (pose.TryDrag(handle("右手"), 1, 0.05f) > 0.002f || pose.Params().parry.count != 4.0f || !pose.CheckPose()) { printf("key drag: %d\n", e); ++failed; }
+        }
+        // 他の動きのキー: キーを足しただけでは形が変わらず、点を動かすとキーが1個でき、間のコマも壊れない
+        pose.SetKeyMode(true);
+        for (int m = 0; m < PoseEditor::MotionCount(); ++m) {
+            if (m == parry) continue;
+            const int at = strcmp(PoseEditor::MotionName(m), "詠唱→締め") == 0 ? 60 : PoseEditor::TestFrame(m);     // 締めは50コマ目から
+            pose.SelectMotion(m);
+            pose.SetParams(initial);
+            pose.Seek(at);
+            const XMFLOAT3 before = pose.PointOf(handle("右手")), knee = pose.PointOf(handle("右膝"));
+            pose.AddKey();
+            if (pose.KeyCount() != 1 || gap(before, pose.PointOf(handle("右手"))) > 0.001f || gap(knee, pose.PointOf(handle("右膝"))) > 0.001f) { printf("track key: motion %d\n", m); ++failed; }
+            pose.SetParams(initial);
+            pose.Seek(at);
+            const float hand = pose.TryDrag(handle("右手"), 1, 0.05f), turn = pose.TryTurn(handle("頭"), 0, 0.2f), leg = pose.TryTurn(handle("右の太もも"), 0, 0.2f), wand = pose.TryDrag(staff, 0, 0.05f);
+            if (pose.KeyCount() != 1 || hand < 0.0f || hand > 0.002f || turn < 0.0f || turn > 0.02f || leg < 0.0f || leg > 0.02f || wand < 0.0f || wand > 0.002f || !pose.CheckPose()) { printf("track drag: motion %d keys %d %.4f %.4f %.4f %.4f\n", m, pose.KeyCount(), hand, turn, leg, wand); ++failed; }
+            pose.Seek(1000);
+            if (!pose.CheckPose()) ++failed;
+        }
         return tested == 0 ? 1 : failed;
     }
 }

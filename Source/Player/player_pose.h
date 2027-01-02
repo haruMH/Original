@@ -3,6 +3,7 @@
 #include <string>
 #include "skinned_model.h"
 #include "pose_params.h"
+#include "parry_keys.h"
 
 class PlayerHat;
 
@@ -55,10 +56,18 @@ public:
 
     DirectX::XMMATRIX BodyWorld(const SkinnedModel& body, const PosePlacement& place) const;
     DirectX::XMMATRIX StaffWorld(const SkinnedModel& body, const SkinnedModel& staff, const PosePlacement& place) const;
+    DirectX::XMVECTOR StaffGrip(const SkinnedModel& body, const PosePlacement& place) const;   // 杖を回す中心(握りの位置)
     static float BodyScale(const SkinnedModel& body);
     static float StaffScale(const SkinnedModel& staff);
 
-    void StartParry()      { m_ParryTimer = (int)params.guard.parryFrames; }
+    // 今コマで効いているキーの列(PoseTrack。パリィの間と、キーを置けない動きでは TRACK_NONE)と、その中でのコマ
+    int   Track() const { return m_Track; }
+    float TrackTime() const { return m_TrackTime; }
+    float TrackLength(const SkinnedModel& body, int track) const;      // 繰り返しや1回きりの動きの長さ[コマ]。決まっていなければ 0
+
+    void StartParry()      { m_ParryTimer = ParryFrames(params); }
+    // 弾いている途中の今の形を、そのままキーにする。弾いていなければ false
+    bool ParryKeyNow(const SkinnedModel& body, const PosePlacement& place, ParryKey& out) const;
     void StartCastFinish() { m_CastFinishTimer = (int)params.finish.frames; m_ThrowTimer = 0; }
     // 表示専用シーン用
     void StartDisplayGrab() { m_DisplayGrab = true; m_ThrowTimer = 0; }
@@ -72,13 +81,28 @@ private:
         HIPS = 0, SPINE, SPINE1, SPINE2, HEAD,
         L_SHOULDER, R_SHOULDER,
         L_ARM, L_FOREARM, R_ARM, R_FOREARM, R_HAND,
-        L_UPLEG, L_LEG, R_UPLEG, R_LEG,
+        L_UPLEG, L_LEG, R_UPLEG, R_LEG, L_FOOT, R_FOOT,
         BONE_COUNT
     };
 
     void SelectClip(SkinnedModel& body, const PoseInput& in, PoseEvents& ev);
+    int  SelectTrack(const PoseInput& in) const;
+    void UpdateTrack(const SkinnedModel& body, const PoseInput& in);
     void PoseWithoutClips(SkinnedModel& body, const PoseInput& in);
     void PoseWithClips(SkinnedModel& body, const PoseInput& in, const PosePlacement& place);
+
+    // 杖だけに足す移動と回転(ワールド)。今の構えの staffPos / staffRot を混ぜたもの
+    void StaffAdjust(float yaw, DirectX::XMVECTOR& move, DirectX::XMVECTOR& turn) const;
+    DirectX::XMVECTOR RightGrip(const SkinnedModel& body, const PosePlacement& place) const;
+    float ParryElapsed() const { return (float)(ParryFrames(params) - m_ParryTimer); }   // 弾いてからのコマ数。最初のコマが 1
+    float ParryGate() const { return m_StaffBlend * (1.0f - m_ThrowArmW); }   // 両手持ちから弾いたときだけ効かせる
+    // 弾く間の杖。向きは体が基準、中心はワールド。handsTurn と handsCenter は、両手の位置から決まる杖(HandsStaff)
+    void ParryStaff(const SkinnedModel& body, const PosePlacement& place, DirectX::FXMVECTOR handsTurn, DirectX::FXMVECTOR handsCenter,
+                    DirectX::XMVECTOR& turn, DirectX::XMVECTOR& center) const;
+    // 両手の位置から決まる杖の向きと中心(ワールド)
+    void HandsStaff(const SkinnedModel& body, const PosePlacement& place, DirectX::XMVECTOR& turn, DirectX::XMVECTOR& center) const;
+    void KeepParryStart(const SkinnedModel& body, const PosePlacement& place);
+    DirectX::XMVECTOR LeftGrip(const SkinnedModel& body, const PosePlacement& place) const;
 
     bool  m_StaffOk = false;
     bool  m_StaffVisible = true;
@@ -91,7 +115,7 @@ private:
     int   m_Clip = -1;                                   // このフレームに選んだクリップ
 
     // 骨
-    int   m_Nodes[BONE_COUNT] = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+    int   m_Nodes[BONE_COUNT] = { -1, -1, -1, -1,-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
     int   m_RightHandNode = -1, m_LeftHandNode = -1;
     int   m_LeftWristNode = -1;                          // 腕IKの終端(左手首)
     int   m_NeckNode = -1;
@@ -112,10 +136,25 @@ private:
     // 少しずつ目標へ近づける値
     DirectX::XMFLOAT3 m_CurRot[BONE_COUNT] = {};
     DirectX::XMFLOAT3 m_CurHips{ 0.0f, 0.0f, 0.0f };
+    DirectX::XMFLOAT3 m_CurPin{ 0.0f, 0.0f, 0.0f };      // m_CurHips のうち、足に伝えない分
     float m_IdleTrim = 0.0f;                             // 待機クリップ中だけ1に近づく
     float m_TiltScale = 1.0f;                            // 移動の体の傾きを見た目に反映する割合
     float m_IdleGrip = 0.0f;                             // 待機で杖の柄を握る右腕IKの効き
     float m_StaffT = 0.0f, m_StaffBlend = 0.0f;          // 待機⇔両手持ちの進行度
+    DirectX::XMFLOAT3 m_StaffMove{ 0.0f, 0.0f, 0.0f };          // 両手持ちの構えの staffPos と staffRot
+    DirectX::XMFLOAT4 m_StaffTurn{ 0.0f, 0.0f, 0.0f, 1.0f };
+    // 弾き始めの杖。両手が離れていくと手から向きを決められないので、覚えておく
+    bool  m_Parrying = false;
+    ParryKey m_ParryNow;                                 // このフレームの弾きの形
+    float m_ParryHeld = 0.0f;                            // 杖を左手だけで持つ割合
+    DirectX::XMFLOAT4 m_ParryFrom{ 0.0f, 0.0f, 0.0f, 1.0f };    // 向き(体が基準)
+    DirectX::XMFLOAT3 m_ParryGrip{ 0.0f, 0.0f, 0.0f };          // 左手から杖の中心まで(杖が基準)
+    // キーによる、元の動きからのずれ
+    int      m_Track = TRACK_NONE;
+    float    m_TrackTime = 0.0f;
+    int      m_TrackFade = 0;                            // 動きが切り替わってからのコマ数
+    ParryKey m_KeyNow  = SampleTrack({}, TrackKind::Hold, 0.0f, 0.0f);   // ずれ無し
+    ParryKey m_KeyFrom = m_KeyNow;                       // 切り替わる直前のずれ
     float m_RunCarry = 0.0f;                             // 0=ジャンプ等の構え 1=走りの抱え持ち
     float m_ArmSwing = 0.0f;                             // 走りの位相(-1〜1。+は右足が前)
     float m_ThrowK = 0.0f;                               // 0=右手を上げる 1=前へ振り出す
